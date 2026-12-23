@@ -1,0 +1,57 @@
+# Inventory and point of sale
+
+A full shop system: products and stock, a sales counter, invoices, purchases, accounts, staff, reports, team apps, a public website with an online shop, and settings for all of it. It runs as a static site on top of [Supabase](https://supabase.com), which holds the database, sign-in and files.
+
+## Set it up
+
+1. **Make a Supabase project.** Pick a region near you and keep the database password somewhere safe.
+2. **Create the database.** In the project, open the SQL Editor, paste all of [`supabase/setup.sql`](supabase/setup.sql) and run it once, on an empty project.
+3. **Tell Supabase your site's address.** Under Authentication, URL Configuration, set the Site URL to where the site will live (use `http://localhost:5173` while you try it on your computer).
+4. **Connect the site.** Copy `.env.example` to `.env` and fill in the Project URL and the publishable key from the project's API settings. Never use the secret key here.
+5. **Start it.**
+
+   ```bash
+   npm install
+   npm run dev
+   ```
+
+6. **Create your account on the site.** The first account is the admin. Everyone after that waits until an admin approves them and gives them a role.
+7. **Optional: sample data.** To look around with made-up products and sales, run [`supabase/sample-data.sql`](supabase/sample-data.sql) in the SQL Editor after step 6. Do this on a trial project, because the made-up records are not easy to take out again.
+
+Then open Settings and fill in the shop's name, address, tax number and logo.
+
+## Put it online
+
+`npm run build` makes a `dist` folder that any static host can serve.
+
+- **GitHub Pages:** in this repository, set Settings, Pages, Source to "GitHub Actions". Under Settings, Secrets and variables, Actions, Variables, add `VITE_SUPABASE_URL` and `VITE_SUPABASE_KEY`. Then run the "Put online" workflow from the Actions tab.
+- **Vercel, Netlify or Cloudflare Pages:** build command `npm run build`, output folder `dist`, and the same two variables.
+
+Afterwards, put the live address in Supabase as the Site URL (step 3). Calls and the camera scanner need an `https` address.
+
+## What needs an account elsewhere
+
+| Feature | What it uses |
+| --- | --- |
+| Sign-up and password mails | Supabase sends a few an hour for trials. Add your own SMTP under Authentication for real use. |
+| Sign in with Google | Switch on the Google provider in Supabase, then the switch in Settings, Sign-in and access. |
+| Messages to customers | Open ready-written in your own WhatsApp, mail or phone app. You press send there. |
+| UPI payments | Go straight to your UPI ID. The site cannot see the money arrive, so check before you accept an order. |
+| Card payments online | Not included. They need a payment company and its approval. |
+| Calls | Go from browser to browser. Some strict office networks block that; a TURN server would be needed there. |
+
+## How it is made
+
+- `src/`: React, TypeScript and Tailwind. `src/App.tsx` lists every page, `src/pages/defs.tsx` describes the simple lists and forms.
+- `supabase/migrations/`: tables, rules and functions. Sales, purchases, returns, payments and transfers only happen inside database functions, so stock, dues and the double-entry books always change together. Row level security guards every table.
+- `src/lib/words.ts`: menus, buttons and labels in Hindi, Arabic, Spanish, French and German. Anything not listed shows in English.
+- After you change a migration, run `bash scripts/build-setup.sh` to refresh `setup.sql`.
+
+## Tests
+
+```bash
+npm run test:db   # rules, stock and money, on a plain Postgres
+npm test          # opens every page and does the main jobs
+```
+
+Both need a local Postgres (`PGHOST`, `PGUSER`, `PGPASSWORD`). On every push, GitHub also starts a real Supabase, uses the site in a browser and saves pictures of every page.
