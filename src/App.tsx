@@ -49,6 +49,7 @@ function Shell() {
   if (error || !me || me.status !== 'active') return <Waiting />
   if (closed) return <Maintenance />
   if (locked) return <Locked />
-  return <Suspense fallback={<Spinner />}><Routes><Route element={<Suspense fallback={<Spinner />}><Layout /></Suspense>}><Route index element={<Home />} />{ROUTES.map(([path, e, perms]) => <Route key={path} path={path} element={<Suspense fallback={<Spinner />}><Guard perms={perms}>{e}</Guard></Suspense>} />)}<Route path="*" element={<Empty>This page does not exist. <Link className="text-brand" to="/">Go to the start</Link></Empty>} /></Route></Routes></Suspense>
+  return <Suspense fallback={<Spinner />}><Routes><Route element={<Suspense fallback={<Spinner />}><Layout /></Suspense>}><Route index element={<Home />} />{ROUTES.map(([path, e, perms]) => <Route key={path} path={path} element={<Suspense fallback={<Spinner />}><Guard perms={perms}>{e}</Guard></Suspense>} />)}<Route path="*" element={<Lost />} /></Route></Routes></Suspense>
 }
+const Lost = () => <div className="grid place-items-center text-center p-10 min-h-[60vh]"><div><p className="text-7xl font-semibold tracking-tight text-brand" aria-hidden>404</p><h1 className="text-xl font-semibold mt-3">This page does not exist.</h1><p className="text-dim mt-1 mb-5">The address may have a typing mistake, or the page has moved.</p><Link className="inline-flex h-10 px-4 items-center rounded-lg bg-brand text-brand-ink font-medium" to="/">Go to the start</Link></div></div>
 export default function App() { const lang = useLang(); return !configured && !demo ? <Setup /> : <DemoGate><HashRouter key={lang}><Shell /></HashRouter></DemoGate> }

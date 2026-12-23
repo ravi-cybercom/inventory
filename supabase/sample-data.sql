@@ -101,4 +101,24 @@ begin
   insert into public.calendar_events(title, starts_on, ends_on, colour, created_by) values ('Stock count', current_date + 1, current_date + 1, 'orange', adm), ('Supplier visit', current_date + 4, current_date + 4, 'blue', adm);
   perform public.save_mail(jsonb_build_object('to_ids', jsonb_build_array(adm), 'subject', 'Stock count on Friday', 'body', E'Please close the back shelves by 6 PM.\n\nThe count starts right after.', 'send', true));
   perform public.save_mail(jsonb_build_object('to_ids', '[]'::jsonb, 'subject', 'New price list', 'body', 'Draft'));
+  -- interest in the online shop
+  insert into public.product_views(product_id, day, n) select ids[a.a], current_date - g, 1 + (a.a * 7 + g * 3) % 9 from generate_series(1, 20) a, generate_series(0, 59) g where (a.a + g) % 3 > 0;
+  insert into public.search_terms(term, day, n) select v.t, current_date - g, greatest(1, v.w - g % 4) from (values ('headset', 9), ('rice', 7), ('shirt', 6), ('charger', 5), ('usb', 4), ('tea', 3)) v(t, w), generate_series(0, 29) g;
+  update public.categories set description = 'Everything in ' || lower(name) where parent_id is null;
+  update public.warehouses set email = 'store@example.com', city = 'Surat', contact_name = coalesce(contact_name, 'Mr Solanki'), phone = coalesce(phone, '9000000061') where id = wh; update public.warehouses set city = 'Surat', contact_name = 'Ms Vora', phone = '9000000062' where id = wh2;
+  update public.stores set manager_id = adm where is_default;
+  update public.accounts set holder = 'My Shop', account_no = '000011112222', branch = 'Ring Road', bank_code = 'TEST0000001' where id = bank;
+  perform public.save_entry(jsonb_build_object('kind','expense','category_id',(select id from public.accounts where name='Marketing' and type='expense'),'amount',2400,'entry_date',current_date - 3,'payee','Print House','reference','PH-118','paid',false));
+  perform public.save_entry(jsonb_build_object('kind','income','category_id',(select id from public.accounts where name='Interest'),'amount',310,'entry_date',current_date - 1,'payee','Bank','paid',false));
+  update public.departments set head_id = (select id from public.employees where code = 'EMP-002') where name = 'Sales'; update public.shifts set week_off = '{7}';
+  -- one order on its way with a courier, one refund that waits for a decision
+  select id into one from public.sales where customer_id is not null and status <> 'void' and returned = 0 order by created_at desc limit 1; perform public.set_delivery(one, 'packed', null, '18 Station Road'); perform public.set_delivery(one, 'shipped', null, '18 Station Road', 'Swift Couriers', 'SW123456');
+  select i.id, i.sale_id into r from public.sale_items i join public.sales z on z.id = i.sale_id where z.status <> 'void' and z.returned = 0 and z.id <> one order by z.created_at desc, i.id limit 1; perform public.request_refund(jsonb_build_object('sale_id', r.sale_id, 'reason', 'The box was open', 'items', jsonb_build_array(jsonb_build_object('sale_item_id', r.id, 'qty', 1))));
+  insert into public.delivery_options(name, description, price, free_from, position) values ('Same day', 'Order before 2 PM', 60, 2000, 3) on conflict (name) do nothing;
+  insert into public.locations(kind, name, code, phone_code, currency) values ('country', 'India', 'IN', '+91', 'INR') returning id into e;
+  insert into public.locations(kind, parent_id, name, code) values ('state', e, 'Gujarat', 'GJ') returning id into one; insert into public.locations(kind, parent_id, name, postal_code) values ('city', one, 'Surat', '395001'), ('city', one, 'Vadodara', '390001'), ('city', one, 'Ahmedabad', '380001');
+  insert into public.locations(kind, parent_id, name, code) values ('state', e, 'Maharashtra', 'MH') returning id into one; insert into public.locations(kind, parent_id, name, postal_code) values ('city', one, 'Pune', '411001'), ('city', one, 'Mumbai', '400001');
+  insert into public.customer_notes(customer_id, author_id, body) values (cust[2], adm, 'Prefers a call before delivery.'), (cust[2], adm, 'Asked about bulk prices for tea.');
+  insert into public.task_comments(task_id, author_id, body) select id, adm, 'The paint arrives on Thursday.' from public.project_tasks where title = 'Repaint the counter';
+  insert into public.feed_posts(author_id, body, shared_id) select adm, 'Worth reading again.', id from public.feed_posts where body like 'New headsets%' limit 1;
 end $$;

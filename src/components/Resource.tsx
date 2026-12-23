@@ -12,7 +12,7 @@ import { Button, Card, Empty, ErrorBox, Field, Modal, Page, Pager, Pick, SearchB
 export interface FieldDef {
   key: string; label: string; type?: 'text' | 'textarea' | 'number' | 'date' | 'month' | 'time' | 'email' | 'tel' | 'switch' | 'select' | 'pick' | 'tags' | 'products' | 'many' | 'image' | 'receipt' | 'days' | 'custom'
   options?: [string, string][]; from?: string; text?: (r: Row) => string; args?: ListArgs; empty?: string
-  required?: boolean; hint?: string; wide?: boolean; show?: (v: Row, isNew: boolean) => boolean; min?: number; max?: number; step?: string; upper?: boolean; fallback?: any; module?: Module
+  required?: boolean; hint?: string; wide?: boolean; show?: (v: Row, isNew: boolean) => boolean; min?: number; max?: number; step?: string; upper?: boolean; fallback?: any; module?: Module; upload?: (f: File) => Promise<string>
 }
 /** Changes the form's text values into what the database expects */
 export function clean(fields: FieldDef[], v: Row, isNew: boolean): Row {
@@ -40,7 +40,7 @@ export function FormFields({ fields, v, set, isNew }: { fields: FieldDef[]; v: R
       f.type === 'month' ? <input id={id} type="month" className="field" value={String(v[f.key] ?? '').slice(0, 7)} onChange={e => on(e.target.value ? `${e.target.value}-01` : '')} /> : f.type === 'textarea' ? <textarea id={id} rows={3} className="field" value={v[f.key] ?? ''} onChange={e => on(e.target.value)} />
         : f.type === 'select' ? <Select id={id} value={v[f.key]} onChange={on} empty={f.empty} options={(f.options ?? []).map(([value, label]) => ({ value, label }))} />
           : f.type === 'pick' ? <Pick id={id} from={f.from!} text={f.text} args={f.args} empty={f.empty} value={v[f.key]} onChange={on} />
-            : f.type === 'image' ? <ImageField id={id} value={v[f.key]} onChange={on} /> : f.type === 'many' ? <MultiPick id={id} from={f.from!} text={f.text} args={f.args} value={v[f.key] ?? []} onChange={on} />
+            : f.type === 'image' ? <ImageField id={id} value={v[f.key]} onChange={on} upload={f.upload} /> : f.type === 'many' ? <MultiPick id={id} from={f.from!} text={f.text} args={f.args} value={v[f.key] ?? []} onChange={on} />
             : f.type === 'receipt' ? <ReceiptField id={id} value={v[f.key]} onChange={on} /> : f.type === 'days' ? <DaysField id={id} value={v[f.key] ?? []} onChange={on} />
             : f.type === 'products' ? <MultiProducts id={id} value={v[f.key] ?? []} onChange={on} />
               : <input id={id} className="field" type={f.type === 'tags' ? 'text' : f.type ?? 'text'} min={f.min} max={f.max} step={f.type === 'number' ? f.step ?? 'any' : undefined} inputMode={f.type === 'number' ? 'decimal' : undefined}

@@ -1,5 +1,6 @@
-import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, type ReactNode, type ButtonHTMLAttributes } from 'react'
-import { AlertTriangle, CheckCircle2, ChevronLeft, ChevronRight, Loader2, Search, X } from 'lucide-react'
+import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKey, type ReactNode, type ButtonHTMLAttributes } from 'react'
+import { createPortal } from 'react-dom'
+import { AlertTriangle, Check, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Loader2, Search, X } from 'lucide-react'
 import { Link } from 'react-router'
 import { words } from '../lib/format'
 import { t, tr } from '../lib/i18n'
@@ -44,10 +45,45 @@ export function Field({ label, hint, required, children, wide }: { label: string
   const id = useId()
   return <div className={wide ? 'sm:col-span-2' : ''}><label htmlFor={id} className="block mb-1 font-medium">{t(label)}{required && <span className="text-bad"> *</span>}</label>{children(id)}{hint && <p className="mt-1 text-xs text-dim">{t(hint)}</p>}</div>
 }
-export const Select = ({ id, value, onChange, options, empty, disabled, label, className }: { id?: string; value: any; onChange: (v: string) => void; options: { value: string; label: string }[]; empty?: string; disabled?: boolean; label?: string; className?: string }) =>
-  <select id={id} aria-label={label} className={cx('field', className)} value={value ?? ''} disabled={disabled} onChange={e => onChange(e.target.value)}>
-    {empty !== undefined && <option value="">{t(empty)}</option>}{options.map(o => <option key={o.value} value={o.value}>{t(o.label)}</option>)}
-    {value && !options.some(o => o.value === value) && <option value={value}>Current choice</option>}</select>
+type Opt = { value: string; label: string }
+const MOST = 200
+/** Keeps a floating list next to its button: under it, or above it when there is no room */
+export function useFloat(open: boolean, close: () => void) {
+  const at = useRef<HTMLButtonElement>(null), pop = useRef<HTMLDivElement>(null), [style, set] = useState<CSSProperties>({ visibility: 'hidden' }), shut = useRef(close); shut.current = close
+  useLayoutEffect(() => {
+    if (!open) return
+    const put = () => { const r = at.current?.getBoundingClientRect(); if (!r) return; const under = innerHeight - r.bottom - 12, over = r.top - 12, up = under < 260 && over > under, w = Math.max(r.width, pop.current?.offsetWidth ?? 0), rtl = document.documentElement.dir === 'rtl'; set({ minWidth: r.width, maxHeight: Math.min(340, up ? over : under), left: Math.max(8, Math.min(rtl ? r.right - w : r.left, innerWidth - w - 8)), ...(up ? { bottom: innerHeight - r.top + 6 } : { top: r.bottom + 6 }) }) }
+    const out = (e: Event) => { const n = e.target as Node; if (!at.current?.contains(n) && !pop.current?.contains(n)) shut.current() }, move = (e: Event) => { if (!pop.current?.contains(e.target as Node)) put() }
+    put(); addEventListener('resize', put); addEventListener('scroll', move, true); document.addEventListener('pointerdown', out, true)
+    return () => { removeEventListener('resize', put); removeEventListener('scroll', move, true); document.removeEventListener('pointerdown', out, true) }
+  }, [open])
+  return { at, pop, style }
+}
+/** Our own dropdown list: works with the mouse, touch, the keyboard and a screen reader. Long lists can be searched. */
+export function Select({ id, value, onChange, options, empty, disabled, label, className }: { id?: string; value: any; onChange: (v: string) => void; options: Opt[]; empty?: string; disabled?: boolean; label?: string; className?: string }) {
+  const [open, setOpen] = useState(false), [q, setQ] = useState(''), [on, setOn] = useState(0); const uid = useId(), find = useRef<HTMLInputElement>(null), typed = useRef({ s: '', t: 0 })
+  const cur = value === null || value === undefined ? '' : String(value); const all: Opt[] = [...(empty !== undefined ? [{ value: '', label: empty }] : []), ...options, ...(cur && !options.some(o => o.value === cur) ? [{ value: cur, label: 'Current choice' }] : [])]
+  const long = all.length > 8, hit = q.trim() ? all.filter(o => t(o.label).toLowerCase().includes(q.trim().toLowerCase())) : all, shown = hit.slice(0, MOST), now = all.find(o => o.value === cur)
+  const close = (back = true) => { setOpen(false); setQ(''); if (back) at.current?.focus() }; const { at, pop, style } = useFloat(open, () => close(false))
+  const show = (first = '') => { if (disabled) return; setQ(first); setOn(first ? 0 : Math.max(0, all.findIndex(o => o.value === cur))); setOpen(true) }
+  const choose = (o?: Opt) => { if (!o) return; close(); if (o.value !== cur) onChange(o.value) }
+  useEffect(() => { if (open && long) find.current?.focus({ preventScroll: true }) }, [open, long])
+  useEffect(() => { if (open) document.getElementById(`${uid}-${on}`)?.scrollIntoView?.({ block: 'nearest' }) }, [open, on, uid])
+  const key = (e: ReactKey) => {
+    const letter = e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey, search = e.target === find.current
+    if (!open) { if (['ArrowDown', 'ArrowUp', 'Enter', ' '].includes(e.key)) { e.preventDefault(); show() } else if (letter) { e.preventDefault(); show(long ? e.key : ''); if (!long) jump(e.key) } return }
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close() } else if (e.key === 'Tab') close()
+    else if (e.key === 'Enter' || (e.key === ' ' && !search)) { e.preventDefault(); choose(shown[on]) }
+    else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (shown.length) setOn((on + (e.key === 'ArrowDown' ? 1 : shown.length - 1)) % shown.length) }
+    else if ((e.key === 'Home' || e.key === 'End') && !search) { e.preventDefault(); setOn(e.key === 'Home' ? 0 : shown.length - 1) }
+    else if (letter && !search) { e.preventDefault(); jump(e.key) }
+  }
+  const jump = (k: string) => { const w = typed.current; w.s = Date.now() - w.t < 700 ? w.s + k.toLowerCase() : k.toLowerCase(); w.t = Date.now(); const i = shown.findIndex(o => t(o.label).toLowerCase().startsWith(w.s)); if (i >= 0) setOn(i) }
+  return <><button ref={at} id={id} type="button" role="combobox" aria-haspopup="listbox" aria-expanded={open} aria-controls={open ? `${uid}-list` : undefined} aria-activedescendant={open && !long && shown[on] ? `${uid}-${on}` : undefined} aria-label={label ? t(label) : undefined} data-value={cur} disabled={disabled} onClick={() => open ? close() : show()} onKeyDown={key} className={cx('field pick flex items-center gap-2 text-start', open && 'is-open', className)}><span className={cx('truncate flex-1', (!now || (now.value === '' && empty !== undefined)) && 'text-dim')}>{t(now?.label ?? 'Choose')}</span><ChevronDown size={16} aria-hidden className={cx('shrink-0 text-dim transition-transform', open && 'rotate-180')} /></button>
+    {open && createPortal(<div ref={pop} style={style} className="no-print pop fixed z-[70] flex flex-col max-w-[min(92vw,26rem)] rounded-xl border border-line bg-card text-ink shadow-xl overflow-hidden">
+      {long && <div className="relative p-2 border-b border-line"><Search size={15} aria-hidden className="absolute start-4.5 top-4.5 text-dim" /><input ref={find} type="text" aria-label={t('Find in the list')} aria-controls={`${uid}-list`} aria-activedescendant={shown[on] ? `${uid}-${on}` : undefined} placeholder={t('Search')} autoComplete="off" className="field h-9! ps-8!" value={q} onChange={e => { setQ(e.target.value); setOn(0) }} onKeyDown={key} /></div>}
+      <ul id={`${uid}-list`} role="listbox" aria-label={label ? t(label) : undefined} className="overflow-y-auto overscroll-contain p-1.5">{shown.map((o, i) => { const mine = o.value === cur; return <li key={o.value} id={`${uid}-${i}`} role="option" aria-selected={mine} data-value={o.value} onPointerDown={e => e.preventDefault()} onPointerMove={() => i !== on && setOn(i)} onClick={() => choose(o)} className={cx('flex items-center gap-3 rounded-lg px-3 py-2 cursor-pointer', i === on && 'bg-soft', mine ? 'text-brand font-medium' : o.value === '' && 'text-dim')}><span className="flex-1 break-words">{t(o.label)}</span>{mine && <Check size={16} aria-hidden className="shrink-0" />}</li> })}{!shown.length && <li className="px-3 py-4 text-center text-dim">{t('Nothing matches.')}</li>}{hit.length > MOST && <li className="px-3 py-2 text-xs text-dim">{t('Type to see more.')}</li>}</ul></div>, document.body)}</>
+}
 /** A select filled from a table */
 export function Pick({ from, text = r => r.name, args, empty = 'Choose', ...p }: { from: string; text?: (r: Row) => string; args?: ListArgs; empty?: string; id?: string; value: any; onChange: (v: string) => void; disabled?: boolean; label?: string; className?: string }) {
   const q = useAll(from, args ?? { order: 'name' })
@@ -65,9 +101,9 @@ export function Modal({ title, onClose, children, footer, wide }: { title: strin
   close.current = onClose
   useEffect(() => {
     const before = document.activeElement as HTMLElement | null
-    if (!box.current?.contains(document.activeElement)) (box.current?.querySelector<HTMLElement>('input,select,textarea') ?? box.current)?.focus()
+    if (!box.current?.contains(document.activeElement)) (box.current?.querySelector<HTMLElement>('input,[role=combobox],textarea') ?? box.current)?.focus()
     const key = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') { e.stopPropagation(); close.current() }
+      if (e.key === 'Escape') { if (box.current?.querySelector('[role=combobox][aria-expanded=true]')) return; e.stopPropagation(); close.current() }
       if (e.key === 'Tab' && box.current) {
         const all = [...box.current.querySelectorAll<HTMLElement>('a[href],button:not(:disabled),input:not(:disabled),select:not(:disabled),textarea:not(:disabled)')]
         if (!all.length) return
