@@ -87,7 +87,7 @@ export function Select({ id, value, onChange, options, empty, disabled, label, c
 /** A select filled from a table */
 export function Pick({ from, text = r => r.name, args, empty = 'Choose', ...p }: { from: string; text?: (r: Row) => string; args?: ListArgs; empty?: string; id?: string; value: any; onChange: (v: string) => void; disabled?: boolean; label?: string; className?: string }) {
   const q = useAll(from, args ?? { order: 'name' })
-  return <Select {...p} empty={q.isPending ? 'Loading...' : empty} options={(q.data ?? []).map(r => ({ value: r.id, label: text(r) }))} />
+  return <Select {...p} empty={q.isPending ? 'Loading...' : empty} options={(q.data ?? []).map(r => ({ value: r.id, label: text(r) })).sort((a, b) => args?.order && args.order !== 'name' ? 0 : a.label.localeCompare(b.label, undefined, { numeric: true }))} />
 }
 export const SearchBox = ({ value, onChange, placeholder = 'Search', autoFocus }: { value: string; onChange: (v: string) => void; placeholder?: string; autoFocus?: boolean }) =>
   <div className="relative w-full sm:w-64"><Search size={16} className="absolute start-3 top-3 text-dim" /><input type="search" aria-label={placeholder} autoFocus={autoFocus} className="field ps-9" placeholder={t(placeholder)} value={value} onChange={e => onChange(e.target.value)} /></div>

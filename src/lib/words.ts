@@ -262,4 +262,168 @@ Selling price|बिक्री मूल्य|سعر البيع|Precio de ven
 Company|कंपनी|الشركة|Empresa|Entreprise|Firma
 Cash|नकद|نقدًا|Efectivo|Espèces|Bar
 Card|कार्ड|بطاقة|Tarjeta|Carte|Karte
+Reason|कारण|السبب|Motivo|Motif|Grund
+Code|कोड|الرمز|Código|Code|Code
+Reference|संदर्भ|المرجع|Referencia|Référence|Referenz
+Type|प्रकार|النوع|Tipo|Type|Art
+Value|मूल्य|القيمة|Valor|Valeur|Wert
+Title|शीर्षक|العنوان|Título|Titre|Titel
+Department|विभाग|القسم|Departamento|Service|Abteilung
+Month|महीना|الشهر|Mes|Mois|Monat
+Year|साल|السنة|Año|Année|Jahr
+Order|ऑर्डर|الطلب|Pedido|Commande|Bestellung
+Package|पैकेज|الباقة|Paquete|Forfait|Paket
+When|कब|متى|Cuándo|Quand|Wann
+Message|संदेश|رسالة|Mensaje|Message|Nachricht
+Messages|संदेश|الرسائل|Mensajes|Messages|Nachrichten
+Contact|संपर्क|جهة الاتصال|Contacto|Contact|Kontakt
+Designation|पद|المسمى الوظيفي|Puesto|Poste|Position
+Employee|कर्मचारी|الموظف|Empleado|Employé|Mitarbeiter
+Rating|रेटिंग|التقييم|Valoración|Note|Bewertung
+Change|बदलाव|التغيير|Cambio|Changement|Änderung
+Group|समूह|المجموعة|Grupo|Groupe|Gruppe
+Appearance|दिखावट|المظهر|Apariencia|Apparence|Darstellung
+Language|भाषा|اللغة|Idioma|Langue|Sprache
+Subject|विषय|الموضوع|Asunto|Objet|Betreff
+Cities|शहर|المدن|Ciudades|Villes|Städte
+States|राज्य|الولايات|Estados|Régions|Bundesländer
+Countries|देश|الدول|Países|Pays|Länder
+Country|देश|الدولة|País|Pays|Land
+Tag|टैग|وسم|Etiqueta|Étiquette|Schlagwort
+Starts|शुरू|يبدأ|Empieza|Début|Beginn
+Ends|समाप्त|ينتهي|Termina|Fin|Ende
+Comment|टिप्पणी|تعليق|Comentario|Commentaire|Kommentar
+In|अंदर|داخل|Entrada|Entrée|Eingang
+Out|बाहर|خارج|Salida|Sortie|Ausgang
+Barcode|बारकोड|الباركود|Código de barras|Code-barres|Barcode
+Details|विवरण|التفاصيل|Detalles|Détails|Details
+Picture|तस्वीर|الصورة|Imagen|Image|Bild
+Pictures|तस्वीरें|الصور|Imágenes|Images|Bilder
+Account|खाता|الحساب|Cuenta|Compte|Konto
+Tax number|टैक्स नंबर|الرقم الضريبي|Número fiscal|Numéro fiscal|Steuernummer
+More|और|المزيد|Más|Plus|Mehr
+All warehouses|सभी गोदाम|كل المستودعات|Todos los almacenes|Tous les entrepôts|Alle Lager
+All stores|सभी स्टोर|كل المتاجر|Todas las tiendas|Tous les magasins|Alle Filialen
+All categories|सभी श्रेणियाँ|كل الفئات|Todas las categorías|Toutes les catégories|Alle Kategorien
+All brands|सभी ब्रांड|كل العلامات|Todas las marcas|Toutes les marques|Alle Marken
+All suppliers|सभी सप्लायर|كل الموردين|Todos los proveedores|Tous les fournisseurs|Alle Lieferanten
+All departments|सभी विभाग|كل الأقسام|Todos los departamentos|Tous les services|Alle Abteilungen
+All groups|सभी समूह|كل المجموعات|Todos los grupos|Tous les groupes|Alle Gruppen
+All roles|सभी भूमिकाएँ|كل الأدوار|Todos los roles|Tous les rôles|Alle Rollen
+Currency|मुद्रा|العملة|Moneda|Devise|Währung
+Earlier|पहले|السابق|Anterior|Précédent|Früher
+Later|बाद में|التالي|Siguiente|Suivant|Später
+Refund requests|रिफंड अनुरोध|طلبات الاسترداد|Solicitudes de reembolso|Demandes de remboursement|Erstattungsanfragen
+Invoices|इनवॉइस|الفواتير|Facturas|Factures|Rechnungen
+Delivery choices|डिलीवरी विकल्प|خيارات التوصيل|Opciones de entrega|Options de livraison|Lieferoptionen
+Work as|इस रूप में काम करें|العمل بصفة|Trabajar como|Travailler en tant que|Arbeiten als
+Priority|प्राथमिकता|الأولوية|Prioridad|Priorité|Priorität
+Task|काम|المهمة|Tarea|Tâche|Aufgabe
+New task|नया काम|مهمة جديدة|Nueva tarea|Nouvelle tâche|Neue Aufgabe
+Due date|देय तारीख|تاريخ الاستحقاق|Vencimiento|Échéance|Fällig am
+Everyone|सभी लोग|الجميع|Todos|Tout le monde|Alle
+Average sale|औसत बिक्री|متوسط البيع|Venta media|Vente moyenne|Durchschnittsverkauf
+Period|अवधि|الفترة|Período|Période|Zeitraum
+Shift|शिफ्ट|الوردية|Turno|Équipe|Schicht
+This month|इस महीने|هذا الشهر|Este mes|Ce mois-ci|Diesen Monat
+This week|इस हफ्ते|هذا الأسبوع|Esta semana|Cette semaine|Diese Woche
+Days|दिन|الأيام|Días|Jours|Tage
+Day|दिन|اليوم|Día|Jour|Tag
+Hours|घंटे|الساعات|Horas|Heures|Stunden
+Payslip|वेतन पर्ची|قسيمة الراتب|Nómina|Fiche de paie|Gehaltsabrechnung
+Salary|वेतन|الراتب|Salario|Salaire|Gehalt
+Payment|भुगतान|الدفع|Pago|Paiement|Zahlung
+Payment method|भुगतान का तरीका|طريقة الدفع|Método de pago|Mode de paiement|Zahlungsart
+Archived|संग्रहित|مؤرشف|Archivado|Archivé|Archiviert
+Warranty|वारंटी|الضمان|Garantía|Garantie|Garantie
+Variants|प्रकार|الأنواع|Variantes|Variantes|Varianten
+Summary|सारांश|الملخص|Resumen|Résumé|Zusammenfassung
+Cost|लागत|التكلفة|Coste|Coût|Kosten
+Rate|दर|المعدل|Tasa|Taux|Satz
+Profit|लाभ|الربح|Beneficio|Bénéfice|Gewinn
+Balance|शेष|الرصيد|Saldo|Solde|Saldo
+Target|लक्ष्य|الهدف|Objetivo|Objectif|Ziel
+Items|आइटम|العناصر|Artículos|Articles|Artikel
+Manager|मैनेजर|المدير|Gerente|Responsable|Leiter
+Question|सवाल|السؤال|Pregunta|Question|Frage
+Answer|जवाब|الإجابة|Respuesta|Réponse|Antwort
+In stock|स्टॉक में|متوفر|En stock|En stock|Auf Lager
+Choose|चुनें|اختر|Elegir|Choisir|Auswählen
+Loading...|लोड हो रहा है...|جارٍ التحميل...|Cargando...|Chargement...|Lädt...
+Pick a date|तारीख चुनें|اختر تاريخًا|Elige una fecha|Choisir une date|Datum wählen
+Pick a month|महीना चुनें|اختر شهرًا|Elige un mes|Choisir un mois|Monat wählen
+Nothing matches.|कुछ नहीं मिला।|لا توجد نتائج.|Sin resultados.|Aucun résultat.|Keine Treffer.
+Type to see more.|और देखने के लिए लिखें।|اكتب لرؤية المزيد.|Escribe para ver más.|Saisissez pour en voir plus.|Tippen, um mehr zu sehen.
+Find in the list|सूची में खोजें|ابحث في القائمة|Buscar en la lista|Chercher dans la liste|In der Liste suchen
+Nothing to show yet.|अभी दिखाने को कुछ नहीं।|لا شيء للعرض بعد.|Nada que mostrar todavía.|Rien à afficher pour l'instant.|Noch nichts vorhanden.
+Accent colour|मुख्य रंग|لون التمييز|Color principal|Couleur d'accent|Akzentfarbe
+Add new|नया जोड़ें|إضافة جديد|Añadir nuevo|Ajouter|Neu hinzufügen
+Full screen|पूरी स्क्रीन|ملء الشاشة|Pantalla completa|Plein écran|Vollbild
+My account|मेरा खाता|حسابي|Mi cuenta|Mon compte|Mein Konto
+Optional|वैकल्पिक|اختياري|Opcional|Facultatif|Optional
+From date|तारीख से|من تاريخ|Desde|Du|Von
+To date|तारीख तक|إلى تاريخ|Hasta|Au|Bis
+Total spent|कुल खर्च|إجمالي الإنفاق|Total gastado|Total dépensé|Gesamtausgaben
+Average order|औसत ऑर्डर|متوسط الطلب|Pedido medio|Commande moyenne|Durchschnittsbestellung
+Points|अंक|النقاط|Puntos|Points|Punkte
+Colour|रंग|اللون|Color|Couleur|Farbe
+Size|साइज़|المقاس|Talla|Taille|Größe
+Project|प्रोजेक्ट|المشروع|Proyecto|Projet|Projekt
+Person|व्यक्ति|الشخص|Persona|Personne|Person
+Progress|प्रगति|التقدم|Progreso|Progression|Fortschritt
+Refresh|ताज़ा करें|تحديث|Actualizar|Actualiser|Aktualisieren
+Counter|काउंटर|المنضدة|Mostrador|Caisse|Kasse
+Online|ऑनलाइन|عبر الإنترنت|En línea|En ligne|Online
+Popular searches|लोकप्रिय खोज|عمليات البحث الشائعة|Búsquedas populares|Recherches populaires|Beliebte Suchen
+Recent messages|हाल के संदेश|أحدث الرسائل|Mensajes recientes|Messages récents|Neueste Nachrichten
+Stock value|स्टॉक मूल्य|قيمة المخزون|Valor del stock|Valeur du stock|Lagerwert
+Full name|पूरा नाम|الاسم الكامل|Nombre completo|Nom complet|Vollständiger Name
+Photo|फोटो|الصورة|Foto|Photo|Foto
+Present|उपस्थित|حاضر|Presente|Présent|Anwesend
+Late|देर से|متأخر|Tarde|En retard|Verspätet
+Half day|आधा दिन|نصف يوم|Medio día|Demi-journée|Halber Tag
+Absent|अनुपस्थित|غائب|Ausente|Absent|Abwesend
+On leave|छुट्टी पर|في إجازة|De permiso|En congé|Im Urlaub
+Ask for leave|छुट्टी माँगें|طلب إجازة|Pedir permiso|Demander un congé|Urlaub beantragen
+My payslips|मेरी वेतन पर्चियाँ|قسائم راتبي|Mis nóminas|Mes fiches de paie|Meine Abrechnungen
+Remove|हटाएँ|إزالة|Quitar|Retirer|Entfernen
+History|इतिहास|السجل|Historial|Historique|Verlauf
+Add customer|ग्राहक जोड़ें|إضافة عميل|Añadir cliente|Ajouter un client|Kunde hinzufügen
+Add new customer|नया ग्राहक जोड़ें|إضافة عميل جديد|Añadir cliente nuevo|Ajouter un nouveau client|Neuen Kunden hinzufügen
+Discount %|छूट %|الخصم %|Descuento %|Remise %|Rabatt %
+Active (for sale)|सक्रिय (बिक्री के लिए)|نشط (للبيع)|Activo (a la venta)|Actif (en vente)|Aktiv (im Verkauf)
+Draft|ड्राफ्ट|مسودة|Borrador|Brouillon|Entwurf
+No warranty|कोई वारंटी नहीं|بدون ضمان|Sin garantía|Sans garantie|Keine Garantie
+Price and stock|कीमत और स्टॉक|السعر والمخزون|Precio y stock|Prix et stock|Preis und Bestand
+Recent sales|हाल की बिक्री|أحدث المبيعات|Ventas recientes|Ventes récentes|Letzte Verkäufe
+Change password|पासवर्ड बदलें|تغيير كلمة المرور|Cambiar contraseña|Changer le mot de passe|Passwort ändern
+Report|रिपोर्ट|التقرير|Informe|Rapport|Bericht
+Filters|फ़िल्टर|عوامل التصفية|Filtros|Filtres|Filter
+By name|नाम से|حسب الاسم|Por nombre|Par nom|Nach Name
+Newest first|नए पहले|الأحدث أولاً|Más nuevos primero|Plus récents d'abord|Neueste zuerst
+Lowest price|सबसे कम कीमत|الأقل سعرًا|Precio más bajo|Prix le plus bas|Niedrigster Preis
+Highest price|सबसे ज़्यादा कीमत|الأعلى سعرًا|Precio más alto|Prix le plus élevé|Höchster Preis
+Best rated|सबसे अच्छी रेटिंग|الأعلى تقييمًا|Mejor valorados|Mieux notés|Am besten bewertet
+Find a product|उत्पाद खोजें|ابحث عن منتج|Buscar un producto|Chercher un produit|Produkt suchen
+How you get it|आपको कैसे मिलेगा|طريقة الاستلام|Cómo lo recibes|Mode de réception|Lieferart
+How you pay|भुगतान कैसे करेंगे|طريقة الدفع|Cómo pagas|Mode de paiement|Zahlungsart
+Your rating|आपकी रेटिंग|تقييمك|Tu valoración|Votre note|Deine Bewertung
+Your review|आपकी समीक्षा|مراجعتك|Tu opinión|Votre avis|Deine Rezension
+Write a review|समीक्षा लिखें|اكتب مراجعة|Escribir una opinión|Écrire un avis|Bewertung schreiben
+Pay|भुगतान करें|ادفع|Pagar|Payer|Bezahlen
+Adjust stock|स्टॉक बदलें|تعديل المخزون|Ajustar stock|Ajuster le stock|Bestand anpassen
+Add stock|स्टॉक जोड़ें|إضافة مخزون|Añadir stock|Ajouter du stock|Bestand hinzufügen
+Take away stock|स्टॉक घटाएँ|خصم مخزون|Quitar stock|Retirer du stock|Bestand abziehen
+Stock adjustments|स्टॉक बदलाव|تعديلات المخزون|Ajustes de stock|Ajustements de stock|Bestandsanpassungen
+Stock transfers|स्टॉक ट्रांसफर|تحويلات المخزون|Traslados de stock|Transferts de stock|Umlagerungen
+On the way|रास्ते में|في الطريق|En camino|En route|Unterwegs
+Coupon|कूपन|القسيمة|Cupón|Coupon|Gutschein
+Used|इस्तेमाल हुआ|مستخدم|Usado|Utilisé|Verwendet
+Everything|सब कुछ|الكل|Todo|Tout|Alles
+Expires|समाप्ति|ينتهي في|Caduca|Expire|Läuft ab
+Action|कार्रवाई|الإجراء|Acción|Action|Aktion
+Send a message|संदेश भेजें|إرسال رسالة|Enviar un mensaje|Envoyer un message|Nachricht senden
+Courier|कूरियर|شركة التوصيل|Mensajería|Transporteur|Kurier
+Tracking number|ट्रैकिंग नंबर|رقم التتبع|Número de seguimiento|Numéro de suivi|Sendungsnummer
+Delivery charge|डिलीवरी शुल्क|رسوم التوصيل|Gastos de envío|Frais de livraison|Liefergebühr
 `
