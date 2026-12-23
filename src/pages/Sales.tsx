@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router'
 import { Ban, FilePlus2, Printer, Receipt, Truck, Undo2, Wallet } from 'lucide-react'
-import { list, one, rpc, useAction, useAll, useOne, useRpc, type Row } from '../lib/api'
+import { one, rpc, useAction, useAll, useOne, useRpc, type Row } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import { addDays, date, money, qty, stamp, today } from '../lib/format'
 import { priceCart, r2, type CartLine } from '../lib/pricing'
@@ -18,7 +18,7 @@ export function SaleForm({ kind }: { kind: 'invoice' | 'quotation' }) {
   const { me, can } = useAuth(); const nav = useNavigate(); const say = useSay(); const isQ = kind === 'quotation'
   const [h, setH] = useState<Row>({ warehouse_id: me?.warehouse_id ?? '', customer_id: '', sale_date: today(), due_date: '', quote_date: today(), valid_until: addDays(today(), 15), discount: '', note: '', delivery: false, delivery_address: '', delivery_staff_id: '' })
   const [lines, setLines] = useState<CartLine[]>([]), [paying, setPaying] = useState(false), [clientId] = useState(() => crypto.randomUUID()), [loaded, setLoaded] = useState(false)
-  const cat = useRpc<Row[]>('pos_catalog', { p_warehouse: h.warehouse_id }, !!h.warehouse_id)
+  const cat = useRpc<Row[]>('pos_catalog', { p_warehouse: h.warehouse_id, p_customer: h.customer_id || null }, !!h.warehouse_id, true)
   const src = useOne('v_quotations', id ?? fromQuote)
   useEffect(() => {
     if (loaded || !src.data || !cat.data) return
@@ -27,6 +27,8 @@ export function SaleForm({ kind }: { kind: 'invoice' | 'quotation' }) {
     const found = (q.items as Row[]).map(i => { const p = cat.data!.find(x => x.id === i.product_id); return p ? { ...toLine(p), qty: Number(i.qty), unit_price: Number(i.unit_price), discount_pct: Number(i.discount_pct) } : null })
     setLines(found.filter(Boolean) as CartLine[]); if (found.some(x => !x)) say.bad('Some products on this quotation are no longer for sale and were left out.')
   }, [src.data, cat.data, loaded, say])
+  // a customer's group can bring its own discount, so refresh the automatic ones when it changes
+  useEffect(() => { if (cat.data && !cat.isPlaceholderData) setLines(ls => ls.map(l => { const p = cat.data!.find(x => x.id === l.product_id); return p ? { ...l, stock: Number(p.stock), auto_discount: Number(p.auto_discount), discount_pct: l.discount_pct === l.auto_discount ? Number(p.auto_discount) : l.discount_pct } : l })) }, [cat.data, cat.isPlaceholderData])
   const t = priceCart(lines, Number(h.discount) || 0); const set = (x: Row) => setH(o => ({ ...o, ...x })); const upd = (i: number, x: Partial<CartLine>) => setLines(l => l.map((y, j) => j === i ? { ...y, ...x } : y))
   const body = { ...h, items: lines.map(lineOut), discount: Number(h.discount) || 0 }
   const saveQ = useAction(() => rpc<string>('save_quotation', { p: { ...body, id } }), { done: q => { say.ok('Quotation saved'); nav(`/quotations/${q}`) }, failed: say.bad })
@@ -130,4 +132,3 @@ export function QuotationDetail() {
       <Table rows={d.items} cols={[{ key: 'name', label: 'Item' }, { key: 'qty', label: 'Qty', num: true, render: r => qty(r.qty) }, { key: 'unit_price', label: 'Price', num: true, render: r => money(r.unit_price) }, { key: 'discount_pct', label: 'Discount', num: true, render: r => `${qty(r.discount_pct)}%` }, { key: 'tax', label: 'Tax', num: true, render: r => money(r.tax) }, { key: 'total', label: 'Total', num: true, render: r => money(r.total) }]} />
       <dl className="ml-auto max-w-xs mt-4 space-y-1">{Number(d.discount) > 0 && <Line k="Extra discount (already in the totals)" v={d.discount} />}<Line k="Tax" v={d.tax} /><div className="flex justify-between font-semibold text-base border-t border-line pt-1"><dt>Total</dt><dd>{money(d.total)}</dd></div></dl>{d.note && <p className="mt-6 text-dim whitespace-pre-line">{d.note}</p>}<p className="text-center text-dim mt-6">{settings.invoice_footer}</p></Card></Page>
 }
-export const loadReturn = async (kind: 'sale' | 'purchase', r: Row) => (await list(`${kind}_return_items`, { filters: [['return_id', 'eq', r.id]], size: 500 })).rows

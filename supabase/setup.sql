@@ -1,0 +1,2039 @@
+-- Inventory POS: full database. Paste into the Supabase SQL Editor and run once on a new project.
+begin;
+-- Inventory POS: tables
+create schema if not exists app;
+
+-- ---------- access ----------
+create table public.roles (
+  id uuid primary key default gen_random_uuid(),
+  name text not null unique,
+  description text,
+  permissions text[] not null default '{}',
+  active boolean not null default true,
+  created_at timestamptz not null default now()
+);
+create table public.stores (
+  id uuid primary key default gen_random_uuid(),
+  name text not null unique,
+  phone text, email text, address text,
+  warehouse_id uuid,
+  active boolean not null default true,
+  created_at timestamptz not null default now()
+);
+create table public.profiles (
+  id uuid primary key references auth.users(id) on delete cascade,
+  full_name text not null default '',
+  email text,
+  phone text,
+  role_id uuid references public.roles(id),
+  store_id uuid references public.stores(id) on delete set null,
+  status text not null default 'pending' check (status in ('pending','active','blocked')),
+  created_at timestamptz not null default now()
+);
+
+-- ---------- settings and master data ----------
+create table public.warehouses (
+  id uuid primary key default gen_random_uuid(),
+  name text not null unique,
+  contact_name text, phone text, address text,
+  active boolean not null default true,
+  created_at timestamptz not null default now()
+);
+alter table public.stores add constraint stores_warehouse_fk foreign key (warehouse_id) references public.warehouses(id);
+
+create table public.settings (
+  id int primary key default 1 check (id = 1),
+  company_name text not null default 'My Store',
+  legal_name text, address text, phone text, email text,
+  tax_label text not null default 'GSTIN',
+  tax_number text,
+  currency_code text not null default 'INR',
+  timezone text not null default 'Asia/Kolkata',
+  invoice_footer text default 'Thank you for your purchase.',
+  default_warehouse_id uuid references public.warehouses(id) on delete set null,
+  allow_negative_stock boolean not null default false,
+  shop_enabled boolean not null default false,
+  late_grace_minutes int not null default 10 check (late_grace_minutes >= 0),
+  updated_at timestamptz not null default now()
+);
+create table app.counters (prefix text primary key, last_no bigint not null default 0);
+
+create table public.taxes (
+  id uuid primary key default gen_random_uuid(),
+  name text not null unique,
+  rate numeric(6,3) not null check (rate >= 0 and rate <= 100),
+  active boolean not null default true,
+  created_at timestamptz not null default now()
+);
+create table public.units (
+  id uuid primary key default gen_random_uuid(),
+  name text not null unique,
+  short_name text not null,
+  allow_decimal boolean not null default false,
+  created_at timestamptz not null default now()
+);
+create table public.brands (
+  id uuid primary key default gen_random_uuid(),
+  name text not null unique,
+  description text,
+  active boolean not null default true,
+  created_at timestamptz not null default now()
+);
+create table public.categories (
+  id uuid primary key default gen_random_uuid(),
+  name text not null,
+  code text,
+  parent_id uuid references public.categories(id) on delete restrict,
+  active boolean not null default true,
+  created_at timestamptz not null default now(),
+  check (parent_id is distinct from id)
+);
+create unique index categories_name_uq on public.categories (lower(name), coalesce(parent_id, '00000000-0000-0000-0000-000000000000'::uuid));
+create table public.attributes (
+  id uuid primary key default gen_random_uuid(),
+  name text not null unique,
+  options text[] not null default '{}',
+  created_at timestamptz not null default now()
+);
+create table public.products (
+  id uuid primary key default gen_random_uuid(),
+  name text not null check (btrim(name) <> ''),
+  sku text not null unique,
+  barcode text unique,
+  description text,
+  category_id uuid references public.categories(id) on delete restrict,
+  brand_id uuid references public.brands(id) on delete restrict,
+  unit_id uuid references public.units(id) on delete restrict,
+  tax_id uuid references public.taxes(id) on delete restrict,
+  tax_inclusive boolean not null default false,
+  cost_price numeric(14,4) not null default 0 check (cost_price >= 0),
+  sell_price numeric(14,2) not null default 0 check (sell_price >= 0),
+  discount_pct numeric(5,2) not null default 0 check (discount_pct between 0 and 100),
+  min_qty numeric(14,3) not null default 0 check (min_qty >= 0),
+  expiry_date date,
+  image_url text,
+  tags text[] not null default '{}',
+  status text not null default 'active' check (status in ('active','draft','archived')),
+  parent_id uuid references public.products(id) on delete set null,
+  variant_label text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index products_category_idx on public.products(category_id);
+create index products_brand_idx on public.products(brand_id);
+create index products_parent_idx on public.products(parent_id);
+
+-- ---------- people ----------
+create table public.customers (
+  id uuid primary key default gen_random_uuid(),
+  name text not null check (btrim(name) <> ''),
+  phone text, email text, address text, city text, tax_number text, notes text,
+  customer_group text not null default 'Retail' check (customer_group in ('Retail','Wholesale','VIP')),
+  active boolean not null default true,
+  created_at timestamptz not null default now()
+);
+create table public.suppliers (
+  id uuid primary key default gen_random_uuid(),
+  name text not null check (btrim(name) <> ''),
+  contact_name text, phone text, email text, address text, city text, tax_number text, notes text,
+  active boolean not null default true,
+  created_at timestamptz not null default now()
+);
+
+-- ---------- double-entry ledger ----------
+create table public.accounts (
+  id uuid primary key default gen_random_uuid(),
+  code text not null unique,
+  name text not null unique,
+  type text not null check (type in ('asset','liability','equity','income','expense')),
+  money_kind text check (money_kind in ('cash','bank','card','upi')),
+  system_key text unique,
+  reference text,
+  active boolean not null default true,
+  created_at timestamptz not null default now(),
+  check (money_kind is null or type = 'asset')
+);
+create table public.journal_entries (
+  id uuid primary key default gen_random_uuid(),
+  entry_date date not null,
+  kind text not null,
+  ref_type text, ref_id uuid,
+  memo text,
+  created_by uuid references public.profiles(id) on delete set null,
+  created_at timestamptz not null default now()
+);
+create index journal_ref_idx on public.journal_entries(ref_type, ref_id);
+create index journal_date_idx on public.journal_entries(entry_date);
+create table public.journal_lines (
+  id bigint generated always as identity primary key,
+  entry_id uuid not null references public.journal_entries(id) on delete cascade,
+  account_id uuid not null references public.accounts(id),
+  debit numeric(14,2) not null default 0 check (debit >= 0),
+  credit numeric(14,2) not null default 0 check (credit >= 0),
+  check (debit = 0 or credit = 0)
+);
+create index journal_lines_account_idx on public.journal_lines(account_id);
+create index journal_lines_entry_idx on public.journal_lines(entry_id);
+
+-- ---------- stock ----------
+create table public.stock_levels (
+  product_id uuid not null references public.products(id) on delete cascade,
+  warehouse_id uuid not null references public.warehouses(id) on delete restrict,
+  qty numeric(14,3) not null default 0,
+  primary key (product_id, warehouse_id)
+);
+create table public.stock_movements (
+  id bigint generated always as identity primary key,
+  product_id uuid not null references public.products(id) on delete restrict,
+  warehouse_id uuid not null references public.warehouses(id) on delete restrict,
+  qty numeric(14,3) not null check (qty <> 0),
+  kind text not null,
+  ref_type text, ref_id uuid, ref_no text,
+  unit_cost numeric(14,4) not null default 0,
+  created_by uuid references public.profiles(id) on delete set null,
+  created_at timestamptz not null default now()
+);
+create index stock_mov_product_idx on public.stock_movements(product_id, created_at desc);
+create table public.stock_adjustments (
+  id uuid primary key default gen_random_uuid(),
+  number text not null unique,
+  product_id uuid not null references public.products(id) on delete restrict,
+  warehouse_id uuid not null references public.warehouses(id) on delete restrict,
+  direction text not null check (direction in ('addition','subtraction')),
+  qty numeric(14,3) not null check (qty > 0),
+  reason text not null,
+  adjust_date date not null,
+  note text,
+  created_by uuid references public.profiles(id) on delete set null,
+  created_at timestamptz not null default now()
+);
+create table public.stock_transfers (
+  id uuid primary key default gen_random_uuid(),
+  number text not null unique,
+  from_id uuid not null references public.warehouses(id) on delete restrict,
+  to_id uuid not null references public.warehouses(id) on delete restrict,
+  status text not null default 'pending' check (status in ('pending','in_transit','completed','cancelled')),
+  transfer_date date not null,
+  note text,
+  created_by uuid references public.profiles(id) on delete set null,
+  created_at timestamptz not null default now(),
+  check (from_id <> to_id)
+);
+create table public.stock_transfer_items (
+  id uuid primary key default gen_random_uuid(),
+  transfer_id uuid not null references public.stock_transfers(id) on delete cascade,
+  product_id uuid not null references public.products(id) on delete restrict,
+  qty numeric(14,3) not null check (qty > 0),
+  unit_cost numeric(14,4) not null default 0
+);
+
+-- ---------- promotions ----------
+create table public.discounts (
+  id uuid primary key default gen_random_uuid(),
+  name text not null,
+  percent numeric(5,2) not null check (percent > 0 and percent <= 100),
+  applies_to text not null default 'all' check (applies_to in ('all','category','brand')),
+  category_id uuid references public.categories(id) on delete cascade,
+  brand_id uuid references public.brands(id) on delete cascade,
+  customer_group text check (customer_group in ('Retail','Wholesale','VIP')),
+  starts_on date not null default current_date,
+  ends_on date,
+  active boolean not null default true,
+  created_at timestamptz not null default now(),
+  check (applies_to <> 'category' or category_id is not null),
+  check (applies_to <> 'brand' or brand_id is not null)
+);
+create table public.coupons (
+  id uuid primary key default gen_random_uuid(),
+  name text not null,
+  code text not null unique check (code = upper(btrim(code)) and code <> ''),
+  kind text not null default 'percent' check (kind in ('percent','fixed')),
+  value numeric(14,2) not null check (value > 0),
+  min_total numeric(14,2) not null default 0,
+  usage_limit int check (usage_limit > 0),
+  once_per_customer boolean not null default false,
+  product_ids uuid[] not null default '{}',
+  starts_on date not null default current_date,
+  ends_on date,
+  active boolean not null default true,
+  description text,
+  created_at timestamptz not null default now(),
+  check (kind <> 'percent' or value <= 100)
+);
+create table public.gift_cards (
+  id uuid primary key default gen_random_uuid(),
+  code text not null unique,
+  customer_id uuid references public.customers(id) on delete set null,
+  amount numeric(14,2) not null check (amount > 0),
+  balance numeric(14,2) not null check (balance >= 0),
+  issued_on date not null,
+  expires_on date,
+  active boolean not null default true,
+  created_by uuid references public.profiles(id) on delete set null,
+  created_at timestamptz not null default now()
+);
+
+-- ---------- sales ----------
+create table public.sales (
+  id uuid primary key default gen_random_uuid(),
+  number text not null unique,
+  client_id uuid unique,
+  source text not null default 'pos' check (source in ('pos','invoice','online')),
+  status text not null default 'completed' check (status in ('completed','void')),
+  customer_id uuid references public.customers(id) on delete restrict,
+  warehouse_id uuid not null references public.warehouses(id) on delete restrict,
+  store_id uuid references public.stores(id) on delete set null,
+  sale_date date not null,
+  due_date date,
+  gross numeric(14,2) not null default 0,
+  item_discount numeric(14,2) not null default 0,
+  order_discount numeric(14,2) not null default 0,
+  coupon_id uuid references public.coupons(id) on delete set null,
+  coupon_code text,
+  coupon_discount numeric(14,2) not null default 0,
+  tax numeric(14,2) not null default 0,
+  total numeric(14,2) not null default 0,
+  paid numeric(14,2) not null default 0,
+  returned numeric(14,2) not null default 0,
+  delivery_status text not null default 'none' check (delivery_status in ('none','pending','packed','shipped','delivered')),
+  delivery_address text,
+  delivery_staff_id uuid references public.profiles(id) on delete set null,
+  note text,
+  created_by uuid references public.profiles(id) on delete set null,
+  created_at timestamptz not null default now()
+);
+create index sales_date_idx on public.sales(sale_date);
+create index sales_customer_idx on public.sales(customer_id);
+create table public.sale_items (
+  id uuid primary key default gen_random_uuid(),
+  sale_id uuid not null references public.sales(id) on delete cascade,
+  product_id uuid not null references public.products(id) on delete restrict,
+  name text not null,
+  sku text,
+  qty numeric(14,3) not null check (qty > 0),
+  unit_price numeric(14,2) not null check (unit_price >= 0),
+  discount_pct numeric(5,2) not null default 0,
+  discount numeric(14,2) not null default 0,
+  tax_rate numeric(6,3) not null default 0,
+  net numeric(14,2) not null,
+  tax numeric(14,2) not null default 0,
+  total numeric(14,2) not null,
+  cost_price numeric(14,4) not null default 0,
+  returned_qty numeric(14,3) not null default 0
+);
+create index sale_items_sale_idx on public.sale_items(sale_id);
+create index sale_items_product_idx on public.sale_items(product_id);
+create table public.coupon_uses (
+  id uuid primary key default gen_random_uuid(),
+  coupon_id uuid not null references public.coupons(id) on delete cascade,
+  sale_id uuid not null unique references public.sales(id) on delete cascade,
+  customer_id uuid references public.customers(id) on delete set null
+);
+create table public.held_orders (
+  id uuid primary key default gen_random_uuid(),
+  label text not null,
+  cart jsonb not null,
+  created_by uuid not null default auth.uid() references public.profiles(id) on delete cascade,
+  created_at timestamptz not null default now()
+);
+create table public.quotations (
+  id uuid primary key default gen_random_uuid(),
+  number text not null unique,
+  customer_id uuid references public.customers(id) on delete restrict,
+  warehouse_id uuid not null references public.warehouses(id) on delete restrict,
+  status text not null default 'draft' check (status in ('draft','sent','accepted','declined','converted')),
+  quote_date date not null,
+  valid_until date,
+  items jsonb not null default '[]',
+  discount numeric(14,2) not null default 0,
+  tax numeric(14,2) not null default 0,
+  total numeric(14,2) not null default 0,
+  note text,
+  sale_id uuid references public.sales(id) on delete set null,
+  created_by uuid references public.profiles(id) on delete set null,
+  created_at timestamptz not null default now()
+);
+create table public.sale_returns (
+  id uuid primary key default gen_random_uuid(),
+  number text not null unique,
+  sale_id uuid not null references public.sales(id) on delete restrict,
+  return_date date not null,
+  net numeric(14,2) not null default 0,
+  tax numeric(14,2) not null default 0,
+  total numeric(14,2) not null default 0,
+  refunded numeric(14,2) not null default 0,
+  restock boolean not null default true,
+  reason text,
+  created_by uuid references public.profiles(id) on delete set null,
+  created_at timestamptz not null default now()
+);
+create table public.sale_return_items (
+  id uuid primary key default gen_random_uuid(),
+  return_id uuid not null references public.sale_returns(id) on delete cascade,
+  sale_item_id uuid not null references public.sale_items(id) on delete restrict,
+  product_id uuid not null references public.products(id) on delete restrict,
+  name text not null,
+  qty numeric(14,3) not null check (qty > 0),
+  total numeric(14,2) not null
+);
+
+-- ---------- purchases ----------
+create table public.purchases (
+  id uuid primary key default gen_random_uuid(),
+  number text not null unique,
+  supplier_id uuid not null references public.suppliers(id) on delete restrict,
+  warehouse_id uuid not null references public.warehouses(id) on delete restrict,
+  status text not null default 'draft' check (status in ('draft','sent','approved','received','cancelled')),
+  order_date date not null,
+  expected_date date,
+  received_date date,
+  supplier_ref text,
+  discount numeric(14,2) not null default 0 check (discount >= 0),
+  shipping numeric(14,2) not null default 0 check (shipping >= 0),
+  net numeric(14,2) not null default 0,
+  tax numeric(14,2) not null default 0,
+  total numeric(14,2) not null default 0,
+  paid numeric(14,2) not null default 0,
+  returned numeric(14,2) not null default 0,
+  note text,
+  created_by uuid references public.profiles(id) on delete set null,
+  created_at timestamptz not null default now()
+);
+create table public.purchase_items (
+  id uuid primary key default gen_random_uuid(),
+  purchase_id uuid not null references public.purchases(id) on delete cascade,
+  product_id uuid not null references public.products(id) on delete restrict,
+  name text not null,
+  qty numeric(14,3) not null check (qty > 0),
+  unit_cost numeric(14,4) not null check (unit_cost >= 0),
+  tax_rate numeric(6,3) not null default 0,
+  net numeric(14,2) not null default 0,
+  tax numeric(14,2) not null default 0,
+  landed numeric(14,2) not null default 0,
+  returned_qty numeric(14,3) not null default 0
+);
+create index purchase_items_idx on public.purchase_items(purchase_id);
+create table public.purchase_returns (
+  id uuid primary key default gen_random_uuid(),
+  number text not null unique,
+  purchase_id uuid not null references public.purchases(id) on delete restrict,
+  return_date date not null,
+  net numeric(14,2) not null default 0,
+  tax numeric(14,2) not null default 0,
+  total numeric(14,2) not null default 0,
+  refunded numeric(14,2) not null default 0,
+  reason text,
+  created_by uuid references public.profiles(id) on delete set null,
+  created_at timestamptz not null default now()
+);
+create table public.purchase_return_items (
+  id uuid primary key default gen_random_uuid(),
+  return_id uuid not null references public.purchase_returns(id) on delete cascade,
+  purchase_item_id uuid not null references public.purchase_items(id) on delete restrict,
+  product_id uuid not null references public.products(id) on delete restrict,
+  name text not null,
+  qty numeric(14,3) not null check (qty > 0),
+  total numeric(14,2) not null
+);
+create table public.payments (
+  id uuid primary key default gen_random_uuid(),
+  direction text not null check (direction in ('in','out')),
+  sale_id uuid references public.sales(id) on delete restrict,
+  purchase_id uuid references public.purchases(id) on delete restrict,
+  account_id uuid references public.accounts(id) on delete restrict,
+  gift_card_id uuid references public.gift_cards(id) on delete restrict,
+  method text not null,
+  amount numeric(14,2) not null check (amount > 0),
+  reference text,
+  paid_on date not null,
+  voided boolean not null default false,
+  created_by uuid references public.profiles(id) on delete set null,
+  created_at timestamptz not null default now(),
+  check ((sale_id is null) <> (purchase_id is null)),
+  check ((account_id is null) <> (gift_card_id is null))
+);
+create index payments_sale_idx on public.payments(sale_id);
+create index payments_purchase_idx on public.payments(purchase_id);
+
+-- ---------- finance entries ----------
+create table public.finance_entries (
+  id uuid primary key default gen_random_uuid(),
+  number text not null unique,
+  kind text not null check (kind in ('expense','income')),
+  category_id uuid not null references public.accounts(id) on delete restrict,
+  account_id uuid not null references public.accounts(id) on delete restrict,
+  amount numeric(14,2) not null check (amount > 0),
+  entry_date date not null,
+  payee text,
+  note text,
+  created_by uuid references public.profiles(id) on delete set null,
+  created_at timestamptz not null default now()
+);
+create table public.money_transfers (
+  id uuid primary key default gen_random_uuid(),
+  number text not null unique,
+  from_id uuid not null references public.accounts(id) on delete restrict,
+  to_id uuid not null references public.accounts(id) on delete restrict,
+  amount numeric(14,2) not null check (amount > 0),
+  transfer_date date not null,
+  note text,
+  created_by uuid references public.profiles(id) on delete set null,
+  created_at timestamptz not null default now(),
+  check (from_id <> to_id)
+);
+
+-- ---------- HR ----------
+create table public.departments (id uuid primary key default gen_random_uuid(), name text not null unique, description text, active boolean not null default true, created_at timestamptz not null default now());
+create table public.designations (id uuid primary key default gen_random_uuid(), name text not null unique, department_id uuid references public.departments(id) on delete set null, active boolean not null default true, created_at timestamptz not null default now());
+create table public.shifts (id uuid primary key default gen_random_uuid(), name text not null unique, starts_at time not null, ends_at time not null, active boolean not null default true, created_at timestamptz not null default now());
+create table public.employees (
+  id uuid primary key default gen_random_uuid(),
+  code text not null unique,
+  name text not null check (btrim(name) <> ''),
+  phone text, email text, address text,
+  department_id uuid references public.departments(id) on delete set null,
+  designation_id uuid references public.designations(id) on delete set null,
+  shift_id uuid references public.shifts(id) on delete set null,
+  user_id uuid unique references public.profiles(id) on delete set null,
+  birth_date date,
+  gender text check (gender in ('female','male','other')),
+  join_date date,
+  salary numeric(14,2) not null default 0 check (salary >= 0),
+  sales_target numeric(14,2) not null default 0,
+  status text not null default 'active' check (status in ('active','inactive')),
+  created_at timestamptz not null default now()
+);
+create table public.attendance (
+  id uuid primary key default gen_random_uuid(),
+  employee_id uuid not null references public.employees(id) on delete cascade,
+  day date not null,
+  status text not null default 'present' check (status in ('present','late','half_day','absent','leave')),
+  check_in timestamptz, check_out timestamptz,
+  break_started timestamptz,
+  break_minutes int not null default 0 check (break_minutes >= 0),
+  note text,
+  unique (employee_id, day),
+  check (check_out is null or check_in is null or check_out >= check_in)
+);
+create table public.leave_types (id uuid primary key default gen_random_uuid(), name text not null unique, days_per_year int not null default 0, paid boolean not null default true, active boolean not null default true, created_at timestamptz not null default now());
+create table public.leaves (
+  id uuid primary key default gen_random_uuid(),
+  employee_id uuid not null references public.employees(id) on delete cascade,
+  leave_type_id uuid not null references public.leave_types(id) on delete restrict,
+  from_date date not null, to_date date not null,
+  reason text,
+  status text not null default 'pending' check (status in ('pending','approved','rejected')),
+  created_at timestamptz not null default now(),
+  check (to_date >= from_date)
+);
+create table public.holidays (id uuid primary key default gen_random_uuid(), name text not null, from_date date not null, to_date date not null, note text, created_at timestamptz not null default now(), check (to_date >= from_date));
+create table public.payroll (
+  id uuid primary key default gen_random_uuid(),
+  number text not null unique,
+  employee_id uuid not null references public.employees(id) on delete restrict,
+  month date not null check (extract(day from month) = 1),
+  basic numeric(14,2) not null default 0,
+  allowances jsonb not null default '[]',
+  deductions jsonb not null default '[]',
+  gross numeric(14,2) not null default 0,
+  deducted numeric(14,2) not null default 0,
+  net numeric(14,2) not null default 0,
+  unpaid_days numeric(6,1) not null default 0,
+  status text not null default 'pending' check (status in ('pending','paid')),
+  account_id uuid references public.accounts(id),
+  paid_on date,
+  created_at timestamptz not null default now(),
+  unique (employee_id, month)
+);
+
+-- ---------- team tools ----------
+create table public.todos (id uuid primary key default gen_random_uuid(), user_id uuid not null default auth.uid() references public.profiles(id) on delete cascade, title text not null, due_date date, priority text not null default 'normal' check (priority in ('low','normal','high')), done boolean not null default false, created_at timestamptz not null default now());
+create table public.notes (id uuid primary key default gen_random_uuid(), user_id uuid not null default auth.uid() references public.profiles(id) on delete cascade, title text not null, body text, category text not null default 'Personal', colour text not null default 'blue', pinned boolean not null default false, starred boolean not null default false, created_at timestamptz not null default now(), updated_at timestamptz not null default now());
+create table public.calendar_events (id uuid primary key default gen_random_uuid(), title text not null, starts_on date not null, ends_on date not null, colour text not null default 'blue', note text, created_by uuid not null default auth.uid() references public.profiles(id) on delete cascade, created_at timestamptz not null default now(), check (ends_on >= starts_on));
+create table public.chat_messages (id bigint generated always as identity primary key, sender_id uuid not null default auth.uid() references public.profiles(id) on delete cascade, recipient_id uuid references public.profiles(id) on delete cascade, body text not null check (btrim(body) <> '' and length(body) <= 4000), created_at timestamptz not null default now());
+create index chat_idx on public.chat_messages(created_at desc);
+create table public.activity_log (id bigint generated always as identity primary key, actor_id uuid references public.profiles(id) on delete set null, action text not null, entity text not null, entity_id text, label text, created_at timestamptz not null default now());
+create index activity_idx on public.activity_log(created_at desc);
+-- Inventory POS: helpers, permissions, ledger and stock posting (not callable from the browser)
+
+create function app.has_perm(p text) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (
+    select 1 from public.profiles u join public.roles r on r.id = u.role_id
+    where u.id = auth.uid() and u.status = 'active' and r.active
+      and (r.permissions @> array['*'] or r.permissions @> array[p])
+  );
+$$;
+create function app.is_active() returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.profiles u join public.roles r on r.id = u.role_id
+                 where u.id = auth.uid() and u.status = 'active' and r.active);
+$$;
+create function app.need(variadic p text[]) returns void
+language plpgsql stable security definer set search_path = '' as $$
+declare x text;
+begin
+  foreach x in array p loop if app.has_perm(x) then return; end if; end loop;
+  raise exception 'You do not have permission to do this.' using errcode = '42501';
+end $$;
+create function app.today() returns date language sql stable security definer set search_path = '' as $$
+  select (now() at time zone coalesce((select timezone from public.settings where id = 1), 'UTC'))::date;
+$$;
+create function app.local_day(ts timestamptz) returns date language sql stable security definer set search_path = '' as $$
+  select (ts at time zone coalesce((select timezone from public.settings where id = 1), 'UTC'))::date;
+$$;
+create function app.next_no(p text) returns text language plpgsql security definer set search_path = '' as $$
+declare n bigint;
+begin
+  insert into app.counters(prefix, last_no) values (p, 1)
+  on conflict (prefix) do update set last_no = app.counters.last_no + 1 returning last_no into n;
+  return p || '-' || lpad(n::text, 5, '0');
+end $$;
+create function app.acct(k text) returns uuid language plpgsql stable security definer set search_path = '' as $$
+declare a uuid;
+begin
+  select id into a from public.accounts where system_key = k;
+  if a is null then raise exception 'Ledger account % is missing', k; end if;
+  return a;
+end $$;
+
+-- Posts one balanced entry. Lines: [{"a": account id, "d": debit, "c": credit}]. Negative amounts switch side.
+create function app.post(p_date date, p_kind text, p_ref_type text, p_ref uuid, p_memo text, p_lines jsonb) returns uuid
+language plpgsql security definer set search_path = '' as $$
+declare e uuid; l jsonb; v numeric; tot numeric := 0; any_line boolean := false;
+begin
+  insert into public.journal_entries(entry_date, kind, ref_type, ref_id, memo, created_by)
+  values (p_date, p_kind, p_ref_type, p_ref, p_memo, auth.uid()) returning id into e;
+  for l in select * from jsonb_array_elements(p_lines) loop
+    v := round(coalesce((l->>'d')::numeric, 0) - coalesce((l->>'c')::numeric, 0), 2);
+    tot := tot + v;
+    if v <> 0 then
+      any_line := true;
+      insert into public.journal_lines(entry_id, account_id, debit, credit)
+      values (e, (l->>'a')::uuid, greatest(v, 0), greatest(-v, 0));
+    end if;
+  end loop;
+  if tot <> 0 then raise exception 'Ledger entry does not balance (%)', tot; end if;
+  if not any_line then delete from public.journal_entries where id = e; return null; end if;
+  return e;
+end $$;
+
+-- Every stock change goes through here.
+create function app.move_stock(p_product uuid, p_wh uuid, p_qty numeric, p_kind text, p_ref_type text, p_ref uuid, p_no text, p_cost numeric) returns void
+language plpgsql security definer set search_path = '' as $$
+declare q numeric; nm text; w text;
+begin
+  if p_qty = 0 then return; end if;
+  insert into public.stock_levels(product_id, warehouse_id, qty) values (p_product, p_wh, p_qty)
+  on conflict (product_id, warehouse_id) do update set qty = public.stock_levels.qty + excluded.qty
+  returning qty into q;
+  if q < 0 and p_qty < 0 and not (select allow_negative_stock from public.settings where id = 1) then
+    select name into nm from public.products where id = p_product;
+    select name into w from public.warehouses where id = p_wh;
+    raise exception 'Not enough stock of % in % (only % left).', nm, w, trim_scale(q - p_qty) using errcode = 'P0001';
+  end if;
+  insert into public.stock_movements(product_id, warehouse_id, qty, kind, ref_type, ref_id, ref_no, unit_cost, created_by)
+  values (p_product, p_wh, p_qty, p_kind, p_ref_type, p_ref, p_no, p_cost, auth.uid());
+end $$;
+
+create function app.auto_discount(p_product uuid, p_customer uuid default null) returns numeric language sql stable security definer set search_path = '' as $$
+  select greatest(p.discount_pct, coalesce((
+    select max(d.percent) from public.discounts d
+    where d.active and (d.customer_group is null or d.customer_group = (select customer_group from public.customers where id = p_customer)) and d.starts_on <= app.today() and (d.ends_on is null or d.ends_on >= app.today())
+      and (d.applies_to = 'all'
+        or (d.applies_to = 'brand' and d.brand_id = p.brand_id)
+        or (d.applies_to = 'category' and (d.category_id = p.category_id
+             or d.category_id = (select c.parent_id from public.categories c where c.id = p.category_id))))), 0))
+  from public.products p where p.id = p_product;
+$$;
+
+-- One place that prices a cart. The browser shows the same sums but these are the ones saved.
+create function app.price_cart(p jsonb) returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+declare
+  i jsonb; pr record; lines jsonb := '[]'; ln jsonb;
+  v_qty numeric; v_price numeric; v_pct numeric; v_auto numeric; v_gross numeric; v_disc numeric; v_net numeric;
+  s_gross numeric := 0; s_disc numeric := 0; s_net numeric := 0; s_tax numeric := 0; s_total numeric := 0;
+  man numeric := coalesce((p->>'discount')::numeric, 0);
+  cp public.coupons; cp_amt numeric := 0; eligible numeric := 0; cust uuid := nullif(p->>'customer_id','')::uuid;
+  run numeric := 0; prev numeric := 0; erun numeric := 0; eprev numeric := 0; v numeric; share numeric; base numeric; tx numeric; rate numeric;
+  out_lines jsonb := '[]'; can_edit boolean := app.has_perm('sales.discount');
+begin
+  if jsonb_typeof(p->'items') is distinct from 'array' or jsonb_array_length(p->'items') = 0 then raise exception 'Add at least one product.'; end if;
+  if man < 0 then raise exception 'Discount cannot be negative.'; end if;
+  if man > 0 and not can_edit then raise exception 'You do not have permission to give discounts.' using errcode='42501'; end if;
+  for i in select * from jsonb_array_elements(p->'items') loop
+    select x.*, coalesce(t.rate, 0) as rate, coalesce(u.allow_decimal, false) as dec into pr
+    from public.products x left join public.taxes t on t.id = x.tax_id left join public.units u on u.id = x.unit_id
+    where x.id = (i->>'product_id')::uuid;
+    if not found then raise exception 'A product in this order no longer exists.'; end if;
+    if pr.status <> 'active' then raise exception '% is not for sale right now.', pr.name; end if;
+    v_qty := round((i->>'qty')::numeric, 3);
+    if v_qty is null or v_qty <= 0 then raise exception 'Quantity of % must be more than zero.', pr.name; end if;
+    if not pr.dec and v_qty <> trunc(v_qty) then raise exception '% is sold in whole units.', pr.name; end if;
+    v_price := round(coalesce(nullif(i->>'unit_price','')::numeric, pr.sell_price), 2);
+    v_auto := app.auto_discount(pr.id, cust);
+    v_pct := round(coalesce(nullif(i->>'discount_pct','')::numeric, v_auto), 2);
+    if v_price < 0 or v_pct < 0 or v_pct > 100 then raise exception 'Check the price and discount of %.', pr.name; end if;
+    if (v_price <> pr.sell_price or v_pct > v_auto) and not can_edit then
+      raise exception 'You do not have permission to change prices or discounts.' using errcode='42501';
+    end if;
+    v_gross := round(v_qty * v_price, 2); v_disc := round(v_gross * v_pct / 100, 2); v_net := v_gross - v_disc;
+    s_gross := s_gross + v_gross; s_disc := s_disc + v_disc; s_net := s_net + v_net;
+    lines := lines || jsonb_build_array(jsonb_build_object('product_id', pr.id, 'name', pr.name || coalesce(' - ' || pr.variant_label, ''), 'sku', pr.sku,
+      'qty', v_qty, 'unit_price', v_price, 'discount_pct', v_pct, 'discount', v_disc, 'after', v_net, 'rate', pr.rate, 'incl', pr.tax_inclusive, 'cost', pr.cost_price));
+  end loop;
+  if man > s_net then raise exception 'The discount is more than the order.'; end if;
+
+  if nullif(btrim(p->>'coupon_code'), '') is not null then
+    select * into cp from public.coupons where code = upper(btrim(p->>'coupon_code'));
+    if not found or not cp.active then raise exception 'That coupon code is not valid.'; end if;
+    if cp.starts_on > app.today() then raise exception 'That coupon has not started yet.'; end if;
+    if cp.ends_on < app.today() then raise exception 'That coupon has expired.'; end if;
+    if cp.usage_limit is not null and (select count(*) from public.coupon_uses where coupon_id = cp.id) >= cp.usage_limit then raise exception 'That coupon has been used up.'; end if;
+    if cp.once_per_customer then
+      if cust is null then raise exception 'Choose a customer to use this coupon.'; end if;
+      if exists (select 1 from public.coupon_uses where coupon_id = cp.id and customer_id = cust) then raise exception 'This customer has already used that coupon.'; end if;
+    end if;
+    if s_net < cp.min_total then raise exception 'That coupon needs an order of at least %.', cp.min_total; end if;
+    for ln in select * from jsonb_array_elements(lines) loop
+      if cardinality(cp.product_ids) = 0 or (ln->>'product_id')::uuid = any(cp.product_ids) then eligible := eligible + (ln->>'after')::numeric; end if;
+    end loop;
+    if eligible = 0 then raise exception 'That coupon does not cover these products.'; end if;
+    cp_amt := case when cp.kind = 'percent' then round(eligible * cp.value / 100, 2) else least(cp.value, eligible) end;
+    cp_amt := least(cp_amt, floor(eligible * (1 - man / s_net) * 100) / 100);
+  end if;
+
+  -- the manual discount is spread over every line, the coupon only over the products it covers
+  for ln in select * from jsonb_array_elements(lines) loop
+    v_net := (ln->>'after')::numeric; rate := (ln->>'rate')::numeric;
+    run := run + v_net;
+    share := case when s_net = 0 then 0 else round(man * run / s_net, 2) - prev end;
+    prev := prev + share;
+    if cp_amt > 0 and (cardinality(cp.product_ids) = 0 or (ln->>'product_id')::uuid = any(cp.product_ids)) then
+      erun := erun + v_net;
+      v := round(cp_amt * erun / eligible, 2) - eprev;
+      eprev := eprev + v; share := share + v;
+    end if;
+    base := v_net - share;
+    if (ln->>'incl')::boolean then
+      tx := round(base * rate / (100 + rate), 2);
+      out_lines := out_lines || jsonb_build_array(ln || jsonb_build_object('net', base - tx, 'tax', tx, 'total', base));
+      s_tax := s_tax + tx; s_total := s_total + base;
+    else
+      tx := round(base * rate / 100, 2);
+      out_lines := out_lines || jsonb_build_array(ln || jsonb_build_object('net', base, 'tax', tx, 'total', base + tx));
+      s_tax := s_tax + tx; s_total := s_total + base + tx;
+    end if;
+  end loop;
+  return jsonb_build_object('lines', out_lines, 'gross', s_gross, 'item_discount', s_disc, 'discount', man, 'coupon_id', cp.id,
+    'coupon_code', cp.code, 'coupon_discount', cp_amt, 'tax', s_tax, 'total', s_total);
+end $$;
+
+-- Takes a payment for a sale or pays a supplier. Caller checks permission.
+create function app.pay(p_sale uuid, p_purchase uuid, p jsonb) returns numeric
+language plpgsql security definer set search_path = '' as $$
+declare s public.sales; b public.purchases; a public.accounts; g public.gift_cards; due numeric; amt numeric; d date := coalesce(nullif(p->>'paid_on','')::date, app.today()); pid uuid; gcode text := nullif(upper(btrim(p->>'gift_card_code')),'');
+begin
+  if p_sale is not null then
+    select * into s from public.sales where id = p_sale for update;
+    if not found or s.status = 'void' then raise exception 'This sale is not open.'; end if;
+    due := s.total - s.returned - s.paid;
+  else
+    select * into b from public.purchases where id = p_purchase for update;
+    if not found or b.status <> 'received' then raise exception 'Receive the goods before you record a payment.'; end if;
+    due := b.total - b.returned - b.paid;
+  end if;
+  amt := case when coalesce((p->>'settle')::boolean, false) then due else round((p->>'amount')::numeric, 2) end;
+  if due <= 0 then return 0; end if;
+  if amt is null or amt <= 0 then raise exception 'Enter an amount.'; end if;
+  if amt > due then raise exception 'The amount is more than what is due (%).', due; end if;
+  if gcode is not null then
+    if p_sale is null then raise exception 'Gift cards cannot pay a supplier.'; end if;
+    select * into g from public.gift_cards where upper(code) = gcode for update;
+    if not found or not g.active then raise exception 'That gift card is not valid.'; end if;
+    if g.expires_on < app.today() then raise exception 'That gift card has expired.'; end if;
+    if g.balance < amt then raise exception 'That gift card only has % left.', g.balance; end if;
+    update public.gift_cards set balance = balance - amt where id = g.id;
+    insert into public.payments(direction, sale_id, gift_card_id, method, amount, reference, paid_on, created_by)
+    values ('in', p_sale, g.id, 'Gift card', amt, g.code, d, auth.uid()) returning id into pid;
+    perform app.post(d, 'payment', 'sale', p_sale, 'Gift card payment ' || s.number, jsonb_build_array(
+      jsonb_build_object('a', app.acct('gift_cards'), 'd', amt), jsonb_build_object('a', app.acct('receivable'), 'c', amt)));
+  else
+    select * into a from public.accounts where id = nullif(p->>'account_id','')::uuid and money_kind is not null and active;
+    if not found then raise exception 'Choose how it is paid.'; end if;
+    insert into public.payments(direction, sale_id, purchase_id, account_id, method, amount, reference, paid_on, created_by)
+    values (case when p_sale is null then 'out' else 'in' end, p_sale, p_purchase, a.id, a.name, amt, nullif(p->>'reference',''), d, auth.uid()) returning id into pid;
+    if p_sale is not null then
+      perform app.post(d, 'payment', 'sale', p_sale, 'Payment for ' || s.number, jsonb_build_array(jsonb_build_object('a', a.id, 'd', amt), jsonb_build_object('a', app.acct('receivable'), 'c', amt)));
+    else
+      perform app.post(d, 'payment', 'purchase', p_purchase, 'Payment for ' || b.number, jsonb_build_array(jsonb_build_object('a', app.acct('payable'), 'd', amt), jsonb_build_object('a', a.id, 'c', amt)));
+    end if;
+  end if;
+  if p_sale is not null then update public.sales set paid = paid + amt where id = p_sale;
+  else update public.purchases set paid = paid + amt where id = p_purchase; end if;
+  return amt;
+end $$;
+
+-- Gives money back to a customer (sale) or records money back from a supplier (purchase).
+create function app.refund(p_sale uuid, p_purchase uuid, p_account uuid, p_amt numeric, p_date date, p_no text) returns void
+language plpgsql security definer set search_path = '' as $$
+declare a public.accounts;
+begin
+  if p_amt <= 0 then return; end if;
+  select * into a from public.accounts where id = p_account and money_kind is not null and active;
+  if not found then raise exception 'Choose the account for the refund of %.', p_amt; end if;
+  insert into public.payments(direction, sale_id, purchase_id, account_id, method, amount, reference, paid_on, created_by)
+  values (case when p_sale is null then 'in' else 'out' end, p_sale, p_purchase, a.id, a.name, p_amt, p_no, p_date, auth.uid());
+  if p_sale is not null then
+    update public.sales set paid = paid - p_amt where id = p_sale;
+    perform app.post(p_date, 'refund', 'sale', p_sale, 'Refund ' || p_no, jsonb_build_array(jsonb_build_object('a', app.acct('receivable'), 'd', p_amt), jsonb_build_object('a', a.id, 'c', p_amt)));
+  else
+    update public.purchases set paid = paid - p_amt where id = p_purchase;
+    perform app.post(p_date, 'refund', 'purchase', p_purchase, 'Supplier refund ' || p_no, jsonb_build_array(jsonb_build_object('a', a.id, 'd', p_amt), jsonb_build_object('a', app.acct('payable'), 'c', p_amt)));
+  end if;
+end $$;
+
+-- ---------- triggers ----------
+create function app.on_new_user() returns trigger language plpgsql security definer set search_path = '' as $$
+declare first_user boolean;
+begin
+  perform pg_advisory_xact_lock(727001);
+  select not exists (select 1 from public.profiles) into first_user;
+  insert into public.profiles(id, full_name, email, role_id, status)
+  values (new.id, coalesce(nullif(btrim(new.raw_user_meta_data->>'full_name'), ''), split_part(new.email, '@', 1)), new.email,
+    case when first_user then (select id from public.roles where permissions @> array['*'] order by created_at limit 1) end,
+    case when first_user then 'active' else 'pending' end);
+  return new;
+end $$;
+create trigger on_auth_user_created after insert on auth.users for each row execute function app.on_new_user();
+
+-- Editing a product's cost revalues what is on the shelf, so the ledger and stock value agree.
+create function app.on_product_change() returns trigger language plpgsql security definer set search_path = '' as $$
+declare q numeric; diff numeric;
+begin
+  new.updated_at := now();
+  if new.cost_price <> old.cost_price and coalesce(current_setting('app.costing', true), '') <> 'on' then
+    select coalesce(sum(qty), 0) into q from public.stock_levels where product_id = new.id;
+    diff := round(q * new.cost_price, 2) - round(q * old.cost_price, 2);
+    if diff <> 0 then
+      perform app.post(app.today(), 'revaluation', 'product', new.id, 'Cost change: ' || new.name, jsonb_build_array(
+        jsonb_build_object('a', app.acct('inventory'), 'd', diff), jsonb_build_object('a', app.acct('stock_adjust'), 'c', diff)));
+    end if;
+  end if;
+  return new;
+end $$;
+create trigger product_change before update on public.products for each row execute function app.on_product_change();
+
+create function app.on_category_change() returns trigger language plpgsql security definer set search_path = '' as $$
+begin
+  if new.parent_id is not null and (exists (select 1 from public.categories where id = new.parent_id and parent_id is not null)
+     or exists (select 1 from public.categories where parent_id = new.id)) then
+    raise exception 'A sub category must sit directly under a main category.';
+  end if;
+  return new;
+end $$;
+create trigger category_change before insert or update on public.categories for each row execute function app.on_category_change();
+
+create function app.on_account_change() returns trigger language plpgsql security definer set search_path = '' as $$
+begin
+  if tg_op = 'DELETE' then
+    if old.system_key is not null then raise exception 'This account is needed by the system and cannot be deleted.'; end if;
+    return old;
+  end if;
+  if old.system_key is distinct from new.system_key or old.type <> new.type then raise exception 'The type of an account cannot be changed.'; end if;
+  if old.system_key is not null and not new.active then raise exception 'This account is needed by the system.'; end if;
+  return new;
+end $$;
+create trigger account_change before update or delete on public.accounts for each row execute function app.on_account_change();
+create function app.on_account_insert() returns trigger language plpgsql security definer set search_path = '' as $$
+declare base int;
+begin
+  new.system_key := null;
+  if nullif(btrim(new.code), '') is null then
+    base := case new.type when 'asset' then 1100 when 'liability' then 2100 when 'equity' then 3100 when 'income' then 4100 else 5100 end;
+    select greatest(base, coalesce(max(code::int), 0) + 1)::text into new.code from public.accounts where code ~ '^[0-9]{4}$' and code::int between base and base + 899;
+  end if;
+  return new;
+end $$;
+
+create function app.audit() returns trigger language plpgsql security definer set search_path = '' as $$
+declare r jsonb; act text := lower(tg_op);
+begin
+  r := to_jsonb(case when tg_op = 'DELETE' then old else new end);
+  if tg_op = 'UPDATE' and to_jsonb(old) - 'updated_at' = to_jsonb(new) - 'updated_at' then return null; end if;
+  insert into public.activity_log(actor_id, action, entity, entity_id, label)
+  values ((select id from public.profiles where id = auth.uid()), act, tg_table_name, r->>'id', coalesce(r->>'number', r->>'full_name', r->>'name', r->>'code', r->>'company_name'));
+  return null;
+end $$;
+do $$ declare t text; begin
+  foreach t in array array['products','categories','brands','customers','suppliers','warehouses','stores','sales','sale_returns','quotations','purchases','purchase_returns','stock_adjustments','stock_transfers','coupons','gift_cards','discounts','finance_entries','money_transfers','accounts','employees','leaves','payroll','roles','profiles','settings','taxes'] loop
+    execute format('create trigger audit after insert or update or delete on public.%I for each row execute function app.audit()', t);
+  end loop;
+end $$;
+-- Inventory POS: actions the browser can call. Each one checks permission itself.
+
+-- ---------- sales ----------
+create function public.pos_catalog(p_warehouse uuid, p_customer uuid default null) returns table (
+  id uuid, name text, sku text, barcode text, category_id uuid, category text, brand text, unit text, allow_decimal boolean,
+  sell_price numeric, tax_rate numeric, tax_inclusive boolean, auto_discount numeric, image_url text, stock numeric, expiry_date date)
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  perform app.need('pos.use','sales.manage');
+  return query select p.id, p.name || coalesce(' - ' || p.variant_label, ''), p.sku, p.barcode, coalesce(c.parent_id, c.id), coalesce(pc.name, c.name), b.name, u.short_name, coalesce(u.allow_decimal,false),
+    p.sell_price, coalesce(t.rate,0), p.tax_inclusive, app.auto_discount(p.id, p_customer), p.image_url, coalesce(s.qty,0), p.expiry_date
+  from public.products p
+  left join public.categories c on c.id = p.category_id left join public.categories pc on pc.id = c.parent_id
+  left join public.brands b on b.id = p.brand_id left join public.units u on u.id = p.unit_id left join public.taxes t on t.id = p.tax_id
+  left join public.stock_levels s on s.product_id = p.id and s.warehouse_id = p_warehouse
+  where p.status = 'active' order by 2;
+end $$;
+
+create function public.quote_cart(p jsonb) returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare r jsonb;
+begin
+  perform app.need('pos.use','sales.manage');
+  r := app.price_cart(p);
+  return jsonb_set(r, '{lines}', (select jsonb_agg(x - 'cost') from jsonb_array_elements(r->'lines') x));
+end $$;
+
+create function public.create_sale(p jsonb) returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+  c jsonb; s public.sales; l jsonb; pay_row jsonb; wh uuid := (p->>'warehouse_id')::uuid; cust uuid := nullif(p->>'customer_id','')::uuid;
+  d date := coalesce(nullif(p->>'sale_date','')::date, app.today()); cogs numeric := 0; net numeric := 0; cid uuid := nullif(p->>'client_id','')::uuid;
+begin
+  perform app.need('pos.use','sales.manage');
+  if d <> app.today() then perform app.need('sales.manage'); end if;
+  if d > app.today() then raise exception 'The sale date cannot be in the future.'; end if;
+  if cid is not null then
+    select * into s from public.sales where client_id = cid;
+    if found then return jsonb_build_object('id', s.id, 'number', s.number, 'total', s.total, 'paid', s.paid, 'due', s.total - s.paid); end if;
+  end if;
+  if not exists (select 1 from public.warehouses where id = wh and active) then raise exception 'Choose a warehouse.'; end if;
+  if nullif(btrim(p->>'coupon_code'),'') is not null then perform 1 from public.coupons where code = upper(btrim(p->>'coupon_code')) for update; end if;
+  -- lock products in one order so two tills never wait on each other
+  perform 1 from public.products where id in (select (x->>'product_id')::uuid from jsonb_array_elements(p->'items') x) order by id for share;
+  perform 1 from public.stock_levels where warehouse_id = wh and product_id in (select (x->>'product_id')::uuid from jsonb_array_elements(p->'items') x) order by product_id for update;
+  c := app.price_cart(p);
+  insert into public.sales(number, client_id, source, customer_id, warehouse_id, store_id, sale_date, due_date, gross, item_discount, order_discount, coupon_id, coupon_code, coupon_discount, tax, total, delivery_status, delivery_address, delivery_staff_id, note, created_by)
+  values (app.next_no('INV'), cid, case when p->>'source' in ('invoice','online') then p->>'source' else 'pos' end, cust, wh, (select store_id from public.profiles where id = auth.uid()), d, nullif(p->>'due_date','')::date,
+    (c->>'gross')::numeric, (c->>'item_discount')::numeric, (c->>'discount')::numeric, (c->>'coupon_id')::uuid, c->>'coupon_code', (c->>'coupon_discount')::numeric, (c->>'tax')::numeric, (c->>'total')::numeric,
+    case when coalesce((p->>'delivery')::boolean, false) then 'pending' else 'none' end, nullif(p->>'delivery_address',''), nullif(p->>'delivery_staff_id','')::uuid, nullif(p->>'note',''), auth.uid())
+  returning * into s;
+  for l in select * from jsonb_array_elements(c->'lines') loop
+    insert into public.sale_items(sale_id, product_id, name, sku, qty, unit_price, discount_pct, discount, tax_rate, net, tax, total, cost_price)
+    values (s.id, (l->>'product_id')::uuid, l->>'name', l->>'sku', (l->>'qty')::numeric, (l->>'unit_price')::numeric, (l->>'discount_pct')::numeric, (l->>'discount')::numeric, (l->>'rate')::numeric, (l->>'net')::numeric, (l->>'tax')::numeric, (l->>'total')::numeric, (l->>'cost')::numeric);
+    perform app.move_stock((l->>'product_id')::uuid, wh, -(l->>'qty')::numeric, 'sale', 'sale', s.id, s.number, (l->>'cost')::numeric);
+    cogs := cogs + round((l->>'qty')::numeric * (l->>'cost')::numeric, 2); net := net + (l->>'net')::numeric;
+  end loop;
+  if s.coupon_id is not null then insert into public.coupon_uses(coupon_id, sale_id, customer_id) values (s.coupon_id, s.id, cust); end if;
+  perform app.post(d, 'sale', 'sale', s.id, 'Sale ' || s.number, jsonb_build_array(
+    jsonb_build_object('a', app.acct('receivable'), 'd', s.total), jsonb_build_object('a', app.acct('sales'), 'c', net), jsonb_build_object('a', app.acct('tax'), 'c', s.tax),
+    jsonb_build_object('a', app.acct('cogs'), 'd', cogs), jsonb_build_object('a', app.acct('inventory'), 'c', cogs)));
+  for pay_row in select * from jsonb_array_elements(coalesce(p->'payments','[]')) loop
+    perform app.pay(s.id, null, pay_row || jsonb_build_object('paid_on', d));
+  end loop;
+  select * into s from public.sales where id = s.id;
+  if cust is null and s.paid < s.total then raise exception 'Choose a customer to sell on credit, or take the full amount.'; end if;
+  if nullif(p->>'held_id','') is not null then delete from public.held_orders where id = (p->>'held_id')::uuid; end if;
+  if nullif(p->>'quotation_id','') is not null then
+    update public.quotations set status = 'converted', sale_id = s.id where id = (p->>'quotation_id')::uuid and status <> 'converted';
+    if not found then raise exception 'This quotation has already been turned into a sale.'; end if;
+  end if;
+  if nullif(p->>'online_order_id','') is not null then
+    update public.online_orders set status = 'accepted', sale_id = s.id where id = (p->>'online_order_id')::uuid and status = 'new';
+    if not found then raise exception 'This online order has already been handled.'; end if;
+  end if;
+  return jsonb_build_object('id', s.id, 'number', s.number, 'total', s.total, 'paid', s.paid, 'due', s.total - s.paid);
+end $$;
+
+create function public.add_payment(p jsonb) returns numeric language plpgsql security definer set search_path = '' as $$
+begin
+  if nullif(p->>'sale_id','') is not null then perform app.need('sales.manage','pos.use'); return app.pay((p->>'sale_id')::uuid, null, p);
+  else perform app.need('purchases.manage','finance.manage'); return app.pay(null, (p->>'purchase_id')::uuid, p); end if;
+end $$;
+
+create function public.return_sale(p jsonb) returns jsonb language plpgsql security definer set search_path = '' as $$
+declare s public.sales; r public.sale_returns; x jsonb; it public.sale_items; q numeric; n numeric; t numeric; sn numeric := 0; st numeric := 0; cogs numeric := 0; back numeric;
+  d date := app.today(); rs boolean := coalesce((p->>'restock')::boolean, true);
+begin
+  perform app.need('sales.refund');
+  select * into s from public.sales where id = (p->>'sale_id')::uuid for update;
+  if not found or s.status = 'void' then raise exception 'This sale is not open.'; end if;
+  insert into public.sale_returns(number, sale_id, return_date, restock, reason, created_by) values (app.next_no('SR'), s.id, d, rs, nullif(p->>'reason',''), auth.uid()) returning * into r;
+  for x in select * from jsonb_array_elements(p->'items') loop
+    q := round((x->>'qty')::numeric, 3); continue when q is null or q = 0;
+    select * into it from public.sale_items where id = (x->>'sale_item_id')::uuid and sale_id = s.id for update;
+    if not found then raise exception 'That item is not on this sale.'; end if;
+    if q < 0 or it.returned_qty + q > it.qty then raise exception 'You can return at most % of %.', trim_scale(it.qty - it.returned_qty), it.name; end if;
+    n := round(it.net * (it.returned_qty + q) / it.qty, 2) - round(it.net * it.returned_qty / it.qty, 2);
+    t := round(it.tax * (it.returned_qty + q) / it.qty, 2) - round(it.tax * it.returned_qty / it.qty, 2);
+    update public.sale_items set returned_qty = returned_qty + q where id = it.id;
+    insert into public.sale_return_items(return_id, sale_item_id, product_id, name, qty, total) values (r.id, it.id, it.product_id, it.name, q, n + t);
+    if rs then
+      -- goods come back at today's average cost, so the shelf value stays right
+      select cost_price into it.cost_price from public.products where id = it.product_id;
+      perform app.move_stock(it.product_id, s.warehouse_id, q, 'sale return', 'sale', s.id, r.number, it.cost_price);
+      cogs := cogs + round(q * it.cost_price, 2);
+    end if;
+    sn := sn + n; st := st + t;
+  end loop;
+  if not exists (select 1 from public.sale_return_items where return_id = r.id) then raise exception 'Choose at least one item to return.'; end if;
+  update public.sales set returned = returned + sn + st where id = s.id returning * into s;
+  perform app.post(d, 'sale return', 'sale', s.id, 'Return ' || r.number, jsonb_build_array(
+    jsonb_build_object('a', app.acct('sales_returns'), 'd', sn), jsonb_build_object('a', app.acct('tax'), 'd', st), jsonb_build_object('a', app.acct('receivable'), 'c', sn + st),
+    jsonb_build_object('a', app.acct('inventory'), 'd', cogs), jsonb_build_object('a', app.acct('cogs'), 'c', cogs)));
+  back := greatest(s.paid - (s.total - s.returned), 0);
+  perform app.refund(s.id, null, nullif(p->>'account_id','')::uuid, back, d, r.number);
+  update public.sale_returns set net = sn, tax = st, total = sn + st, refunded = back where id = r.id;
+  return jsonb_build_object('id', r.id, 'number', r.number, 'total', sn + st, 'refunded', back);
+end $$;
+
+create function public.void_sale(p_id uuid, p_reason text default null) returns void language plpgsql security definer set search_path = '' as $$
+declare s public.sales; it public.sale_items; e record; j uuid; c numeric; adj numeric := 0;
+begin
+  perform app.need('sales.refund');
+  select * into s from public.sales where id = p_id for update;
+  if not found or s.status = 'void' then raise exception 'This sale is already void.'; end if;
+  if s.returned > 0 then raise exception 'This sale has returns, so it cannot be voided.'; end if;
+  for it in select * from public.sale_items where sale_id = s.id loop
+    select cost_price into c from public.products where id = it.product_id;
+    perform app.move_stock(it.product_id, s.warehouse_id, it.qty, 'void', 'sale', s.id, s.number, c);
+    adj := adj + round(it.qty * c, 2) - round(it.qty * it.cost_price, 2);
+  end loop;
+  for e in select * from public.journal_entries where ref_type = 'sale' and ref_id = s.id order by created_at loop
+    insert into public.journal_entries(entry_date, kind, ref_type, ref_id, memo, created_by) values (app.today(), 'void', 'sale', s.id, 'Void ' || s.number, auth.uid()) returning id into j;
+    insert into public.journal_lines(entry_id, account_id, debit, credit) select j, account_id, credit, debit from public.journal_lines where entry_id = e.id;
+  end loop;
+  perform app.post(app.today(), 'void', 'sale', s.id, 'Void cost ' || s.number, jsonb_build_array(jsonb_build_object('a', app.acct('inventory'), 'd', adj), jsonb_build_object('a', app.acct('stock_adjust'), 'c', adj)));
+  update public.gift_cards g set balance = g.balance + x.amt from (select gift_card_id, sum(amount) amt from public.payments where sale_id = s.id and gift_card_id is not null and not voided group by 1) x where g.id = x.gift_card_id;
+  update public.payments set voided = true where sale_id = s.id;
+  delete from public.coupon_uses where sale_id = s.id;
+  update public.sales set status = 'void', paid = 0, note = concat_ws(' | ', note, 'Void: ' || nullif(p_reason,'')) where id = s.id;
+end $$;
+
+create function public.set_delivery(p_id uuid, p_status text, p_staff uuid default null, p_address text default null) returns void language plpgsql security definer set search_path = '' as $$
+begin
+  if not exists (select 1 from public.sales where id = p_id and delivery_staff_id = auth.uid()) then perform app.need('sales.manage'); end if;
+  if not app.is_active() then raise exception 'You do not have permission to do this.' using errcode='42501'; end if;
+  if app.has_perm('sales.manage') then
+    update public.sales set delivery_status = p_status, delivery_staff_id = p_staff, delivery_address = nullif(p_address,'') where id = p_id and status <> 'void';
+  else update public.sales set delivery_status = p_status where id = p_id and status <> 'void'; end if;
+end $$;
+
+create function public.save_quotation(p jsonb) returns uuid language plpgsql security definer set search_path = '' as $$
+declare c jsonb; q uuid := nullif(p->>'id','')::uuid; its jsonb;
+begin
+  perform app.need('sales.manage');
+  c := app.price_cart(p - 'coupon_code');
+  select jsonb_agg(jsonb_build_object('product_id', l->>'product_id', 'name', l->>'name', 'sku', l->>'sku', 'qty', (l->>'qty')::numeric, 'unit_price', (l->>'unit_price')::numeric, 'discount_pct', (l->>'discount_pct')::numeric, 'tax', (l->>'tax')::numeric, 'total', (l->>'total')::numeric)) into its from jsonb_array_elements(c->'lines') l;
+  if q is null then
+    insert into public.quotations(number, customer_id, warehouse_id, status, quote_date, valid_until, items, discount, tax, total, note, created_by)
+    values (app.next_no('QT'), nullif(p->>'customer_id','')::uuid, (p->>'warehouse_id')::uuid, coalesce(nullif(p->>'status',''),'draft'), coalesce(nullif(p->>'quote_date','')::date, app.today()), nullif(p->>'valid_until','')::date, its, (c->>'discount')::numeric, (c->>'tax')::numeric, (c->>'total')::numeric, nullif(p->>'note',''), auth.uid()) returning id into q;
+  else
+    update public.quotations set customer_id = nullif(p->>'customer_id','')::uuid, warehouse_id = (p->>'warehouse_id')::uuid, status = coalesce(nullif(p->>'status',''), status), quote_date = coalesce(nullif(p->>'quote_date','')::date, quote_date), valid_until = nullif(p->>'valid_until','')::date,
+      items = its, discount = (c->>'discount')::numeric, tax = (c->>'tax')::numeric, total = (c->>'total')::numeric, note = nullif(p->>'note','') where id = q and quotations.status <> 'converted';
+    if not found then raise exception 'This quotation can no longer be changed.'; end if;
+  end if;
+  return q;
+end $$;
+
+create function public.issue_gift_card(p jsonb) returns uuid language plpgsql security definer set search_path = '' as $$
+declare g uuid; a public.accounts; amt numeric := round((p->>'amount')::numeric, 2); d date := app.today(); cd text;
+begin
+  perform app.need('promo.manage');
+  if amt is null or amt <= 0 then raise exception 'Enter an amount.'; end if;
+  select * into a from public.accounts where id = nullif(p->>'account_id','')::uuid and money_kind is not null and active;
+  if not found then raise exception 'Choose how the gift card is paid for.'; end if;
+  cd := upper(coalesce(nullif(btrim(p->>'code'),''), 'GC-' || substr(replace(gen_random_uuid()::text,'-',''),1,12)));
+  insert into public.gift_cards(code, customer_id, amount, balance, issued_on, expires_on, created_by) values (cd, nullif(p->>'customer_id','')::uuid, amt, amt, d, nullif(p->>'expires_on','')::date, auth.uid()) returning id into g;
+  perform app.post(d, 'gift card', 'gift_card', g, 'Gift card ' || cd, jsonb_build_array(jsonb_build_object('a', a.id, 'd', amt), jsonb_build_object('a', app.acct('gift_cards'), 'c', amt)));
+  return g;
+end $$;
+
+-- ---------- products and stock ----------
+create function app.adjust(p_product uuid, p_wh uuid, p_dir text, p_qty numeric, p_reason text, p_date date, p_note text) returns uuid language plpgsql security definer set search_path = '' as $$
+declare a public.stock_adjustments; c numeric; v numeric;
+begin
+  if p_qty is null or p_qty <= 0 then raise exception 'Quantity must be more than zero.'; end if;
+  insert into public.stock_adjustments(number, product_id, warehouse_id, direction, qty, reason, adjust_date, note, created_by) values (app.next_no('ADJ'), p_product, p_wh, p_dir, p_qty, p_reason, p_date, p_note, auth.uid()) returning * into a;
+  select cost_price into c from public.products where id = p_product;
+  v := round(p_qty * c, 2) * case when p_dir = 'addition' then 1 else -1 end;
+  perform app.move_stock(p_product, p_wh, case when p_dir = 'addition' then p_qty else -p_qty end, 'adjustment', 'adjustment', a.id, a.number, c);
+  perform app.post(p_date, 'stock adjustment', 'adjustment', a.id, a.number || ' ' || p_reason, jsonb_build_array(jsonb_build_object('a', app.acct('inventory'), 'd', v), jsonb_build_object('a', app.acct(case when p_reason = 'Opening stock' then 'capital' else 'stock_adjust' end), 'c', v)));
+  return a.id;
+end $$;
+create function public.adjust_stock(p jsonb) returns uuid language plpgsql security definer set search_path = '' as $$
+declare r text := coalesce(nullif(p->>'reason',''),'Stock count');
+begin
+  perform app.need('stock.manage');
+  return app.adjust((p->>'product_id')::uuid, (p->>'warehouse_id')::uuid, p->>'direction', round((p->>'qty')::numeric,3), r, coalesce(nullif(p->>'adjust_date','')::date, app.today()), nullif(p->>'note',''));
+end $$;
+
+create function app.save_product(p jsonb) returns uuid language plpgsql security definer set search_path = '' as $$
+declare i uuid := nullif(p->>'id','')::uuid; r public.products; q numeric := coalesce(nullif(p->>'opening_stock','')::numeric, 0); sku_ text := nullif(btrim(p->>'sku'),'');
+begin
+  if nullif(btrim(p->>'name'),'') is null then raise exception 'Enter a product name.'; end if;
+  if i is null then
+    insert into public.products(name, sku) values (btrim(p->>'name'), coalesce(sku_, app.next_no('SKU'))) returning id into i;
+  end if;
+  update public.products set name = btrim(p->>'name'), sku = coalesce(sku_, sku), barcode = nullif(btrim(p->>'barcode'),''), description = nullif(p->>'description',''),
+    category_id = nullif(p->>'category_id','')::uuid, brand_id = nullif(p->>'brand_id','')::uuid, unit_id = nullif(p->>'unit_id','')::uuid, tax_id = nullif(p->>'tax_id','')::uuid,
+    tax_inclusive = coalesce((p->>'tax_inclusive')::boolean, false), cost_price = coalesce(nullif(p->>'cost_price','')::numeric, 0), sell_price = coalesce(nullif(p->>'sell_price','')::numeric, 0),
+    discount_pct = coalesce(nullif(p->>'discount_pct','')::numeric, 0), min_qty = coalesce(nullif(p->>'min_qty','')::numeric, 0), expiry_date = nullif(p->>'expiry_date','')::date, image_url = nullif(p->>'image_url',''),
+    tags = coalesce((select array_agg(distinct lower(btrim(t))) from jsonb_array_elements_text(coalesce(p->'tags','[]')) t where btrim(t) <> ''), '{}'), status = coalesce(nullif(p->>'status',''),'active'),
+    parent_id = coalesce(nullif(p->>'parent_id','')::uuid, parent_id), variant_label = coalesce(nullif(p->>'variant_label',''), variant_label)
+  where id = i returning * into r;
+  if not found then raise exception 'This product no longer exists.'; end if;
+  if q > 0 and nullif(p->>'id','') is null then
+    perform app.adjust(i, coalesce(nullif(p->>'warehouse_id','')::uuid, (select default_warehouse_id from public.settings where id = 1)), 'addition', q, 'Opening stock', app.today(), null);
+  end if;
+  return i;
+end $$;
+create function public.save_product(p jsonb) returns uuid language plpgsql security definer set search_path = '' as $$
+declare i uuid; v text; base text; root uuid;
+begin
+  perform app.need('products.manage');
+  i := app.save_product(p);
+  -- each variant is its own product, with its own code, price and stock
+  if jsonb_typeof(p->'variants') = 'array' and jsonb_array_length(p->'variants') > 0 then
+    select sku, coalesce(parent_id, id) into base, root from public.products where id = i;
+    for v in select btrim(x) from jsonb_array_elements_text(p->'variants') x where btrim(x) <> '' loop
+      if not exists (select 1 from public.products where parent_id = root and lower(variant_label) = lower(v)) then
+        perform app.save_product((p - 'id' - 'barcode' - 'variants' - 'opening_stock') || jsonb_build_object('sku', base || '-' || upper(regexp_replace(v, '[^A-Za-z0-9]+', '', 'g')), 'parent_id', root, 'variant_label', v));
+      end if;
+    end loop;
+  end if;
+  return i;
+end $$;
+create function public.delete_product(p_id uuid) returns text language plpgsql security definer set search_path = '' as $$
+begin
+  perform app.need('products.manage');
+  begin
+    delete from public.products where id = p_id;
+    return 'deleted';
+  exception when foreign_key_violation then
+    update public.products set status = 'archived' where id = p_id;
+    return 'archived';
+  end;
+end $$;
+create function public.import_products(p_rows jsonb) returns jsonb language plpgsql security definer set search_path = '' as $$
+declare r jsonb; n int := 0; added int := 0; changed int := 0; errs jsonb := '[]'; cat uuid; sub uuid; br uuid; un uuid; tx uuid; ex uuid; m text;
+begin
+  perform app.need('products.manage');
+  if jsonb_array_length(p_rows) > 2000 then raise exception 'Import at most 2,000 rows at a time.'; end if;
+  for r in select * from jsonb_array_elements(p_rows) loop
+    n := n + 1;
+    begin
+      cat := null; sub := null; br := null; un := null; tx := null; ex := null;
+      if nullif(btrim(r->>'category'),'') is not null then
+        select id into cat from public.categories where lower(name) = lower(btrim(r->>'category')) and parent_id is null;
+        if cat is null then insert into public.categories(name) values (btrim(r->>'category')) returning id into cat; end if;
+        if nullif(btrim(r->>'sub_category'),'') is not null then
+          select id into sub from public.categories where lower(name) = lower(btrim(r->>'sub_category')) and parent_id = cat;
+          if sub is null then insert into public.categories(name, parent_id) values (btrim(r->>'sub_category'), cat) returning id into sub; end if;
+        end if;
+      end if;
+      if nullif(btrim(r->>'brand'),'') is not null then
+        select id into br from public.brands where lower(name) = lower(btrim(r->>'brand'));
+        if br is null then insert into public.brands(name) values (btrim(r->>'brand')) returning id into br; end if;
+      end if;
+      if nullif(btrim(r->>'unit'),'') is not null then
+        select id into un from public.units where lower(name) = lower(btrim(r->>'unit')) or lower(short_name) = lower(btrim(r->>'unit')) limit 1;
+        if un is null then raise exception 'Unit "%" does not exist', r->>'unit'; end if;
+      end if;
+      if nullif(btrim(r->>'tax_rate'),'') is not null then
+        select id into tx from public.taxes where rate = (r->>'tax_rate')::numeric and active order by created_at limit 1;
+        if tx is null then raise exception 'There is no tax with rate %', r->>'tax_rate'; end if;
+      end if;
+      select id into ex from public.products where sku = nullif(btrim(r->>'sku'),'');
+      if ex is null then
+        perform app.save_product(r || jsonb_build_object('category_id', coalesce(sub, cat), 'brand_id', br, 'unit_id', un, 'tax_id', tx, 'tags', '[]'::jsonb));
+        added := added + 1;
+      else
+        update public.products set name = coalesce(nullif(btrim(r->>'name'),''), name), barcode = coalesce(nullif(btrim(r->>'barcode'),''), barcode), category_id = coalesce(sub, cat, category_id), brand_id = coalesce(br, brand_id), unit_id = coalesce(un, unit_id), tax_id = coalesce(tx, tax_id),
+          cost_price = coalesce(nullif(r->>'cost_price','')::numeric, cost_price), sell_price = coalesce(nullif(r->>'sell_price','')::numeric, sell_price), min_qty = coalesce(nullif(r->>'min_qty','')::numeric, min_qty), expiry_date = coalesce(nullif(r->>'expiry_date','')::date, expiry_date) where id = ex;
+        changed := changed + 1;
+      end if;
+    exception when others then
+      get stacked diagnostics m = message_text;
+      errs := errs || jsonb_build_array(jsonb_build_object('row', n, 'name', r->>'name', 'error', m));
+    end;
+  end loop;
+  return jsonb_build_object('added', added, 'updated', changed, 'errors', errs);
+end $$;
+
+create function public.save_transfer(p jsonb) returns uuid language plpgsql security definer set search_path = '' as $$
+declare t uuid; x jsonb;
+begin
+  perform app.need('stock.manage');
+  if p->>'from_id' = p->>'to_id' then raise exception 'Choose two different warehouses.'; end if;
+  insert into public.stock_transfers(number, from_id, to_id, transfer_date, note, created_by) values (app.next_no('TRF'), (p->>'from_id')::uuid, (p->>'to_id')::uuid, coalesce(nullif(p->>'transfer_date','')::date, app.today()), nullif(p->>'note',''), auth.uid()) returning id into t;
+  if coalesce(jsonb_array_length(p->'items'),0) = 0 then raise exception 'Add at least one product.'; end if;
+  for x in select * from jsonb_array_elements(p->'items') loop
+    insert into public.stock_transfer_items(transfer_id, product_id, qty, unit_cost) select t, id, round((x->>'qty')::numeric,3), cost_price from public.products where id = (x->>'product_id')::uuid;
+  end loop;
+  if coalesce(p->>'status','pending') <> 'pending' then perform public.set_transfer_status(t, p->>'status'); end if;
+  return t;
+end $$;
+create function public.set_transfer_status(p_id uuid, p_status text) returns void language plpgsql security definer set search_path = '' as $$
+declare t public.stock_transfers; i public.stock_transfer_items;
+begin
+  perform app.need('stock.manage');
+  select * into t from public.stock_transfers where id = p_id for update;
+  if not found or t.status in ('completed','cancelled') then raise exception 'This transfer is closed.'; end if;
+  if p_status not in ('in_transit','completed','cancelled') or p_status = t.status then raise exception 'That status is not possible.'; end if;
+  for i in select * from public.stock_transfer_items where transfer_id = t.id order by product_id loop
+    if t.status = 'pending' and p_status in ('in_transit','completed') then perform app.move_stock(i.product_id, t.from_id, -i.qty, 'transfer out', 'transfer', t.id, t.number, i.unit_cost); end if;
+    if p_status = 'completed' then perform app.move_stock(i.product_id, t.to_id, i.qty, 'transfer in', 'transfer', t.id, t.number, i.unit_cost); end if;
+    if t.status = 'in_transit' and p_status = 'cancelled' then perform app.move_stock(i.product_id, t.from_id, i.qty, 'transfer cancelled', 'transfer', t.id, t.number, i.unit_cost); end if;
+  end loop;
+  update public.stock_transfers set status = p_status where id = t.id;
+end $$;
+
+-- ---------- purchases ----------
+create function public.save_purchase(p jsonb) returns uuid language plpgsql security definer set search_path = '' as $$
+declare b public.purchases; x jsonb; pr record; g numeric; tot numeric := 0; run numeric := 0; pd numeric := 0; ps numeric := 0; sd numeric; ss numeric; net_ numeric; tx numeric; sn numeric := 0; st numeric := 0; it public.purchase_items;
+  disc numeric := coalesce(nullif(p->>'discount','')::numeric,0); ship numeric := coalesce(nullif(p->>'shipping','')::numeric,0); want text := coalesce(nullif(p->>'status',''),'draft');
+begin
+  perform app.need('purchases.manage');
+  if nullif(p->>'supplier_id','') is null then raise exception 'Choose a supplier.'; end if;
+  if nullif(p->>'warehouse_id','') is null then raise exception 'Choose a warehouse.'; end if;
+  if coalesce(jsonb_array_length(p->'items'),0) = 0 then raise exception 'Add at least one product.'; end if;
+  if nullif(p->>'id','') is null then
+    insert into public.purchases(number, supplier_id, warehouse_id, order_date, created_by) values (app.next_no('PO'), (p->>'supplier_id')::uuid, (p->>'warehouse_id')::uuid, coalesce(nullif(p->>'order_date','')::date, app.today()), auth.uid()) returning * into b;
+  else
+    select * into b from public.purchases where id = (p->>'id')::uuid for update;
+    if not found or b.status in ('received','cancelled') then raise exception 'This order can no longer be changed.'; end if;
+    delete from public.purchase_items where purchase_id = b.id;
+  end if;
+  for x in select * from jsonb_array_elements(p->'items') loop
+    select z.id, z.name || coalesce(' - ' || z.variant_label,'') as name, coalesce(t.rate,0) rate into pr from public.products z left join public.taxes t on t.id = z.tax_id where z.id = (x->>'product_id')::uuid;
+    if not found then raise exception 'A product in this order no longer exists.'; end if;
+    g := round((x->>'qty')::numeric * (x->>'unit_cost')::numeric, 2);
+    insert into public.purchase_items(purchase_id, product_id, name, qty, unit_cost, tax_rate, net) values (b.id, pr.id, pr.name, round((x->>'qty')::numeric,3), (x->>'unit_cost')::numeric, coalesce(nullif(x->>'tax_rate','')::numeric, pr.rate), g);
+    tot := tot + g;
+  end loop;
+  if disc > tot then raise exception 'The discount is more than the order.'; end if;
+  for it in select * from public.purchase_items where purchase_id = b.id order by id loop
+    run := run + it.net;
+    sd := case when tot = 0 then 0 else round(disc * run / tot, 2) - pd end; pd := pd + sd;
+    ss := case when tot = 0 then 0 else round(ship * run / tot, 2) - ps end; ps := ps + ss;
+    net_ := it.net - sd; tx := round(net_ * it.tax_rate / 100, 2);
+    update public.purchase_items set net = net_, tax = tx, landed = net_ + ss where id = it.id;
+    sn := sn + net_; st := st + tx;
+  end loop;
+  if tot = 0 then ship := 0; end if;
+  update public.purchases set supplier_id = (p->>'supplier_id')::uuid, warehouse_id = (p->>'warehouse_id')::uuid, order_date = coalesce(nullif(p->>'order_date','')::date, order_date), expected_date = nullif(p->>'expected_date','')::date, supplier_ref = nullif(p->>'supplier_ref',''),
+    discount = disc, shipping = ship, net = sn, tax = st, total = sn + st + ship, note = nullif(p->>'note','') where id = b.id;
+  if want <> b.status then perform public.set_purchase_status(b.id, want); end if;
+  if want = 'received' and jsonb_typeof(p->'payment') = 'object' then perform app.pay(null, b.id, p->'payment'); end if;
+  return b.id;
+end $$;
+create function public.set_purchase_status(p_id uuid, p_status text) returns void language plpgsql security definer set search_path = '' as $$
+declare b public.purchases; i public.purchase_items; q numeric; c numeric; nc numeric; diff numeric := 0; d date := app.today();
+begin
+  perform app.need('purchases.manage');
+  select * into b from public.purchases where id = p_id for update;
+  if not found or b.status in ('received','cancelled') then raise exception 'This order is closed.'; end if;
+  if p_status not in ('draft','sent','approved','received','cancelled') then raise exception 'That status is not possible.'; end if;
+  if p_status = 'received' then
+    perform set_config('app.costing', 'on', true);
+    for i in select * from public.purchase_items where purchase_id = b.id order by product_id loop
+      select cost_price into c from public.products where id = i.product_id for update;
+      select greatest(coalesce(sum(qty),0),0) into q from public.stock_levels where product_id = i.product_id;
+      nc := round((q * c + i.landed) / (q + i.qty), 4);
+      perform app.move_stock(i.product_id, b.warehouse_id, i.qty, 'purchase', 'purchase', b.id, b.number, round(i.landed / i.qty, 4));
+      update public.products set cost_price = nc where id = i.product_id;
+      -- the average is kept to 4 decimals; book the rounding so stock value and ledger agree
+      diff := diff + (round((q + i.qty) * nc, 2) - round(q * c, 2) - i.landed);
+    end loop;
+    perform set_config('app.costing', 'off', true);
+    perform app.post(d, 'purchase', 'purchase', b.id, 'Purchase ' || b.number, jsonb_build_array(
+      jsonb_build_object('a', app.acct('inventory'), 'd', b.net + b.shipping + diff), jsonb_build_object('a', app.acct('stock_adjust'), 'c', diff),
+      jsonb_build_object('a', app.acct('tax'), 'd', b.tax), jsonb_build_object('a', app.acct('payable'), 'c', b.total)));
+    update public.purchases set received_date = d where id = b.id;
+  end if;
+  update public.purchases set status = p_status where id = b.id;
+end $$;
+create function public.return_purchase(p jsonb) returns jsonb language plpgsql security definer set search_path = '' as $$
+declare b public.purchases; r public.purchase_returns; x jsonb; i public.purchase_items; q numeric; n numeric; t numeric; c numeric; sn numeric := 0; st numeric := 0; val numeric := 0; back numeric; d date := app.today();
+begin
+  perform app.need('purchases.manage');
+  select * into b from public.purchases where id = (p->>'purchase_id')::uuid for update;
+  if not found or b.status <> 'received' then raise exception 'Only received purchases can be returned.'; end if;
+  insert into public.purchase_returns(number, purchase_id, return_date, reason, created_by) values (app.next_no('PR'), b.id, d, nullif(p->>'reason',''), auth.uid()) returning * into r;
+  for x in select * from jsonb_array_elements(p->'items') loop
+    q := round((x->>'qty')::numeric,3); continue when q is null or q = 0;
+    select * into i from public.purchase_items where id = (x->>'purchase_item_id')::uuid and purchase_id = b.id for update;
+    if not found then raise exception 'That item is not on this purchase.'; end if;
+    if q < 0 or i.returned_qty + q > i.qty then raise exception 'You can return at most % of %.', trim_scale(i.qty - i.returned_qty), i.name; end if;
+    n := round(i.net * (i.returned_qty + q) / i.qty, 2) - round(i.net * i.returned_qty / i.qty, 2);
+    t := round(i.tax * (i.returned_qty + q) / i.qty, 2) - round(i.tax * i.returned_qty / i.qty, 2);
+    select cost_price into c from public.products where id = i.product_id;
+    update public.purchase_items set returned_qty = returned_qty + q where id = i.id;
+    insert into public.purchase_return_items(return_id, purchase_item_id, product_id, name, qty, total) values (r.id, i.id, i.product_id, i.name, q, n + t);
+    perform app.move_stock(i.product_id, b.warehouse_id, -q, 'purchase return', 'purchase', b.id, r.number, c);
+    val := val + round(q * c, 2); sn := sn + n; st := st + t;
+  end loop;
+  if not exists (select 1 from public.purchase_return_items where return_id = r.id) then raise exception 'Choose at least one item to return.'; end if;
+  update public.purchases set returned = returned + sn + st where id = b.id returning * into b;
+  perform app.post(d, 'purchase return', 'purchase', b.id, 'Return ' || r.number, jsonb_build_array(
+    jsonb_build_object('a', app.acct('payable'), 'd', sn + st), jsonb_build_object('a', app.acct('inventory'), 'c', val), jsonb_build_object('a', app.acct('tax'), 'c', st), jsonb_build_object('a', app.acct('stock_adjust'), 'c', sn - val)));
+  back := greatest(b.paid - (b.total - b.returned), 0);
+  perform app.refund(null, b.id, nullif(p->>'account_id','')::uuid, back, d, r.number);
+  update public.purchase_returns set net = sn, tax = st, total = sn + st, refunded = back where id = r.id;
+  return jsonb_build_object('id', r.id, 'number', r.number, 'total', sn + st, 'refunded', back);
+end $$;
+
+-- ---------- finance ----------
+create function public.save_entry(p jsonb) returns uuid language plpgsql security definer set search_path = '' as $$
+declare e public.finance_entries; k text := p->>'kind'; amt numeric := round((p->>'amount')::numeric,2);
+begin
+  perform app.need('finance.manage');
+  if k not in ('expense','income') then raise exception 'Unknown kind.'; end if;
+  if not exists (select 1 from public.accounts where id = nullif(p->>'category_id','')::uuid and type = k) then raise exception 'Choose a category.'; end if;
+  if not exists (select 1 from public.accounts where id = nullif(p->>'account_id','')::uuid and money_kind is not null) then raise exception 'Choose an account.'; end if;
+  if amt is null or amt <= 0 then raise exception 'Enter an amount.'; end if;
+  if nullif(p->>'id','') is null then
+    insert into public.finance_entries(number, kind, category_id, account_id, amount, entry_date, payee, note, created_by) values (app.next_no(case when k='expense' then 'EXP' else 'INC' end), k, (p->>'category_id')::uuid, (p->>'account_id')::uuid, amt, coalesce(nullif(p->>'entry_date','')::date, app.today()), nullif(p->>'payee',''), nullif(p->>'note',''), auth.uid()) returning * into e;
+  else
+    update public.finance_entries set category_id = (p->>'category_id')::uuid, account_id = (p->>'account_id')::uuid, amount = amt, entry_date = coalesce(nullif(p->>'entry_date','')::date, entry_date), payee = nullif(p->>'payee',''), note = nullif(p->>'note','') where id = (p->>'id')::uuid and kind = k returning * into e;
+    if not found then raise exception 'This entry no longer exists.'; end if;
+    delete from public.journal_entries where ref_type = 'finance_entry' and ref_id = e.id;
+  end if;
+  perform app.post(e.entry_date, k, 'finance_entry', e.id, e.number || coalesce(' ' || e.payee,''), case when k = 'expense'
+    then jsonb_build_array(jsonb_build_object('a', e.category_id, 'd', amt), jsonb_build_object('a', e.account_id, 'c', amt))
+    else jsonb_build_array(jsonb_build_object('a', e.account_id, 'd', amt), jsonb_build_object('a', e.category_id, 'c', amt)) end);
+  return e.id;
+end $$;
+create function public.delete_entry(p_id uuid) returns void language plpgsql security definer set search_path = '' as $$
+begin
+  perform app.need('finance.manage');
+  delete from public.journal_entries where ref_type = 'finance_entry' and ref_id = p_id;
+  delete from public.finance_entries where id = p_id;
+end $$;
+create function public.transfer_money(p jsonb) returns uuid language plpgsql security definer set search_path = '' as $$
+declare t public.money_transfers; amt numeric := round((p->>'amount')::numeric,2);
+begin
+  perform app.need('finance.manage');
+  if p->>'from_id' = p->>'to_id' then raise exception 'Choose two different accounts.'; end if;
+  if amt is null or amt <= 0 then raise exception 'Enter an amount.'; end if;
+  if (select count(*) from public.accounts where id in ((p->>'from_id')::uuid, (p->>'to_id')::uuid) and money_kind is not null) <> 2 then raise exception 'Choose two money accounts.'; end if;
+  insert into public.money_transfers(number, from_id, to_id, amount, transfer_date, note, created_by) values (app.next_no('MT'), (p->>'from_id')::uuid, (p->>'to_id')::uuid, amt, coalesce(nullif(p->>'transfer_date','')::date, app.today()), nullif(p->>'note',''), auth.uid()) returning * into t;
+  perform app.post(t.transfer_date, 'transfer', 'money_transfer', t.id, t.number, jsonb_build_array(jsonb_build_object('a', t.to_id, 'd', amt), jsonb_build_object('a', t.from_id, 'c', amt)));
+  return t.id;
+end $$;
+create function public.delete_money_transfer(p_id uuid) returns void language plpgsql security definer set search_path = '' as $$
+begin
+  perform app.need('finance.manage');
+  delete from public.journal_entries where ref_type = 'money_transfer' and ref_id = p_id;
+  delete from public.money_transfers where id = p_id;
+end $$;
+create function public.set_opening_balance(p_account uuid, p_amount numeric) returns void language plpgsql security definer set search_path = '' as $$
+begin
+  perform app.need('finance.manage');
+  if not exists (select 1 from public.accounts where id = p_account and money_kind is not null) then raise exception 'Choose a money account.'; end if;
+  delete from public.journal_entries where ref_type = 'opening' and ref_id = p_account;
+  perform app.post(app.today(), 'opening balance', 'opening', p_account, 'Opening balance', jsonb_build_array(jsonb_build_object('a', p_account, 'd', p_amount), jsonb_build_object('a', app.acct('capital'), 'c', p_amount)));
+end $$;
+
+-- ---------- HR ----------
+create function public.punch(p_action text) returns public.attendance language plpgsql security definer set search_path = '' as $$
+declare e public.employees; a public.attendance; d date := app.today(); st time; late boolean := false; g int; tz text;
+begin
+  if not app.is_active() then raise exception 'You do not have permission to do this.' using errcode='42501'; end if;
+  select * into e from public.employees where user_id = auth.uid() and status = 'active';
+  if not found then raise exception 'Your login is not linked to an employee yet. Ask an admin to link it on the Employees page.'; end if;
+  select * into a from public.attendance where employee_id = e.id and day = d for update;
+  if p_action = 'in' then
+    if a.check_in is not null then raise exception 'You have already punched in today.'; end if;
+    select late_grace_minutes, timezone into g, tz from public.settings where id = 1;
+    select starts_at into st from public.shifts where id = e.shift_id;
+    if st is not null then late := (now() at time zone tz) > d + st + make_interval(mins => g); end if;
+    insert into public.attendance(employee_id, day, status, check_in) values (e.id, d, case when late then 'late' else 'present' end, now())
+    on conflict (employee_id, day) do update set check_in = now(), status = excluded.status returning * into a;
+  elsif a.check_in is null then raise exception 'Punch in first.';
+  elsif a.check_out is not null then raise exception 'You have already punched out today.';
+  elsif p_action = 'break_start' then
+    if a.break_started is not null then raise exception 'You are already on a break.'; end if;
+    update public.attendance set break_started = now() where id = a.id returning * into a;
+  elsif p_action = 'break_end' then
+    if a.break_started is null then raise exception 'You are not on a break.'; end if;
+    update public.attendance set break_minutes = break_minutes + round(extract(epoch from now() - break_started) / 60)::int, break_started = null where id = a.id returning * into a;
+  elsif p_action = 'out' then
+    update public.attendance set break_minutes = break_minutes + coalesce(round(extract(epoch from now() - break_started) / 60)::int, 0), break_started = null, check_out = now() where id = a.id returning * into a;
+  else raise exception 'Unknown action.'; end if;
+  return a;
+end $$;
+create function public.request_leave(p jsonb) returns uuid language plpgsql security definer set search_path = '' as $$
+declare e uuid; l uuid;
+begin
+  if not app.is_active() then raise exception 'You do not have permission to do this.' using errcode='42501'; end if;
+  select id into e from public.employees where user_id = auth.uid();
+  if e is null then raise exception 'Your login is not linked to an employee yet. Ask an admin to link it on the Employees page.'; end if;
+  insert into public.leaves(employee_id, leave_type_id, from_date, to_date, reason) values (e, (p->>'leave_type_id')::uuid, (p->>'from_date')::date, (p->>'to_date')::date, nullif(p->>'reason','')) returning id into l;
+  return l;
+end $$;
+create function public.decide_leave(p_id uuid, p_status text) returns void language plpgsql security definer set search_path = '' as $$
+declare l public.leaves;
+begin
+  perform app.need('hr.manage');
+  if p_status not in ('approved','rejected') then raise exception 'That status is not possible.'; end if;
+  update public.leaves set status = p_status where id = p_id and status = 'pending' returning * into l;
+  if not found then raise exception 'This request has already been decided.'; end if;
+  if p_status = 'approved' then
+    insert into public.attendance(employee_id, day, status) select l.employee_id, g::date, 'leave' from generate_series(l.from_date, l.to_date, interval '1 day') g on conflict (employee_id, day) do nothing;
+  end if;
+end $$;
+create function public.generate_payroll(p_month date) returns int language plpgsql security definer set search_path = '' as $$
+declare e public.employees; m date := date_trunc('month', p_month)::date; days int; un numeric; cut numeric; n int := 0;
+begin
+  perform app.need('hr.manage');
+  days := extract(day from (m + interval '1 month' - interval '1 day'));
+  for e in select * from public.employees x where status = 'active' and salary > 0 and (join_date is null or join_date < m + interval '1 month') and not exists (select 1 from public.payroll where employee_id = x.id and month = m) loop
+    select coalesce(sum(case a.status when 'absent' then 1 when 'half_day' then 0.5
+      when 'leave' then case when exists (select 1 from public.leaves l join public.leave_types t on t.id = l.leave_type_id where l.employee_id = e.id and l.status = 'approved' and a.day between l.from_date and l.to_date and not t.paid) then 1 else 0 end
+      else 0 end), 0) into un from public.attendance a where a.employee_id = e.id and a.day >= m and a.day < m + interval '1 month';
+    cut := round(e.salary * un / days, 2);
+    insert into public.payroll(number, employee_id, month, basic, deductions, gross, deducted, net, unpaid_days)
+    values (app.next_no('PS'), e.id, m, e.salary, case when cut > 0 then jsonb_build_array(jsonb_build_object('label','Unpaid days','amount',cut)) else '[]' end, e.salary, cut, e.salary - cut, un);
+    n := n + 1;
+  end loop;
+  return n;
+end $$;
+create function public.save_payroll(p jsonb) returns void language plpgsql security definer set search_path = '' as $$
+declare g numeric; d numeric; b numeric := round((p->>'basic')::numeric,2);
+begin
+  perform app.need('hr.manage');
+  select b + coalesce(sum(round((x->>'amount')::numeric,2)),0) into g from jsonb_array_elements(p->'allowances') x;
+  select coalesce(sum(round((x->>'amount')::numeric,2)),0) into d from jsonb_array_elements(p->'deductions') x;
+  if d > g then raise exception 'Deductions are more than the salary.'; end if;
+  update public.payroll set basic = b, allowances = p->'allowances', deductions = p->'deductions', gross = g, deducted = d, net = g - d where id = (p->>'id')::uuid and status = 'pending';
+  if not found then raise exception 'This salary is already paid.'; end if;
+end $$;
+create function public.pay_payroll(p_id uuid, p_account uuid) returns void language plpgsql security definer set search_path = '' as $$
+declare r public.payroll; a uuid; unp numeric;
+begin
+  perform app.need('hr.manage');
+  select id into a from public.accounts where id = p_account and money_kind is not null and active;
+  if a is null then raise exception 'Choose the account to pay from.'; end if;
+  update public.payroll set status = 'paid', account_id = a, paid_on = app.today() where id = p_id and status = 'pending' returning * into r;
+  if not found then raise exception 'This salary is already paid.'; end if;
+  -- unpaid days were never earned; other deductions are owed onward (tax, fund)
+  select coalesce(sum((x->>'amount')::numeric),0) into unp from jsonb_array_elements(r.deductions) x where x->>'label' = 'Unpaid days';
+  perform app.post(app.today(), 'salary', 'payroll', r.id, 'Salary ' || r.number, jsonb_build_array(jsonb_build_object('a', app.acct('salaries'), 'd', r.gross - unp), jsonb_build_object('a', a, 'c', r.net), jsonb_build_object('a', app.acct('payroll_due'), 'c', r.deducted - unp)));
+end $$;
+
+-- ---------- users ----------
+create function public.my_access() returns jsonb language sql stable security definer set search_path = '' as $$
+  select jsonb_build_object('id', u.id, 'full_name', u.full_name, 'email', u.email, 'phone', u.phone, 'status', u.status, 'role', r.name, 'permissions', case when u.status = 'active' and r.active then r.permissions else '{}' end, 'store_id', u.store_id,
+    'warehouse_id', coalesce((select warehouse_id from public.stores where id = u.store_id), (select default_warehouse_id from public.settings where id = 1)))
+  from public.profiles u left join public.roles r on r.id = u.role_id where u.id = auth.uid();
+$$;
+create function public.update_my_profile(p_name text, p_phone text) returns void language plpgsql security definer set search_path = '' as $$
+begin
+  if nullif(btrim(p_name),'') is null then raise exception 'Enter your name.'; end if;
+  update public.profiles set full_name = btrim(p_name), phone = nullif(p_phone,'') where id = auth.uid();
+end $$;
+create function public.set_user(p_id uuid, p_role uuid, p_status text, p_store uuid default null) returns void language plpgsql security definer set search_path = '' as $$
+declare is_admin boolean := app.has_perm('*'); was_admin boolean; to_admin boolean;
+begin
+  perform app.need('users.manage');
+  perform pg_advisory_xact_lock(727001);
+  select coalesce(r.permissions @> array['*'], false) into was_admin from public.profiles u left join public.roles r on r.id = u.role_id where u.id = p_id;
+  if not found then raise exception 'This user no longer exists.'; end if;
+  select coalesce((select permissions @> array['*'] from public.roles where id = p_role), false) into to_admin;
+  if (was_admin or to_admin) and not is_admin then raise exception 'Only an admin can do this.' using errcode='42501'; end if;
+  if not is_admin and exists (select 1 from public.roles r, unnest(r.permissions) x where r.id = p_role and not app.has_perm(x)) then raise exception 'You cannot give a role more access than your own.' using errcode='42501'; end if;
+  if p_status = 'active' and p_role is null then raise exception 'Choose a role first.'; end if;
+  update public.profiles set role_id = p_role, status = p_status, store_id = p_store where id = p_id;
+  if not exists (select 1 from public.profiles u join public.roles r on r.id = u.role_id where u.status = 'active' and r.active and r.permissions @> array['*']) then raise exception 'There must always be at least one active admin.'; end if;
+end $$;
+create function app.on_role_change() returns trigger language plpgsql security definer set search_path = '' as $$
+begin
+  if not exists (select 1 from public.profiles u join public.roles r on r.id = u.role_id where u.status = 'active' and r.active and r.permissions @> array['*'])
+     and exists (select 1 from public.profiles) then raise exception 'There must always be at least one active admin.'; end if;
+  return null;
+end $$;
+create trigger role_change after update or delete on public.roles for each row execute function app.on_role_change();
+create function public.set_gift_card(p_id uuid, p_active boolean) returns void language plpgsql security definer set search_path = '' as $$
+begin
+  perform app.need('promo.manage');
+  update public.gift_cards set active = p_active where id = p_id;
+end $$;
+-- Inventory POS: read views (they follow the reader's own permissions) and reports
+create view public.v_categories with (security_invoker = on) as
+  select c.*, p.name as parent_name, (select count(*) from public.products x where x.category_id = c.id)::int as products from public.categories c left join public.categories p on p.id = c.parent_id;
+create view public.v_brands with (security_invoker = on) as
+  select b.*, (select count(*) from public.products x where x.brand_id = b.id)::int as products from public.brands b;
+create view public.v_products with (security_invoker = on) as
+  select p.*, coalesce(c.name,'') as category_name, coalesce(pc.name,'') as parent_category_name, coalesce(b.name,'') as brand_name, u.short_name as unit, t.name as tax_name, coalesce(t.rate,0) as tax_rate,
+    coalesce(s.qty,0) as stock, coalesce(s.qty,0) <= p.min_qty as low_stock, p.name || coalesce(' - ' || p.variant_label,'') as full_name,
+    lower(concat_ws(' ', p.name, p.variant_label, p.sku, p.barcode, array_to_string(p.tags,' '))) as search
+  from public.products p left join public.categories c on c.id = p.category_id left join public.categories pc on pc.id = c.parent_id left join public.brands b on b.id = p.brand_id
+  left join public.units u on u.id = p.unit_id left join public.taxes t on t.id = p.tax_id
+  left join (select product_id, sum(qty) qty from public.stock_levels group by 1) s on s.product_id = p.id;
+create view public.v_stock with (security_invoker = on) as
+  select s.product_id || ':' || s.warehouse_id as id, s.product_id, s.warehouse_id, s.qty, w.name as warehouse_name, p.full_name as product_name, p.sku, p.category_name, p.unit, p.min_qty, p.cost_price, p.image_url, round(s.qty * p.cost_price,2) as value, p.search
+  from public.stock_levels s join public.v_products p on p.id = s.product_id join public.warehouses w on w.id = s.warehouse_id;
+create view public.v_stock_movements with (security_invoker = on) as
+  select m.*, p.name || coalesce(' - ' || p.variant_label,'') as product_name, p.sku, w.name as warehouse_name, u.full_name as user_name, lower(p.name || ' ' || p.sku || ' ' || coalesce(m.ref_no,'')) as search
+  from public.stock_movements m join public.products p on p.id = m.product_id join public.warehouses w on w.id = m.warehouse_id left join public.profiles u on u.id = m.created_by;
+create view public.v_adjustments with (security_invoker = on) as
+  select a.*, p.name || coalesce(' - ' || p.variant_label,'') as product_name, p.sku, w.name as warehouse_name, u.full_name as user_name, lower(a.number || ' ' || p.name || ' ' || p.sku || ' ' || a.reason) as search
+  from public.stock_adjustments a join public.products p on p.id = a.product_id join public.warehouses w on w.id = a.warehouse_id left join public.profiles u on u.id = a.created_by;
+create view public.v_transfers with (security_invoker = on) as
+  select t.*, f.name as from_name, g.name as to_name, u.full_name as user_name, coalesce(i.items,0)::int as items, coalesce(i.units,0) as units, coalesce(i.value,0) as value, lower(t.number || ' ' || f.name || ' ' || g.name) as search
+  from public.stock_transfers t join public.warehouses f on f.id = t.from_id join public.warehouses g on g.id = t.to_id left join public.profiles u on u.id = t.created_by
+  left join (select transfer_id, count(*) items, sum(qty) units, round(sum(qty*unit_cost),2) value from public.stock_transfer_items group by 1) i on i.transfer_id = t.id;
+create view public.v_transfer_items with (security_invoker = on) as
+  select i.*, p.name || coalesce(' - ' || p.variant_label,'') as product_name, p.sku from public.stock_transfer_items i join public.products p on p.id = i.product_id;
+create view public.v_sales with (security_invoker = on) as
+  select s.*, coalesce(c.name,'Walk-in customer') as customer_name, c.phone as customer_phone, w.name as warehouse_name, u.full_name as user_name, d.full_name as delivery_staff, s.total - s.returned as final_total,
+    case when s.status = 'void' then 0 else s.total - s.returned - s.paid end as due,
+    case when s.status = 'void' then 'void' when s.returned >= s.total and s.total > 0 then 'returned' when s.total - s.returned - s.paid <= 0 then 'paid' when s.paid > 0 then 'partial' else 'unpaid' end as payment_status,
+    lower(s.number || ' ' || coalesce(c.name,'walk-in') || ' ' || coalesce(c.phone,'')) as search
+  from public.sales s left join public.customers c on c.id = s.customer_id join public.warehouses w on w.id = s.warehouse_id left join public.profiles u on u.id = s.created_by left join public.profiles d on d.id = s.delivery_staff_id;
+create view public.v_sale_returns with (security_invoker = on) as
+  select r.*, s.number as sale_number, coalesce(c.name,'Walk-in customer') as customer_name, u.full_name as user_name, lower(r.number || ' ' || s.number || ' ' || coalesce(c.name,'')) as search
+  from public.sale_returns r join public.sales s on s.id = r.sale_id left join public.customers c on c.id = s.customer_id left join public.profiles u on u.id = r.created_by;
+create view public.v_quotations with (security_invoker = on) as
+  select q.*, coalesce(c.name,'No customer') as customer_name, w.name as warehouse_name, u.full_name as user_name, s.number as sale_number, lower(q.number || ' ' || coalesce(c.name,'')) as search
+  from public.quotations q left join public.customers c on c.id = q.customer_id join public.warehouses w on w.id = q.warehouse_id left join public.profiles u on u.id = q.created_by left join public.sales s on s.id = q.sale_id;
+create view public.v_purchases with (security_invoker = on) as
+  select b.*, s.name as supplier_name, w.name as warehouse_name, u.full_name as user_name, case when b.status = 'received' then b.total - b.returned - b.paid else 0 end as due, (select count(*) from public.purchase_items i where i.purchase_id = b.id)::int as items,
+    case when b.status <> 'received' then '-' when b.total - b.returned - b.paid <= 0 then 'paid' when b.paid > 0 then 'partial' else 'unpaid' end as payment_status,
+    lower(b.number || ' ' || s.name || ' ' || coalesce(b.supplier_ref,'')) as search
+  from public.purchases b join public.suppliers s on s.id = b.supplier_id join public.warehouses w on w.id = b.warehouse_id left join public.profiles u on u.id = b.created_by;
+create view public.v_purchase_returns with (security_invoker = on) as
+  select r.*, b.number as purchase_number, s.name as supplier_name, u.full_name as user_name, lower(r.number || ' ' || b.number || ' ' || s.name) as search
+  from public.purchase_returns r join public.purchases b on b.id = r.purchase_id join public.suppliers s on s.id = b.supplier_id left join public.profiles u on u.id = r.created_by;
+create view public.v_customers with (security_invoker = on) as
+  select c.*, coalesce(x.orders,0)::int as orders, coalesce(x.spent,0) as spent, coalesce(x.due,0) as due, lower(concat_ws(' ', c.name, c.phone, c.email, c.city)) as search
+  from public.customers c left join (select customer_id, count(*) orders, sum(total-returned) spent, sum(total-returned-paid) due from public.sales where status <> 'void' group by 1) x on x.customer_id = c.id;
+create view public.v_suppliers with (security_invoker = on) as
+  select c.*, coalesce(x.orders,0)::int as orders, coalesce(x.bought,0) as bought, coalesce(x.due,0) as due, lower(concat_ws(' ', c.name, c.contact_name, c.phone, c.email)) as search
+  from public.suppliers c left join (select supplier_id, count(*) orders, sum(total-returned) bought, sum(total-returned-paid) due from public.purchases where status = 'received' group by 1) x on x.supplier_id = c.id;
+create view public.v_coupons with (security_invoker = on) as
+  select c.*, (select count(*) from public.coupon_uses u where u.coupon_id = c.id)::int as used, case when not c.active then 'inactive' when c.ends_on < app.today() then 'expired' else 'active' end as state, lower(c.name || ' ' || c.code) as search from public.coupons c;
+create view public.v_gift_cards with (security_invoker = on) as
+  select g.*, c.name as customer_name, case when not g.active then 'inactive' when g.expires_on < app.today() then 'expired' when g.balance = 0 then 'used' else 'active' end as state, lower(g.code || ' ' || coalesce(c.name,'')) as search
+  from public.gift_cards g left join public.customers c on c.id = g.customer_id;
+create view public.v_discounts with (security_invoker = on) as
+  select d.*, coalesce(c.name, b.name, 'All products') as target, case when not d.active then 'inactive' when d.ends_on < app.today() then 'expired' when d.starts_on > app.today() then 'upcoming' else 'active' end as state
+  from public.discounts d left join public.categories c on c.id = d.category_id and d.applies_to = 'category' left join public.brands b on b.id = d.brand_id and d.applies_to = 'brand';
+create view public.v_accounts with (security_invoker = on) as
+  select a.*, coalesce((select sum(l.debit - l.credit) from public.journal_lines l where l.account_id = a.id),0) as balance from public.accounts a;
+create view public.v_account_lines with (security_invoker = on) as
+  select l.id, l.account_id, e.entry_date, e.kind, e.memo, l.debit, l.credit, e.created_at, u.full_name as user_name from public.journal_lines l join public.journal_entries e on e.id = l.entry_id left join public.profiles u on u.id = e.created_by;
+create view public.v_entries with (security_invoker = on) as
+  select f.*, c.name as category_name, a.name as account_name, u.full_name as user_name, lower(concat_ws(' ', f.number, c.name, f.payee, f.note)) as search
+  from public.finance_entries f join public.accounts c on c.id = f.category_id join public.accounts a on a.id = f.account_id left join public.profiles u on u.id = f.created_by;
+create view public.v_money_transfers with (security_invoker = on) as
+  select t.*, a.name as from_name, b.name as to_name, u.full_name as user_name from public.money_transfers t join public.accounts a on a.id = t.from_id join public.accounts b on b.id = t.to_id left join public.profiles u on u.id = t.created_by;
+create view public.v_payments with (security_invoker = on) as
+  select p.*, s.number as sale_number, b.number as purchase_number, u.full_name as user_name, coalesce(c.name, sp.name, 'Walk-in customer') as party
+  from public.payments p left join public.sales s on s.id = p.sale_id left join public.customers c on c.id = s.customer_id left join public.purchases b on b.id = p.purchase_id left join public.suppliers sp on sp.id = b.supplier_id left join public.profiles u on u.id = p.created_by;
+create view public.v_designations with (security_invoker = on) as select d.*, x.name as department_name from public.designations d left join public.departments x on x.id = d.department_id;
+create view public.v_employees with (security_invoker = on) as
+  select e.*, d.name as department_name, g.name as designation_name, s.name as shift_name, u.full_name as login_name, lower(concat_ws(' ', e.code, e.name, e.phone, e.email)) as search
+  from public.employees e left join public.departments d on d.id = e.department_id left join public.designations g on g.id = e.designation_id left join public.shifts s on s.id = e.shift_id left join public.profiles u on u.id = e.user_id;
+create view public.v_attendance with (security_invoker = on) as
+  select a.*, e.name as employee_name, e.code as employee_code, s.name as shift_name,
+    case when a.check_out is not null then greatest(round(extract(epoch from a.check_out - a.check_in)/60)::int - a.break_minutes, 0) end as worked_minutes, lower(e.name || ' ' || e.code) as search
+  from public.attendance a join public.employees e on e.id = a.employee_id left join public.shifts s on s.id = e.shift_id;
+create view public.v_leaves with (security_invoker = on) as
+  select l.*, e.name as employee_name, t.name as type_name, t.paid, (l.to_date - l.from_date + 1) as days, lower(e.name || ' ' || t.name) as search from public.leaves l join public.employees e on e.id = l.employee_id join public.leave_types t on t.id = l.leave_type_id;
+create view public.v_payroll with (security_invoker = on) as
+  select p.*, e.name as employee_name, e.code as employee_code, e.join_date, d.name as department_name, g.name as designation_name, a.name as account_name, lower(e.name || ' ' || p.number) as search
+  from public.payroll p join public.employees e on e.id = p.employee_id left join public.departments d on d.id = e.department_id left join public.designations g on g.id = e.designation_id left join public.accounts a on a.id = p.account_id;
+create view public.v_profiles with (security_invoker = on) as
+  select u.*, r.name as role_name, s.name as store_name, lower(u.full_name || ' ' || coalesce(u.email,'')) as search from public.profiles u left join public.roles r on r.id = u.role_id left join public.stores s on s.id = u.store_id;
+create view public.v_roles with (security_invoker = on) as select r.*, (select count(*) from public.profiles p where p.role_id = r.id)::int as users from public.roles r;
+create view public.v_stores with (security_invoker = on) as select s.*, w.name as warehouse_name from public.stores s left join public.warehouses w on w.id = s.warehouse_id;
+create view public.v_activity with (security_invoker = on) as select a.*, coalesce(u.full_name,'System') as actor_name, lower(concat_ws(' ', a.entity, a.label, u.full_name)) as search from public.activity_log a left join public.profiles u on u.id = a.actor_id;
+create view public.v_chat with (security_invoker = on) as select m.*, u.full_name as sender_name from public.chat_messages m join public.profiles u on u.id = m.sender_id;
+
+-- ---------- dashboards and reports ----------
+create function app.sales_totals(f date, t date) returns table (orders bigint, revenue numeric, returned numeric, tax numeric, profit numeric, items numeric) language sql stable security definer set search_path = '' as $$
+  select (select count(*) from public.sales where status <> 'void' and sale_date between f and t),
+    (select coalesce(sum(total),0) from public.sales where status <> 'void' and sale_date between f and t),
+    (select coalesce(sum(r.total),0) from public.sale_returns r where r.return_date between f and t),
+    (select coalesce(sum(s.tax),0) from public.sales s where s.status <> 'void' and s.sale_date between f and t),
+    (select coalesce(sum(i.net - round(i.qty * i.cost_price,2)),0) from public.sale_items i join public.sales s on s.id = i.sale_id where s.status <> 'void' and s.sale_date between f and t),
+    (select coalesce(sum(i.qty),0) from public.sale_items i join public.sales s on s.id = i.sale_id where s.status <> 'void' and s.sale_date between f and t);
+$$;
+create function public.dashboard(p_from date, p_to date) returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare n int := p_to - p_from + 1; y date := date_trunc('month', p_to)::date - interval '11 months'; fin boolean := app.has_perm('finance.view');
+begin
+  perform app.need('dashboard.view');
+  return jsonb_build_object(
+    'now', (select to_jsonb(x) from app.sales_totals(p_from, p_to) x),
+    'before', (select to_jsonb(x) from app.sales_totals(p_from - n, p_from - 1) x),
+    'monthly', (select jsonb_agg(jsonb_build_object('month', to_char(m,'YYYY-MM'),
+        'sales', (select coalesce(sum(total-returned),0) from public.sales where status <> 'void' and sale_date >= m::date and sale_date < (m + interval '1 month')::date),
+        'purchases', (select coalesce(sum(total-returned),0) from public.purchases where status = 'received' and received_date >= m::date and received_date < (m + interval '1 month')::date)) order by m)
+      from generate_series(y::timestamp, date_trunc('month', p_to::timestamp), interval '1 month') m),
+    'top_products', (select coalesce(jsonb_agg(x),'[]') from (select i.product_id, max(i.name) as name, sum(i.qty - i.returned_qty) qty, sum(i.total) total, max(p.image_url) image_url from public.sale_items i join public.sales s on s.id = i.sale_id join public.products p on p.id = i.product_id where s.status <> 'void' and s.sale_date between p_from and p_to group by 1 order by 4 desc limit 5) x),
+    'categories', (select coalesce(jsonb_agg(x),'[]') from (select coalesce(pc.name, c.name, 'No category') as name, sum(i.total) total from public.sale_items i join public.sales s on s.id = i.sale_id join public.products p on p.id = i.product_id left join public.categories c on c.id = p.category_id left join public.categories pc on pc.id = c.parent_id where s.status <> 'void' and s.sale_date between p_from and p_to group by 1 order by 2 desc limit 6) x),
+    'recent', (select coalesce(jsonb_agg(x),'[]') from (select s.id, s.number, coalesce(c.name,'Walk-in customer') as customer, s.sale_date, s.total, s.total - s.returned - s.paid as due, s.status from public.sales s left join public.customers c on c.id = s.customer_id order by s.created_at desc limit 6) x),
+    'low_stock', (select coalesce(jsonb_agg(x),'[]') from (select p.id, p.full_name as name, p.stock, p.min_qty, p.unit from public.v_products p where p.status = 'active' and p.low_stock and not exists (select 1 from public.products k where k.parent_id = p.id) order by p.stock limit 6) x),
+    'purchases', (select coalesce(sum(total),0) from public.purchases where status = 'received' and received_date between p_from and p_to),
+    'purchases_before', (select coalesce(sum(total),0) from public.purchases where status = 'received' and received_date between p_from - n and p_from - 1),
+    'purchase_returns', (select coalesce(sum(total),0) from public.purchase_returns where return_date between p_from and p_to),
+    'refunds', (select coalesce(sum(amount),0) from public.payments where direction = 'out' and sale_id is not null and not voided and paid_on between p_from and p_to),
+    'expenses', case when fin then (select coalesce(sum(amount),0) from public.finance_entries where kind = 'expense' and entry_date between p_from and p_to) end,
+    'expenses_before', case when fin then (select coalesce(sum(amount),0) from public.finance_entries where kind = 'expense' and entry_date between p_from - n and p_from - 1) end,
+    'counts', jsonb_build_object('customers', (select count(*) from public.customers), 'suppliers', (select count(*) from public.suppliers), 'products', (select count(*) from public.products where status = 'active'), 'categories', (select count(*) from public.categories)),
+    'buyers', (select jsonb_build_object('first', count(*) filter (where f >= p_from), 'returning', count(*) filter (where f < p_from)) from (select x.customer_id, (select min(z.sale_date) from public.sales z where z.customer_id = x.customer_id and z.status <> 'void') f from public.sales x where x.status <> 'void' and x.customer_id is not null and x.sale_date between p_from and p_to group by 1) y),
+    'daily', (select coalesce(jsonb_agg(jsonb_build_object('day', g::date, 'sales', (select coalesce(sum(total-returned),0) from public.sales where status <> 'void' and sale_date = g::date), 'purchases', (select coalesce(sum(total-returned),0) from public.purchases where status = 'received' and received_date = g::date)) order by g),'[]') from generate_series(greatest(p_from, p_to - 30)::timestamp, p_to::timestamp, interval '1 day') g),
+    'heat', (select coalesce(jsonb_agg(x),'[]') from (select extract(isodow from l)::int as dow, extract(hour from l)::int as hour, count(*) n from (select created_at at time zone (select timezone from public.settings where id = 1) l from public.sales where status <> 'void' and sale_date between p_from and p_to) q group by 1, 2) x),
+    'top_customers', (select coalesce(jsonb_agg(x),'[]') from (select c.id, c.name, c.city, count(*) orders, sum(s.total-s.returned) total from public.sales s join public.customers c on c.id = s.customer_id where s.status <> 'void' and s.sale_date between p_from and p_to group by c.id order by 5 desc limit 5) x),
+    'receivable', (select coalesce(sum(total-returned-paid),0) from public.sales where status <> 'void'),
+    'payable', (select coalesce(sum(total-returned-paid),0) from public.purchases where status = 'received'),
+    'stock_value', (select coalesce(sum(value),0) from public.v_stock),
+    'accounts', case when fin then (select coalesce(jsonb_agg(jsonb_build_object('name', name, 'kind', money_kind, 'balance', balance) order by code),'[]') from public.v_accounts where money_kind is not null and active) end);
+end $$;
+
+create function public.notifications() returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare o jsonb := '[]'; n bigint; d date := app.today();
+begin
+  if not app.is_active() then return o; end if;
+  if app.has_perm('products.view') or app.has_perm('stock.view') then
+    select count(*) into n from public.v_products p where status = 'active' and low_stock and not exists (select 1 from public.products k where k.parent_id = p.id);
+    if n > 0 then o := o || jsonb_build_array(jsonb_build_object('kind','low_stock','count',n,'text', n || case when n = 1 then ' product is' else ' products are' end || ' low on stock','to','/products/low-stock')); end if;
+    select count(*) into n from public.v_products where status = 'active' and expiry_date <= d + 30 and stock > 0;
+    if n > 0 then o := o || jsonb_build_array(jsonb_build_object('kind','expiry','count',n,'text', n || case when n = 1 then ' product has' else ' products have' end || ' expired or will within 30 days','to','/products/expired')); end if;
+  end if;
+  if app.has_perm('sales.view') then
+    select count(*) into n from public.sales where status <> 'void' and total - returned - paid > 0 and due_date < d;
+    if n > 0 then o := o || jsonb_build_array(jsonb_build_object('kind','due','count',n,'text', n || case when n = 1 then ' invoice is' else ' invoices are' end || ' past the due date','to','/sales')); end if;
+  end if;
+  if app.has_perm('users.manage') then
+    select count(*) into n from public.profiles where status = 'pending';
+    if n > 0 then o := o || jsonb_build_array(jsonb_build_object('kind','users','count',n,'text', n || case when n = 1 then ' person is' else ' people are' end || ' waiting for access','to','/users')); end if;
+  end if;
+  if app.has_perm('sales.manage') then
+    select count(*) into n from public.online_orders where status = 'new';
+    if n > 0 then o := o || jsonb_build_array(jsonb_build_object('kind','online','count',n,'text', n || ' new online ' || case when n = 1 then 'order' else 'orders' end,'to','/online-orders')); end if;
+  end if;
+  if app.has_perm('hr.manage') then
+    select count(*) into n from public.leaves where status = 'pending';
+    if n > 0 then o := o || jsonb_build_array(jsonb_build_object('kind','leave','count',n,'text', n || ' leave ' || case when n = 1 then 'request' else 'requests' end || ' to decide','to','/hr/leaves')); end if;
+  end if;
+  return o;
+end $$;
+
+create function public.search_all(q text) returns jsonb language plpgsql stable security invoker set search_path = '' as $$
+declare k text := '%' || replace(replace(lower(btrim(q)),'\','\\'),'%','\%') || '%'; o jsonb := '[]';
+begin
+  if length(btrim(q)) < 2 then return o; end if;
+  return coalesce((select jsonb_agg(x) from (
+    (select 'Product' as type, full_name as title, sku as sub, '/products/' || id as "to" from public.v_products where search like k limit 6) union all
+    (select 'Customer', name, coalesce(phone,''), '/people/customers?q=' || name from public.customers where lower(name || ' ' || coalesce(phone,'')) like k limit 4) union all
+    (select 'Supplier', name, coalesce(phone,''), '/people/suppliers?q=' || name from public.suppliers where lower(name || ' ' || coalesce(phone,'')) like k limit 4) union all
+    (select 'Sale', number, customer_name, '/sales/' || id from public.v_sales where search like k order by created_at desc limit 5) union all
+    (select 'Purchase', number, supplier_name, '/purchases/' || id from public.v_purchases where search like k order by created_at desc limit 5)) x), o);
+end $$;
+
+-- Ledger balances by account for a period (p_from null = since the start)
+create function app.balances(p_from date, p_to date) returns table (id uuid, code text, name text, type text, money_kind text, system_key text, net numeric) language sql stable security definer set search_path = '' as $$
+  select a.id, a.code, a.name, a.type, a.money_kind, a.system_key, coalesce(sum(l.debit - l.credit),0)
+  from public.accounts a left join (public.journal_lines l join public.journal_entries e on e.id = l.entry_id and e.entry_date <= p_to and (p_from is null or e.entry_date >= p_from)) on l.account_id = a.id
+  group by a.id;
+$$;
+
+create function public.report(p_name text, p_from date, p_to date, p_id uuid default null) returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare r jsonb;
+begin
+  if p_name in ('trial_balance','balance_sheet','cash_flow','profit_loss','account_statement','annual') then perform app.need('finance.view'); else perform app.need('reports.view'); end if;
+  if p_from > p_to then raise exception 'The start date is after the end date.'; end if;
+  case p_name
+  when 'sales' then
+    select jsonb_agg(x) into r from (select sale_date as day, count(*) orders, sum(gross) gross, sum(item_discount+order_discount+coupon_discount) discount, sum(tax) tax, sum(total) total, sum(returned) returned, sum(total-returned) net, sum(paid) paid, sum(total-returned-paid) due from public.sales where status <> 'void' and sale_date between p_from and p_to group by 1 order by 1 desc) x;
+  when 'products', 'sold_stock' then
+    select jsonb_agg(x) into r from (select p.id, p.full_name as name, p.sku, p.category_name as category, sum(i.qty) sold, sum(i.returned_qty) returned, sum(i.total) revenue, sum(i.net - round(i.qty*i.cost_price,2)) profit, p.stock from public.sale_items i join public.sales s on s.id = i.sale_id join public.v_products p on p.id = i.product_id where s.status <> 'void' and s.sale_date between p_from and p_to group by p.id, p.full_name, p.sku, p.category_name, p.stock order by 7 desc) x;
+  when 'categories' then
+    select jsonb_agg(x) into r from (select coalesce(nullif(p.parent_category_name,''), nullif(p.category_name,''), 'No category') as name, sum(i.qty) sold, sum(i.total) revenue, sum(i.net - round(i.qty*i.cost_price,2)) profit from public.sale_items i join public.sales s on s.id = i.sale_id join public.v_products p on p.id = i.product_id where s.status <> 'void' and s.sale_date between p_from and p_to group by 1 order by 3 desc) x;
+  when 'staff' then
+    select jsonb_agg(x) into r from (select u.id, coalesce(u.full_name,'Removed user') as name, r2.name as role, st.name as store, count(*) orders, sum(s.total-s.returned) revenue, round(avg(s.total),2) average, max(e.sales_target) as target from public.sales s left join public.profiles u on u.id = s.created_by left join public.roles r2 on r2.id = u.role_id left join public.stores st on st.id = u.store_id left join public.employees e on e.user_id = u.id where s.status <> 'void' and s.sale_date between p_from and p_to group by u.id, u.full_name, r2.name, st.name order by 6 desc) x;
+  when 'stores' then
+    select jsonb_agg(x) into r from (select coalesce(st.name,'No store') as name, count(*) orders, sum(s.total-s.returned) revenue from public.sales s left join public.stores st on st.id = s.store_id where s.status <> 'void' and s.sale_date between p_from and p_to group by 1 order by 3 desc) x;
+  when 'payments' then
+    select jsonb_agg(x) into r from (select method as name, count(*) filter (where direction='in') received_count, coalesce(sum(amount) filter (where direction='in'),0) received, coalesce(sum(amount) filter (where direction='out'),0) paid_out from public.payments where not voided and paid_on between p_from and p_to group by 1 order by 3 desc) x;
+  when 'purchases' then
+    select jsonb_agg(x) into r from (select id, number, received_date as day, supplier_name as supplier, warehouse_name as warehouse, net, tax, total, returned, paid, due from public.v_purchases where status = 'received' and received_date between p_from and p_to order by received_date desc) x;
+  when 'inventory' then
+    select jsonb_agg(x) into r from (select id, full_name as name, sku, category_name as category, brand_name as brand, stock, unit, cost_price as cost, sell_price as price, round(stock*cost_price,2) as stock_value, round(stock*sell_price,2) as sale_value from public.v_products where status <> 'archived' or stock <> 0 order by 10 desc) x;
+  when 'stock_history' then
+    select jsonb_agg(x) into r from (select p.id, p.full_name as name, p.sku, coalesce(sum(m.qty) filter (where app.local_day(m.created_at) < p_from),0) opening, coalesce(sum(m.qty) filter (where m.qty > 0 and app.local_day(m.created_at) >= p_from),0) added, coalesce(-sum(m.qty) filter (where m.qty < 0 and app.local_day(m.created_at) >= p_from),0) removed, sum(m.qty) closing from public.stock_movements m join public.v_products p on p.id = m.product_id where app.local_day(m.created_at) <= p_to group by p.id, p.full_name, p.sku order by 2) x;
+  when 'low_stock' then
+    select jsonb_agg(x) into r from (select id, full_name as name, sku, category_name as category, stock, min_qty, greatest(min_qty - stock, 0) as short_by from public.v_products p where status = 'active' and low_stock and not exists (select 1 from public.products k where k.parent_id = p.id) order by stock) x;
+  when 'expiry' then
+    select jsonb_agg(x) into r from (select id, full_name as name, sku, expiry_date, stock, round(stock*cost_price,2) as stock_value from public.v_products where expiry_date is not null and expiry_date <= p_to and stock > 0 order by expiry_date) x;
+  when 'customers' then
+    select jsonb_agg(x) into r from (select c.id, c.name, c.phone, count(*) orders, sum(s.total-s.returned) total, sum(s.paid) paid, sum(s.total-s.returned-s.paid) due from public.sales s join public.customers c on c.id = s.customer_id where s.status <> 'void' and s.sale_date between p_from and p_to group by c.id order by 5 desc) x;
+  when 'customer_due' then
+    select jsonb_agg(x) into r from (select id, number, customer_name as customer, customer_phone as phone, sale_date as day, due_date, total, paid, due from public.v_sales where due > 0 and sale_date between p_from and p_to order by sale_date) x;
+  when 'suppliers' then
+    select jsonb_agg(x) into r from (select c.id, c.name, c.phone, count(*) orders, sum(s.total-s.returned) total, sum(s.paid) paid, sum(s.total-s.returned-s.paid) due from public.purchases s join public.suppliers c on c.id = s.supplier_id where s.status = 'received' and s.received_date between p_from and p_to group by c.id order by 5 desc) x;
+  when 'supplier_due' then
+    select jsonb_agg(x) into r from (select id, number, supplier_name as supplier, received_date as day, total, paid, due from public.v_purchases where due > 0 and received_date between p_from and p_to order by received_date) x;
+  when 'tax' then
+    select jsonb_agg(x) into r from (
+      select 'Sales' as kind, i.tax_rate as rate, sum(i.net) taxable, sum(i.tax) tax from public.sale_items i join public.sales s on s.id = i.sale_id where s.status <> 'void' and s.sale_date between p_from and p_to group by 2
+      union all select 'Sales returns', i.tax_rate, -sum(round(i.net*ri.qty/i.qty,2)), -sum(round(i.tax*ri.qty/i.qty,2)) from public.sale_return_items ri join public.sale_returns r3 on r3.id = ri.return_id join public.sale_items i on i.id = ri.sale_item_id where r3.return_date between p_from and p_to group by 2
+      union all select 'Purchases', i.tax_rate, sum(i.net), sum(i.tax) from public.purchase_items i join public.purchases b on b.id = i.purchase_id where b.status = 'received' and b.received_date between p_from and p_to group by 2
+      union all select 'Purchase returns', i.tax_rate, -sum(round(i.net*ri.qty/i.qty,2)), -sum(round(i.tax*ri.qty/i.qty,2)) from public.purchase_return_items ri join public.purchase_returns r3 on r3.id = ri.return_id join public.purchase_items i on i.id = ri.purchase_item_id where r3.return_date between p_from and p_to group by 2) x;
+  when 'expense', 'income' then
+    select jsonb_agg(x) into r from (select entry_date as day, number, category_name as category, account_name as account, payee, note, amount from public.v_entries where kind = p_name and entry_date between p_from and p_to order by entry_date desc) x;
+  when 'attendance' then
+    select jsonb_agg(x) into r from (select e.code, e.name, count(*) filter (where a.status = 'present') present, count(*) filter (where a.status = 'late') late, count(*) filter (where a.status = 'half_day') half_day, count(*) filter (where a.status = 'absent') absent, count(*) filter (where a.status = 'leave') on_leave, round(coalesce(sum(a.worked_minutes),0)/60.0,1) hours from public.employees e left join public.v_attendance a on a.employee_id = e.id and a.day between p_from and p_to where e.status = 'active' group by e.id order by e.name) x;
+  when 'trial_balance' then
+    select jsonb_agg(x) into r from (select code, name, type, greatest(net,0) debit, greatest(-net,0) credit from app.balances(null, p_to) where net <> 0 order by code) x;
+  when 'profit_loss' then
+    select jsonb_agg(x) into r from (select code, name, type, case when system_key in ('cogs','sales_returns') then system_key else type end as section, case when type = 'income' then -net else net end amount from app.balances(p_from, p_to) where type in ('income','expense') and net <> 0 order by code) x;
+  when 'balance_sheet' then
+    select jsonb_agg(x) into r from (
+      select code, name, type, case when type = 'asset' then net else -net end amount from app.balances(null, p_to) where type in ('asset','liability','equity') and net <> 0
+      union all select '3999', 'Profit so far', 'equity', -coalesce(sum(net),0) from app.balances(null, p_to) where type in ('income','expense') order by 1) x;
+  when 'cash_flow' then
+    select jsonb_agg(x) into r from (select e.kind as name, sum(l.debit) money_in, sum(l.credit) money_out, sum(l.debit-l.credit) net from public.journal_lines l join public.journal_entries e on e.id = l.entry_id join public.accounts a on a.id = l.account_id where a.money_kind is not null and e.kind <> 'transfer' and e.entry_date between p_from and p_to group by 1 order by 4 desc) x;
+  when 'account_statement' then
+    select jsonb_agg(x) into r from (
+      select null::bigint id, p_from as day, 'Opening balance' as memo, '' as kind, 0::numeric as debit, 0::numeric as credit, coalesce((select sum(debit-credit) from public.v_account_lines where account_id = p_id and entry_date < p_from),0) as balance
+      union all select id, entry_date, memo, kind, debit, credit, coalesce((select sum(debit-credit) from public.v_account_lines where account_id = p_id and entry_date < p_from),0) + sum(debit-credit) over (order by entry_date, id)
+      from public.v_account_lines where account_id = p_id and entry_date between p_from and p_to order by day, id nulls first) x;
+  when 'annual' then
+    select jsonb_agg(x) into r from (select to_char(m,'YYYY-MM') as month,
+      (select coalesce(-sum(net),0) from app.balances(m::date, (m + interval '1 month' - interval '1 day')::date) where system_key = 'sales') sales,
+      (select coalesce(sum(net),0) from app.balances(m::date, (m + interval '1 month' - interval '1 day')::date) where system_key = 'sales_returns') returns,
+      (select coalesce(sum(net),0) from app.balances(m::date, (m + interval '1 month' - interval '1 day')::date) where system_key = 'cogs') cost,
+      (select coalesce(-sum(net),0) from app.balances(m::date, (m + interval '1 month' - interval '1 day')::date) where type = 'income' and coalesce(system_key,'') not in ('sales','sales_returns')) other_income,
+      (select coalesce(sum(net),0) from app.balances(m::date, (m + interval '1 month' - interval '1 day')::date) where type = 'expense' and coalesce(system_key,'') <> 'cogs') expenses,
+      (select coalesce(-sum(net),0) from app.balances(m::date, (m + interval '1 month' - interval '1 day')::date) where type in ('income','expense')) profit
+      from generate_series(date_trunc('month', p_from::timestamp), date_trunc('month', p_to::timestamp), interval '1 month') m order by m) x;
+  else raise exception 'Unknown report.';
+  end case;
+  return coalesce(r, '[]');
+end $$;
+-- Inventory POS: starting data, row rules, grants
+insert into public.roles(name, description, permissions, created_at) values
+ ('Admin','Full access to everything','{*}', now()),
+ ('Manager','Runs the store: stock, sales, staff and reports','{dashboard.view,pos.use,products.view,products.manage,stock.view,stock.manage,sales.view,sales.manage,sales.refund,sales.discount,purchases.view,purchases.manage,promo.view,promo.manage,people.view,people.manage,finance.view,hr.view,hr.manage,reports.view,activity.view}', now() + interval '1 ms'),
+ ('Supervisor','Approves refunds and discounts','{dashboard.view,pos.use,products.view,stock.view,sales.view,sales.manage,sales.refund,sales.discount,promo.view,people.view,people.manage,reports.view}', now() + interval '2 ms'),
+ ('Cashier','Sells at the counter and takes payments','{pos.use}', now() + interval '3 ms'),
+ ('Salesman','Makes quotations and sales','{products.view,sales.view,sales.manage,people.view,people.manage}', now() + interval '4 ms'),
+ ('Store keeper','Receives purchases and looks after stock','{products.view,products.manage,stock.view,stock.manage,purchases.view,purchases.manage,people.view}', now() + interval '5 ms'),
+ ('Accountant','Expenses, payments and financial reports','{dashboard.view,sales.view,purchases.view,people.view,finance.view,finance.manage,reports.view}', now() + interval '6 ms'),
+ ('HR','Employees, attendance, leave and salaries','{hr.view,hr.manage}', now() + interval '7 ms'),
+ ('Delivery staff','Sees and updates the deliveries given to them','{delivery.view}', now() + interval '8 ms'),
+ ('Auditor','Can look at everything but change nothing','{dashboard.view,products.view,stock.view,sales.view,purchases.view,promo.view,people.view,finance.view,reports.view,activity.view}', now() + interval '9 ms');
+
+insert into public.accounts(code, name, type, money_kind, system_key) values
+ ('1001','Cash','asset','cash',null), ('1002','Bank','asset','bank',null), ('1003','UPI','asset','upi',null), ('1004','Card','asset','card',null),
+ ('1010','Customer dues','asset',null,'receivable'), ('1020','Stock','asset',null,'inventory'),
+ ('2001','Supplier dues','liability',null,'payable'), ('2002','Tax payable','liability',null,'tax'), ('2003','Gift card balances','liability',null,'gift_cards'), ('2004','Payroll deductions due','liability',null,'payroll_due'),
+ ('3001','Owner''s capital','equity',null,'capital'),
+ ('4001','Sales','income',null,'sales'), ('4002','Sales returns','income',null,'sales_returns'), ('4003','Stock gains and losses','income',null,'stock_adjust'),
+ ('4010','Other income','income',null,null), ('4011','Interest','income',null,null),
+ ('5001','Cost of goods sold','expense',null,'cogs'), ('5002','Salaries','expense',null,'salaries'),
+ ('5010','Rent','expense',null,null), ('5011','Electricity and utilities','expense',null,null), ('5012','Transport','expense',null,null), ('5013','Marketing','expense',null,null), ('5014','Office supplies','expense',null,null), ('5015','Other expenses','expense',null,null);
+create trigger account_insert before insert on public.accounts for each row execute function app.on_account_insert();
+
+insert into public.warehouses(name) values ('Main warehouse');
+insert into public.settings(id, default_warehouse_id) select 1, id from public.warehouses;
+insert into public.stores(name, warehouse_id) select 'Main store', id from public.warehouses;
+insert into public.taxes(name, rate) values ('No tax', 0), ('GST 5%', 5), ('GST 18%', 18), ('GST 40%', 40);
+insert into public.units(name, short_name, allow_decimal) values ('Piece','pc',false), ('Box','box',false), ('Pack','pack',false), ('Dozen','dz',false), ('Kilogram','kg',true), ('Gram','g',true), ('Litre','L',true), ('Metre','m',true);
+insert into public.attributes(name, options) values ('Size','{S,M,L,XL}'), ('Colour','{Black,White,Blue,Red}');
+insert into public.leave_types(name, days_per_year, paid) values ('Casual leave',12,true), ('Sick leave',7,true), ('Unpaid leave',0,false);
+insert into public.shifts(name, starts_at, ends_at) values ('General','09:00','18:00');
+
+-- ---------- row rules ----------
+do $$
+declare t record;
+begin
+  for t in select tablename from pg_tables where schemaname = 'public' loop execute format('alter table public.%I enable row level security', t.tablename); end loop;
+  -- table, who can read, who can add/change/delete directly ('-' = only through the functions)
+  for t in select * from (values
+    ('settings','@','settings.manage'), ('warehouses','@','settings.manage'), ('stores','@','settings.manage'), ('taxes','@','settings.manage'),
+    ('units','@','products.manage'), ('brands','@','products.manage'), ('categories','@','products.manage'), ('attributes','@','products.manage'),
+    ('products','products.view stock.view sales.manage purchases.view','-'), ('stock_levels','products.view stock.view purchases.view','-'), ('stock_movements','stock.view','-'),
+    ('stock_adjustments','stock.view','-'), ('stock_transfers','stock.view','-'), ('stock_transfer_items','stock.view','-'),
+    ('discounts','promo.view','promo.manage'), ('coupons','promo.view','promo.manage'), ('coupon_uses','promo.view','-'), ('gift_cards','promo.view','-'),
+    ('customers','people.view pos.use sales.view delivery.view','people.manage'), ('suppliers','people.view purchases.view','people.manage'),
+    ('quotations','sales.view','-'), ('sale_returns','sales.view','-'), ('sale_return_items','sales.view','-'),
+    ('purchases','purchases.view finance.view','-'), ('purchase_items','purchases.view finance.view','-'), ('purchase_returns','purchases.view','-'), ('purchase_return_items','purchases.view','-'),
+    ('journal_entries','finance.view','-'), ('journal_lines','finance.view','-'), ('finance_entries','finance.view','-'), ('money_transfers','finance.view','-'),
+    ('departments','@','hr.manage'), ('designations','@','hr.manage'), ('shifts','@','hr.manage'), ('leave_types','@','hr.manage'), ('holidays','@','hr.manage'),
+    ('activity_log','activity.view','-')) as x(tab, rd, wr)
+  loop
+    execute format('create policy "read" on public.%I for select to authenticated using (%s)', t.tab,
+      case when t.rd = '@' then '(select app.is_active())' else (select string_agg(format('(select app.has_perm(%L))', p), ' or ') from unnest(string_to_array(t.rd, ' ')) p) end);
+    if t.wr <> '-' then
+      execute format('create policy "add" on public.%I for insert to authenticated with check ((select app.has_perm(%L)))', t.tab, t.wr);
+      execute format('create policy "change" on public.%I for update to authenticated using ((select app.has_perm(%L))) with check ((select app.has_perm(%L)))', t.tab, t.wr, t.wr);
+      execute format('create policy "remove" on public.%I for delete to authenticated using ((select app.has_perm(%L)))', t.tab, t.wr);
+    end if;
+  end loop;
+end $$;
+create policy "add at counter" on public.customers for insert to authenticated with check ((select app.has_perm('pos.use')));
+
+create policy "read" on public.accounts for select to authenticated using ((select app.has_perm('finance.view')) or (money_kind is not null and (select app.is_active())));
+create policy "add" on public.accounts for insert to authenticated with check ((select app.has_perm('finance.manage')));
+create policy "change" on public.accounts for update to authenticated using ((select app.has_perm('finance.manage'))) with check ((select app.has_perm('finance.manage')));
+create policy "remove" on public.accounts for delete to authenticated using ((select app.has_perm('finance.manage')));
+
+-- people who only use the counter see their own sales; delivery staff see what is given to them
+create function app.can_see_sale(s uuid) returns boolean language sql stable security definer set search_path = '' as $$
+  select app.has_perm('sales.view') or exists (select 1 from public.sales x where x.id = s and app.is_active() and ((x.created_by = auth.uid()) or x.delivery_staff_id = auth.uid()));
+$$;
+create policy "read" on public.sales for select to authenticated using ((select app.has_perm('sales.view')) or ((select app.is_active()) and (created_by = (select auth.uid()) or delivery_staff_id = (select auth.uid()))));
+create policy "read" on public.sale_items for select to authenticated using ((select app.has_perm('sales.view')) or app.can_see_sale(sale_id));
+create policy "read" on public.payments for select to authenticated using ((select app.has_perm('finance.view')) or (sale_id is not null and app.can_see_sale(sale_id)) or (purchase_id is not null and (select app.has_perm('purchases.view'))));
+create policy "own" on public.held_orders for all to authenticated using (created_by = (select auth.uid()) and (select app.has_perm('pos.use'))) with check (created_by = (select auth.uid()) and (select app.has_perm('pos.use')));
+
+create policy "read" on public.roles for select to authenticated using ((select app.is_active()));
+create policy "admin adds" on public.roles for insert to authenticated with check ((select app.has_perm('*')));
+create policy "admin changes" on public.roles for update to authenticated using ((select app.has_perm('*'))) with check ((select app.has_perm('*')));
+create policy "admin removes" on public.roles for delete to authenticated using ((select app.has_perm('*')));
+create policy "read" on public.profiles for select to authenticated using (id = (select auth.uid()) or (select app.is_active()));
+
+create policy "read" on public.employees for select to authenticated using ((select app.has_perm('hr.view')) or (user_id = (select auth.uid()) and (select app.is_active())));
+create policy "add" on public.employees for insert to authenticated with check ((select app.has_perm('hr.manage')));
+create policy "change" on public.employees for update to authenticated using ((select app.has_perm('hr.manage'))) with check ((select app.has_perm('hr.manage')));
+create policy "remove" on public.employees for delete to authenticated using ((select app.has_perm('hr.manage')));
+create function app.my_employee() returns uuid language sql stable security definer set search_path = '' as $$ select id from public.employees where user_id = auth.uid() and app.is_active() $$;
+create policy "read" on public.attendance for select to authenticated using ((select app.has_perm('hr.view')) or employee_id = (select app.my_employee()));
+create policy "add" on public.attendance for insert to authenticated with check ((select app.has_perm('hr.manage')));
+create policy "change" on public.attendance for update to authenticated using ((select app.has_perm('hr.manage'))) with check ((select app.has_perm('hr.manage')));
+create policy "remove" on public.attendance for delete to authenticated using ((select app.has_perm('hr.manage')));
+create policy "read" on public.leaves for select to authenticated using ((select app.has_perm('hr.view')) or employee_id = (select app.my_employee()));
+create policy "add" on public.leaves for insert to authenticated with check ((select app.has_perm('hr.manage')) and status = 'pending');
+create policy "remove" on public.leaves for delete to authenticated using (status = 'pending' and ((select app.has_perm('hr.manage')) or employee_id = (select app.my_employee())));
+create policy "read" on public.payroll for select to authenticated using ((select app.has_perm('hr.view')) or (status = 'paid' and employee_id = (select app.my_employee())));
+create policy "remove" on public.payroll for delete to authenticated using (status = 'pending' and (select app.has_perm('hr.manage')));
+
+create policy "own" on public.todos for all to authenticated using (user_id = (select auth.uid()) and (select app.is_active())) with check (user_id = (select auth.uid()) and (select app.is_active()));
+create policy "own" on public.notes for all to authenticated using (user_id = (select auth.uid()) and (select app.is_active())) with check (user_id = (select auth.uid()) and (select app.is_active()));
+create policy "read" on public.calendar_events for select to authenticated using ((select app.is_active()));
+create policy "own add" on public.calendar_events for insert to authenticated with check (created_by = (select auth.uid()) and (select app.is_active()));
+create policy "own change" on public.calendar_events for update to authenticated using (created_by = (select auth.uid()) and (select app.is_active())) with check (created_by = (select auth.uid()));
+create policy "own remove" on public.calendar_events for delete to authenticated using (created_by = (select auth.uid()) and (select app.is_active()));
+create policy "read" on public.chat_messages for select to authenticated using ((select app.is_active()) and (recipient_id is null or recipient_id = (select auth.uid()) or sender_id = (select auth.uid())));
+create policy "send" on public.chat_messages for insert to authenticated with check (sender_id = (select auth.uid()) and (select app.is_active()));
+
+-- ---------- grants: nothing for visitors who are not signed in ----------
+revoke all on all tables in schema public from anon, authenticated;
+revoke all on all functions in schema public from public, anon, authenticated;
+revoke all on all functions in schema app from public, anon, authenticated;
+revoke all on all tables in schema app from public, anon, authenticated;
+grant usage on schema public, app to authenticated;
+grant select, insert, update, delete on all tables in schema public to authenticated;
+grant usage on all sequences in schema public to authenticated;
+-- what an item cost the shop is only shown inside reports
+revoke select on public.sale_items from authenticated;
+grant select (id, sale_id, product_id, name, sku, qty, unit_price, discount_pct, discount, tax_rate, net, tax, total, returned_qty) on public.sale_items to authenticated;
+grant execute on all functions in schema public to authenticated;
+revoke execute on function public.pos_catalog(uuid, uuid) from public;
+grant execute on function app.has_perm(text), app.is_active(), app.can_see_sale(uuid), app.my_employee(), app.today() to authenticated;
+grant all on all tables in schema public to service_role;
+
+-- ---------- product pictures ----------
+insert into storage.buckets(id, name, public, file_size_limit, allowed_mime_types) values ('product-images','product-images', true, 5242880, '{image/jpeg,image/png,image/webp}') on conflict (id) do nothing;
+create policy "product pictures add" on storage.objects for insert to authenticated with check (bucket_id = 'product-images' and (select app.has_perm('products.manage')));
+create policy "product pictures remove" on storage.objects for delete to authenticated using (bucket_id = 'product-images' and (select app.has_perm('products.manage')));
+create policy "product pictures list" on storage.objects for select to authenticated using (bucket_id = 'product-images' and (select app.is_active()));
+
+-- live chat
+do $$ begin
+  if exists (select 1 from pg_publication where pubname = 'supabase_realtime') then alter publication supabase_realtime add table public.chat_messages; end if;
+end $$;
+-- Inventory POS: team apps, website content and online orders
+create table public.projects (id uuid primary key default gen_random_uuid(), name text not null, description text, status text not null default 'active' check (status in ('active','done')), created_by uuid default auth.uid() references public.profiles(id) on delete set null, created_at timestamptz not null default now());
+create table public.project_tasks (id uuid primary key default gen_random_uuid(), project_id uuid not null references public.projects(id) on delete cascade, title text not null check (btrim(title) <> ''), tag text, stage text not null default 'todo' check (stage in ('todo','doing','review','done')), progress int not null default 0 check (progress between 0 and 100), due_date date, assignees uuid[] not null default '{}', position numeric not null default extract(epoch from now()), created_at timestamptz not null default now());
+create table public.contacts (id uuid primary key default gen_random_uuid(), name text not null, company text, phone text, email text, label text not null default 'Other', notes text, favourite boolean not null default false, created_at timestamptz not null default now());
+create table public.feed_posts (id uuid primary key default gen_random_uuid(), author_id uuid not null default auth.uid() references public.profiles(id) on delete cascade, body text not null check (btrim(body) <> '' and length(body) <= 5000), created_at timestamptz not null default now());
+create table public.feed_likes (post_id uuid references public.feed_posts(id) on delete cascade, user_id uuid default auth.uid() references public.profiles(id) on delete cascade, primary key (post_id, user_id));
+create table public.feed_comments (id uuid primary key default gen_random_uuid(), post_id uuid not null references public.feed_posts(id) on delete cascade, author_id uuid not null default auth.uid() references public.profiles(id) on delete cascade, body text not null check (btrim(body) <> '' and length(body) <= 2000), created_at timestamptz not null default now());
+create table public.files (id uuid primary key default gen_random_uuid(), name text not null check (btrim(name) <> ''), folder_id uuid references public.files(id) on delete restrict, is_folder boolean not null default false, path text unique, size bigint not null default 0, mime text, starred boolean not null default false, owner_id uuid default auth.uid() references public.profiles(id) on delete set null, created_at timestamptz not null default now(), check (is_folder or path is not null));
+
+create table public.cms_pages (id uuid primary key default gen_random_uuid(), title text not null, slug text not null unique check (slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$'), body text, status text not null default 'draft' check (status in ('draft','published')), updated_at timestamptz not null default now(), created_at timestamptz not null default now());
+create table public.blog_categories (id uuid primary key default gen_random_uuid(), name text not null unique, active boolean not null default true, created_at timestamptz not null default now());
+create table public.blog_posts (id uuid primary key default gen_random_uuid(), title text not null, slug text not null unique check (slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$'), category_id uuid references public.blog_categories(id) on delete set null, tags text[] not null default '{}', excerpt text, body text, cover_url text, status text not null default 'draft' check (status in ('draft','published')), published_on date, created_at timestamptz not null default now());
+create table public.blog_comments (id uuid primary key default gen_random_uuid(), post_id uuid not null references public.blog_posts(id) on delete cascade, name text not null check (btrim(name) <> '' and length(name) <= 80), body text not null check (btrim(body) <> '' and length(body) <= 2000), status text not null default 'pending' check (status in ('pending','approved','rejected')), created_at timestamptz not null default now());
+create table public.testimonials (id uuid primary key default gen_random_uuid(), name text not null, role text, rating int not null default 5 check (rating between 1 and 5), body text not null, active boolean not null default true, created_at timestamptz not null default now());
+create table public.faqs (id uuid primary key default gen_random_uuid(), question text not null, answer text not null, category text not null default 'General', position int not null default 0, active boolean not null default true, created_at timestamptz not null default now());
+create table public.locations (id uuid primary key default gen_random_uuid(), kind text not null check (kind in ('country','state','city')), name text not null, code text, parent_id uuid references public.locations(id) on delete restrict, active boolean not null default true, created_at timestamptz not null default now(), check ((kind = 'country') = (parent_id is null)));
+
+create table public.online_orders (id uuid primary key default gen_random_uuid(), number text not null unique, name text not null, phone text not null, email text, address text not null, note text, items jsonb not null, total numeric(14,2) not null, status text not null default 'new' check (status in ('new','accepted','rejected')), sale_id uuid references public.sales(id) on delete set null, created_at timestamptz not null default now());
+create table public.delete_requests (id uuid primary key default gen_random_uuid(), user_id uuid references public.profiles(id) on delete set null, name text, email text, reason text, status text not null default 'pending' check (status in ('pending','approved','rejected')), created_at timestamptz not null default now());
+
+create view public.v_project_tasks with (security_invoker = on) as select t.*, p.name as project_name, lower(t.title || ' ' || coalesce(t.tag,'')) as search from public.project_tasks t join public.projects p on p.id = t.project_id;
+create view public.v_projects with (security_invoker = on) as select p.*, (select count(*) from public.project_tasks t where t.project_id = p.id)::int as tasks, (select count(*) from public.project_tasks t where t.project_id = p.id and t.stage = 'done')::int as done from public.projects p;
+create view public.v_contacts with (security_invoker = on) as select c.*, lower(concat_ws(' ', c.name, c.company, c.phone, c.email)) as search from public.contacts c;
+create view public.v_feed with (security_invoker = on) as select p.*, u.full_name as author_name, (select count(*) from public.feed_likes l where l.post_id = p.id)::int as likes, exists (select 1 from public.feed_likes l where l.post_id = p.id and l.user_id = auth.uid()) as liked, (select count(*) from public.feed_comments c where c.post_id = p.id)::int as comments from public.feed_posts p join public.profiles u on u.id = p.author_id;
+create view public.v_feed_comments with (security_invoker = on) as select c.*, u.full_name as author_name from public.feed_comments c join public.profiles u on u.id = c.author_id;
+create view public.v_files with (security_invoker = on) as select f.*, u.full_name as owner_name, lower(f.name) as search from public.files f left join public.profiles u on u.id = f.owner_id;
+create view public.v_blog_posts with (security_invoker = on) as select b.*, c.name as category_name, lower(b.title || ' ' || array_to_string(b.tags,' ')) as search from public.blog_posts b left join public.blog_categories c on c.id = b.category_id;
+create view public.v_blog_comments with (security_invoker = on) as select c.*, b.title as post_title, b.slug from public.blog_comments c join public.blog_posts b on b.id = c.post_id;
+create view public.v_locations with (security_invoker = on) as select l.*, p.name as parent_name, lower(l.name) as search from public.locations l left join public.locations p on p.id = l.parent_id;
+create view public.v_online_orders with (security_invoker = on) as select o.*, s.number as sale_number, lower(o.number || ' ' || o.name || ' ' || o.phone) as search from public.online_orders o left join public.sales s on s.id = o.sale_id;
+
+create function app.on_location() returns trigger language plpgsql security definer set search_path = '' as $$
+declare k text;
+begin
+  if new.parent_id is not null then
+    select kind into k from public.locations where id = new.parent_id;
+    if (new.kind = 'state' and k <> 'country') or (new.kind = 'city' and k <> 'state') then raise exception 'A state belongs to a country, and a city belongs to a state.'; end if;
+  end if;
+  return new;
+end $$;
+create trigger location_check before insert or update on public.locations for each row execute function app.on_location();
+
+-- ---------- public shop ----------
+create function public.site_info() returns jsonb language sql stable security definer set search_path = '' as $$
+  select jsonb_build_object('company_name', company_name, 'phone', phone, 'email', email, 'address', address, 'currency_code', currency_code, 'timezone', timezone, 'shop_enabled', shop_enabled) from public.settings where id = 1;
+$$;
+create function app.shop_items(ids uuid[] default null) returns table (id uuid, name text, description text, image_url text, category text, unit text, price numeric, was numeric, in_stock boolean, available numeric, allow_decimal boolean) language sql stable security definer set search_path = '' as $$
+  -- the price a visitor pays: after discount, with tax
+  select p.id, p.full_name, p.description, p.image_url, coalesce(nullif(p.parent_category_name,''), nullif(p.category_name,'')), p.unit,
+    round(round(p.sell_price * (100 - app.auto_discount(p.id)) / 100, 2) * case when p.tax_inclusive then 1 else 1 + p.tax_rate / 100 end, 2),
+    round(p.sell_price * case when p.tax_inclusive then 1 else 1 + p.tax_rate / 100 end, 2), coalesce(s.qty, 0) > 0, coalesce(s.qty, 0), coalesce(u.allow_decimal, false)
+  from public.v_products p left join public.units u on u.id = p.unit_id left join public.stock_levels s on s.product_id = p.id and s.warehouse_id = (select default_warehouse_id from public.settings where settings.id = 1)
+  where p.status = 'active' and p.sell_price > 0 and (ids is null or p.id = any(ids));
+$$;
+create function public.shop_catalog() returns jsonb language plpgsql stable security definer set search_path = '' as $$
+begin
+  if not (select shop_enabled from public.settings where id = 1) then raise exception 'The online shop is closed.'; end if;
+  return coalesce((select jsonb_agg(to_jsonb(x) - 'available' order by x.name) from app.shop_items() x), '[]');
+end $$;
+create function public.place_order(p jsonb) returns text language plpgsql security definer set search_path = '' as $$
+declare i jsonb; pr record; q numeric; its jsonb := '[]'; tot numeric := 0; n text;
+begin
+  if not (select shop_enabled from public.settings where id = 1) then raise exception 'The online shop is closed.'; end if;
+  if length(btrim(coalesce(p->>'name',''))) not between 2 and 100 or length(btrim(coalesce(p->>'phone',''))) not between 6 and 25 or length(btrim(coalesce(p->>'address',''))) not between 5 and 500 or length(coalesce(p->>'note','')) > 500 or length(coalesce(p->>'email','')) > 200 then raise exception 'Please fill in your name, phone and address.'; end if;
+  if jsonb_typeof(p->'items') is distinct from 'array' or jsonb_array_length(p->'items') not between 1 and 50 then raise exception 'Add at least one product.'; end if;
+  -- slows down junk orders
+  if (select count(*) from public.online_orders where phone = btrim(p->>'phone') and created_at > now() - interval '1 hour') >= 5 or (select count(*) from public.online_orders where created_at > now() - interval '10 minutes') >= 100 then raise exception 'Too many orders just now. Please try again later.'; end if;
+  for i in select * from jsonb_array_elements(p->'items') loop
+    q := round((i->>'qty')::numeric, 3);
+    select * into pr from app.shop_items(array[(i->>'product_id')::uuid]);
+    if not found then raise exception 'A product in your cart is no longer for sale.'; end if;
+    if q is null or q <= 0 or (not pr.allow_decimal and q <> trunc(q)) then raise exception 'Check the quantity of %.', pr.name; end if;
+    if q > pr.available then raise exception 'Not enough stock of %.', pr.name; end if;
+    its := its || jsonb_build_array(jsonb_build_object('product_id', pr.id, 'name', pr.name, 'qty', q, 'price', pr.price, 'total', round(q * pr.price, 2)));
+    tot := tot + round(q * pr.price, 2);
+  end loop;
+  n := app.next_no('WEB');
+  insert into public.online_orders(number, name, phone, email, address, note, items, total) values (n, btrim(p->>'name'), btrim(p->>'phone'), nullif(btrim(p->>'email'),''), btrim(p->>'address'), nullif(btrim(p->>'note'),''), its, tot);
+  return n;
+end $$;
+create function public.reject_online_order(p_id uuid) returns void language plpgsql security definer set search_path = '' as $$
+begin
+  perform app.need('sales.manage');
+  update public.online_orders set status = 'rejected' where id = p_id and status = 'new';
+  if not found then raise exception 'This online order has already been handled.'; end if;
+end $$;
+-- finds or adds the customer behind an online order, so it can be turned into a sale
+create function public.online_customer(p_id uuid) returns uuid language plpgsql security definer set search_path = '' as $$
+declare o public.online_orders; c uuid;
+begin
+  perform app.need('sales.manage');
+  select * into o from public.online_orders where id = p_id;
+  if not found then raise exception 'This order no longer exists.'; end if;
+  select id into c from public.customers where phone = o.phone order by created_at limit 1;
+  if c is null then insert into public.customers(name, phone, email, address) values (o.name, o.phone, o.email, o.address) returning id into c; end if;
+  return c;
+end $$;
+create function public.add_blog_comment(p_post uuid, p_name text, p_body text) returns void language plpgsql security definer set search_path = '' as $$
+begin
+  if not exists (select 1 from public.blog_posts where id = p_post and status = 'published') then raise exception 'This post is not open.'; end if;
+  if (select count(*) from public.blog_comments where created_at > now() - interval '10 minutes') >= 50 then raise exception 'Too many comments just now. Please try again later.'; end if;
+  insert into public.blog_comments(post_id, name, body) values (p_post, p_name, p_body);
+end $$;
+
+-- ---------- account removal ----------
+create function public.request_account_delete(p_reason text) returns void language plpgsql security definer set search_path = '' as $$
+begin
+  if exists (select 1 from public.delete_requests where user_id = auth.uid() and status = 'pending') then raise exception 'You have already asked for this.'; end if;
+  insert into public.delete_requests(user_id, name, email, reason) select id, full_name, email, nullif(btrim(p_reason),'') from public.profiles where id = auth.uid();
+end $$;
+create function public.decide_account_delete(p_id uuid, p_approve boolean) returns void language plpgsql security definer set search_path = '' as $$
+declare r public.delete_requests;
+begin
+  perform app.need('users.manage'); perform pg_advisory_xact_lock(727001);
+  select * into r from public.delete_requests where id = p_id and status = 'pending' for update;
+  if not found then raise exception 'This request has already been decided.'; end if;
+  if p_approve then
+    if r.user_id = auth.uid() then raise exception 'Another admin has to approve your own request.'; end if;
+    if not app.has_perm('*') and exists (select 1 from public.profiles u join public.roles x on x.id = u.role_id where u.id = r.user_id and x.permissions @> array['*']) then raise exception 'Only an admin can do this.' using errcode='42501'; end if;
+    update public.delete_requests set status = 'approved', name = null, email = null where id = p_id;
+    delete from auth.users where id = r.user_id;
+    if not exists (select 1 from public.profiles u join public.roles x on x.id = u.role_id where u.status = 'active' and x.active and x.permissions @> array['*']) then raise exception 'There must always be at least one active admin.'; end if;
+  else update public.delete_requests set status = 'rejected' where id = p_id; end if;
+end $$;
+
+-- ---------- row rules ----------
+do $$
+declare t text;
+begin
+  foreach t in array array['projects','project_tasks','contacts','feed_posts','feed_likes','feed_comments','files','cms_pages','blog_categories','blog_posts','blog_comments','testimonials','faqs','locations','online_orders','delete_requests'] loop
+    execute format('alter table public.%I enable row level security', t);
+    execute format('revoke all on public.%I from anon, authenticated', t);
+    execute format('grant select, insert, update, delete on public.%I to authenticated', t);
+    execute format('grant all on public.%I to service_role', t);
+  end loop;
+  foreach t in array array['v_project_tasks','v_projects','v_contacts','v_feed','v_feed_comments','v_files','v_blog_posts','v_blog_comments','v_locations','v_online_orders'] loop
+    execute format('revoke all on public.%I from anon, authenticated', t); execute format('grant select on public.%I to authenticated', t); execute format('grant select on public.%I to service_role', t);
+  end loop;
+  foreach t in array array['projects','project_tasks','contacts'] loop
+    execute format('create policy "team" on public.%I for all to authenticated using ((select app.is_active())) with check ((select app.is_active()))', t);
+  end loop;
+  foreach t in array array['cms_pages','blog_categories','blog_posts','blog_comments','testimonials','faqs','locations'] loop
+    execute format('create policy "read" on public.%I for select to authenticated using ((select app.has_perm(''website.manage'')))', t);
+    execute format('create policy "add" on public.%I for insert to authenticated with check ((select app.has_perm(''website.manage'')))', t);
+    execute format('create policy "change" on public.%I for update to authenticated using ((select app.has_perm(''website.manage''))) with check ((select app.has_perm(''website.manage'')))', t);
+    execute format('create policy "remove" on public.%I for delete to authenticated using ((select app.has_perm(''website.manage'')))', t);
+  end loop;
+end $$;
+create policy "read" on public.feed_posts for select to authenticated using ((select app.is_active()));
+create policy "own add" on public.feed_posts for insert to authenticated with check (author_id = (select auth.uid()) and (select app.is_active()));
+create policy "own remove" on public.feed_posts for delete to authenticated using ((author_id = (select auth.uid()) and (select app.is_active())) or (select app.has_perm('users.manage')));
+create policy "read" on public.feed_comments for select to authenticated using ((select app.is_active()));
+create policy "own add" on public.feed_comments for insert to authenticated with check (author_id = (select auth.uid()) and (select app.is_active()));
+create policy "own remove" on public.feed_comments for delete to authenticated using ((author_id = (select auth.uid()) and (select app.is_active())) or (select app.has_perm('users.manage')));
+create policy "read" on public.feed_likes for select to authenticated using ((select app.is_active()));
+create policy "own" on public.feed_likes for all to authenticated using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()) and (select app.is_active()));
+create policy "read" on public.files for select to authenticated using ((select app.is_active()));
+create policy "add" on public.files for insert to authenticated with check (owner_id = (select auth.uid()) and (select app.is_active()));
+create policy "change" on public.files for update to authenticated using ((select app.is_active()) and (owner_id = (select auth.uid()) or (select app.has_perm('users.manage')))) with check ((select app.is_active()));
+create policy "remove" on public.files for delete to authenticated using ((select app.is_active()) and (owner_id = (select auth.uid()) or (select app.has_perm('users.manage'))));
+create policy "read" on public.online_orders for select to authenticated using ((select app.has_perm('sales.view')) or (select app.has_perm('sales.manage')));
+create policy "read" on public.delete_requests for select to authenticated using ((select app.has_perm('users.manage')) or user_id = (select auth.uid()));
+
+-- the public website: only published things, never drafts
+grant usage on schema public to anon;
+grant select on public.cms_pages, public.blog_posts, public.blog_comments, public.blog_categories, public.testimonials, public.faqs to anon;
+create policy "public" on public.cms_pages for select to anon using (status = 'published');
+create policy "public" on public.blog_posts for select to anon using (status = 'published' and coalesce(published_on, current_date) <= current_date);
+create policy "public" on public.blog_comments for select to anon using (status = 'approved');
+create policy "public" on public.blog_categories for select to anon using (active);
+create policy "public" on public.testimonials for select to anon using (active);
+create policy "public" on public.faqs for select to anon using (active);
+revoke execute on all functions in schema app from public, anon;
+do $$ declare f text; begin
+  foreach f in array array['site_info()','shop_catalog()','place_order(jsonb)','add_blog_comment(uuid,text,text)'] loop execute format('revoke all on function public.%s from public', f); execute format('grant execute on function public.%s to anon, authenticated', f); end loop;
+  foreach f in array array['reject_online_order(uuid)','online_customer(uuid)','request_account_delete(text)','decide_account_delete(uuid,boolean)'] loop execute format('revoke all on function public.%s from public, anon', f); execute format('grant execute on function public.%s to authenticated', f); end loop;
+end $$;
+update public.roles set permissions = permissions || '{website.manage}' where name = 'Manager';
+
+insert into storage.buckets(id, name, public, file_size_limit) values ('team-files','team-files', false, 26214400) on conflict (id) do nothing;
+create policy "team files read" on storage.objects for select to authenticated using (bucket_id = 'team-files' and (select app.is_active()));
+create policy "team files add" on storage.objects for insert to authenticated with check (bucket_id = 'team-files' and (select app.is_active()));
+create policy "team files remove" on storage.objects for delete to authenticated using (bucket_id = 'team-files' and exists (select 1 from public.files f where f.path = storage.objects.name and (f.owner_id = (select auth.uid()) or (select app.has_perm('users.manage')))));
+create policy "website pictures add" on storage.objects for insert to authenticated with check (bucket_id = 'product-images' and (select app.has_perm('website.manage')));
+do $$ declare t text; begin foreach t in array array['cms_pages','blog_posts','projects','online_orders'] loop execute format('create trigger audit after insert or update or delete on public.%I for each row execute function app.audit()', t); end loop; end $$;
+commit;

@@ -1,0 +1,26 @@
+# Used by the Supabase command line tool when you run the database on your own computer.
+project_id = "inventory"
+
+[api]
+port = 54321
+schemas = ["public", "graphql_public"]
+max_rows = 1000
+
+[db]
+port = 54322
+major_version = 17
+
+[auth]
+site_url = "http://localhost:4173"
+additional_redirect_urls = ["http://localhost:5173"]
+enable_signup = true
+
+[auth.email]
+enable_signup = true
+enable_confirmations = false
+
+[analytics]
+enabled = false
+
+[db.seed]
+enabled = false

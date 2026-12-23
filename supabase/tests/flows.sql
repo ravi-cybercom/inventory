@@ -148,6 +148,26 @@ do $$ declare n text; r jsonb; begin
   perform public.dashboard(current_date - 29, current_date); perform public.notifications(); perform public.search_all('head');
 end $$;
 
+-- group discount, online shop, website, account removal
+update public.customers set customer_group = 'VIP';
+insert into public.discounts(name, percent, customer_group) values ('VIP plan', 20, 'VIP');
+select t.ok((select auto_discount from public.pos_catalog(t.g('wh'), t.g('ravi')) limit 1) = 20 and (select auto_discount from public.pos_catalog(t.g('wh')) limit 1) = 0, 'a group discount only reaches that group');
+select t.ok((public.quote_cart(jsonb_build_object('customer_id',t.g('ravi'),'items',jsonb_build_array(jsonb_build_object('product_id',t.g('p1'),'qty',1))))->>'item_discount')::numeric = 40.00, 'and is used at checkout');
+reset role; set role anon; select t.fails('select public.shop_catalog()', 'closed', 'the shop starts closed'); reset role; set role authenticated;
+update public.settings set shop_enabled = true;
+insert into public.cms_pages(title, slug, status, body) values ('About','about','published','Hello'), ('Secret','secret','draft','x');
+reset role; set role anon;
+select t.ok((select count(*) from public.cms_pages) = 1, 'visitors only see published pages');
+select t.ok(jsonb_array_length(public.shop_catalog()) > 0 and not (public.shop_catalog()->0) ? 'available', 'visitors see the shop');
+select t.fails($$select public.place_order('{"name":"A","phone":"1","address":"x","items":[]}')$$, 'fill in your name', 'orders are checked');
+select public.place_order(jsonb_build_object('name','Web Buyer','phone','9000000001','address','12 Lake Road','items',jsonb_build_array(jsonb_build_object('product_id',t.g('p1'),'qty',1,'price',1))));
+select t.fails('select * from public.online_orders', 'permission denied', 'visitors cannot read orders');
+reset role; set role authenticated;
+select t.ok((select total from public.online_orders) = 235.99, 'the shop price comes from the database');
+select public.create_sale(jsonb_build_object('source','online','online_order_id',(select id from public.online_orders),'warehouse_id',t.g('wh'),'customer_id',public.online_customer((select id from public.online_orders)),'delivery',true,'items',(select items from public.online_orders)));
+select t.ok((select status = 'accepted' and sale_number is not null and total = (select total from public.sales where source='online') from public.v_online_orders), 'online order becomes a sale at the same price'); select t.books();
+insert into public.projects(name) values ('Opening'); insert into public.project_tasks(project_id, title) select id, 'Paint' from public.projects;
+
 -- cashier limits
 select t.login(t.g('cashier'));
 select t.ok((select count(*) from public.products) = 0 and (select count(*) from public.pos_catalog(t.g('wh'))) > 0, 'cashier sees the counter list, not product costs');
@@ -171,6 +191,8 @@ select public.decide_leave((select id from public.leaves), 'approved'); select t
 select t.login(t.g('admin')); select public.set_delivery(t.g('s2'), 'packed', t.g('rider'), 'Street 1');
 select t.login(t.g('rider')); select t.ok((select count(*) from public.v_sales) = 1, 'delivery staff see their delivery'); select public.set_delivery(t.g('s2'), 'delivered');
 select t.ok((select delivery_status from public.sales) = 'delivered', 'delivery staff update it');
+select public.request_account_delete('leaving'); select t.login(t.g('admin')); select public.decide_account_delete((select id from public.delete_requests), true);
+select t.ok((select count(*) from public.profiles where full_name like 'rider%') = 0 and (select count(*) from public.sales) > 3, 'removing a person keeps the records');
 select t.login(null); reset role; set role anon;
 select t.fails('select * from public.products', 'permission denied', 'visitors see nothing'); select t.fails('select public.notifications()', 'permission denied', 'visitors call nothing');
 reset role; select t.books();

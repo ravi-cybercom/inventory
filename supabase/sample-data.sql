@@ -1,0 +1,79 @@
+-- Optional: fills an EMPTY site with made-up products, people and sales, so you can look around.
+-- Run it after you have created your admin account. All names here are invented.
+do $$
+declare
+  adm uuid; wh uuid; wh2 uuid; cash uuid; bank uuid; upi uuid; card uuid; g5 uuid; g18 uuid; pc uuid; kg uuid;
+  c uuid; sc uuid; b uuid; r record; ids uuid[] := '{}'; cust uuid[] := '{}'; sup uuid[] := '{}'; i int; k int; n int; d date; its jsonb; pay jsonb; who uuid; pid uuid; s jsonb; one uuid; e uuid;
+begin
+  select u.id into adm from public.profiles u join public.roles r2 on r2.id = u.role_id where r2.permissions @> array['*'] and u.status = 'active' order by u.created_at limit 1;
+  if adm is null then raise exception 'Create your admin account on the site first, then run this again.'; end if;
+  if exists (select 1 from public.products) then raise exception 'This site already has products, so sample data was not added.'; end if;
+  perform set_config('request.jwt.claim.sub', adm::text, true); perform set_config('request.jwt.claims', json_build_object('sub', adm, 'role', 'authenticated')::text, true);
+  select default_warehouse_id into wh from public.settings; insert into public.warehouses(name, address) values ('North store room','Plot 8, Ring Road') returning id into wh2;
+  select id into cash from public.accounts where name='Cash'; select id into bank from public.accounts where name='Bank'; select id into upi from public.accounts where name='UPI'; select id into card from public.accounts where name='Card';
+  select id into g5 from public.taxes where rate=5; select id into g18 from public.taxes where rate=18; select id into pc from public.units where name='Piece'; select id into kg from public.units where name='Kilogram';
+  update public.profiles set store_id = (select id from public.stores order by created_at limit 1) where id = adm;
+  perform public.set_opening_balance(bank, 250000); perform public.set_opening_balance(cash, 15000);
+  for r in select * from (values
+    ('Audio','Headphones','Sonora','Wireless headset',1450,2499,18,24),('Audio','Speakers','Sonora','Pocket speaker',900,1699,18,30),('Audio','Headphones','Tuneo','Wired earphones',180,399,18,80),
+    ('Computers','Keyboards','Keyline','Slim keyboard',750,1299,18,26),('Computers','Mice','Keyline','Quiet mouse',320,649,18,45),('Computers','Storage','Datakey','USB drive 64 GB',290,549,18,60),('Computers','Monitors','Viewa','Monitor 24 inch',7900,10999,18,9),
+    ('Phones','Chargers','Voltix','Fast charger 30 W',480,899,18,50),('Phones','Cables','Voltix','USB-C cable 1 m',90,249,18,120),('Phones','Cases','Shello','Clear phone case',70,299,18,90),
+    ('Clothing','Shirts','Weave Co','Cotton shirt blue',420,999,5,32),('Clothing','T-shirts','Weave Co','Plain T-shirt white',160,399,5,70),('Clothing','Jackets','Weave Co','Rain jacket',980,1899,5,14),
+    ('Grocery','Staples','Farmday','Basmati rice',78,115,5,140),('Grocery','Staples','Farmday','Toor dal',118,160,5,90),('Grocery','Snacks','Crispo','Roasted peanuts',42,75,5,60),('Grocery','Drinks','Leafy','Green tea 100 g',85,149,5,48),
+    ('Home','Kitchen','Homely','Steel bottle 1 L',260,549,18,40),('Home','Kitchen','Homely','Lunch box',210,449,18,35),('Home','Lighting','Glowly','LED bulb 9 W',55,120,18,150)) v(cat,sub,brand,name,cost,price,tax,stock)
+  loop
+    select id into c from public.categories where name = r.cat and parent_id is null; if c is null then insert into public.categories(name) values (r.cat) returning id into c; end if;
+    select id into sc from public.categories where name = r.sub and parent_id = c; if sc is null then insert into public.categories(name, parent_id) values (r.sub, c) returning id into sc; end if;
+    select id into b from public.brands where name = r.brand; if b is null then insert into public.brands(name) values (r.brand) returning id into b; end if;
+    pid := public.save_product(jsonb_build_object('name', r.name, 'category_id', sc, 'brand_id', b, 'unit_id', case when r.sub = 'Staples' then kg else pc end, 'tax_id', case when r.tax = 5 then g5 else g18 end, 'tax_inclusive', r.cat = 'Grocery', 'cost_price', r.cost, 'sell_price', r.price, 'min_qty', greatest(5, r.stock / 6), 'opening_stock', r.stock, 'warehouse_id', wh, 'tags', jsonb_build_array(lower(r.cat)), 'expiry_date', case when r.cat = 'Grocery' then (current_date + 40 + (r.stock % 50) * 5)::text end, 'description', r.name || ' by ' || r.brand || '.'));
+    ids := ids || pid;
+  end loop;
+  for r in select * from (values ('Anil Deshmukh','9000000011','Surat','Retail'),('Bhavna Trivedi','9000000012','Vadodara','VIP'),('Chetan Rao','9000000013','Surat','Retail'),('Divya Nair','9000000014','Ahmedabad','Wholesale'),('Eshan Kulkarni','9000000015','Pune','Retail'),('Farida Shaikh','9000000016','Mumbai','VIP')) v(n,p,c,g) loop
+    insert into public.customers(name, phone, city, customer_group, address) values (r.n, r.p, r.c, r.g, r.c) returning id into one; cust := cust || one; end loop;
+  for r in select * from (values ('Brightway Traders','Mr Gupta','9000000021','Mumbai'),('Lakeside Wholesale','Ms Iyer','9000000022','Ahmedabad'),('Summit Supplies','Mr Das','9000000023','Surat')) v(n,cn,p,c) loop
+    insert into public.suppliers(name, contact_name, phone, city) values (r.n, r.cn, r.p, r.c) returning id into one; sup := sup || one; end loop;
+  for i in 1..9 loop
+    its := '[]'; for k in 1..3 loop select id, cost_price into r from public.products where id = ids[1 + ((i * 3 + k * 5) % 20)]; its := its || jsonb_build_array(jsonb_build_object('product_id', r.id, 'qty', 10 + (i * k) % 15, 'unit_cost', r.cost_price)); end loop;
+    pid := public.save_purchase(jsonb_build_object('supplier_id', sup[1 + i % 3], 'warehouse_id', wh, 'items', its, 'status', case when i = 9 then 'sent' when i = 8 then 'approved' else 'received' end, 'order_date', current_date - (100 - i * 10), 'expected_date', case when i > 7 then current_date + 5 end, 'supplier_ref', 'BILL-' || (400 + i)));
+    if i <= 7 and i <> 6 then perform public.add_payment(jsonb_build_object('purchase_id', pid, 'account_id', bank, 'settle', true)); end if;
+  end loop;
+  perform setseed(0.42);
+  for i in 0..150 loop
+    d := current_date - ((150 - i) * 1.2)::int; its := '[]'; n := 1 + floor(random() * 3)::int;
+    for k in 1..n loop
+      select p.id, l.qty into r from public.products p join public.stock_levels l on l.product_id = p.id and l.warehouse_id = wh where p.id = ids[1 + floor(random() * 20)::int];
+      if r.qty > 4 and not its @> jsonb_build_array(jsonb_build_object('product_id', r.id)) then its := its || jsonb_build_array(jsonb_build_object('product_id', r.id, 'qty', 1 + floor(random() * 2)::int)); end if;
+    end loop;
+    continue when its = '[]';
+    who := case when random() < 0.55 then cust[1 + floor(random() * 6)::int] end;
+    pay := case when who is not null and random() < 0.12 then '[]'::jsonb else jsonb_build_array(jsonb_build_object('account_id', (array[cash, upi, upi, card])[1 + floor(random() * 4)::int], 'settle', true)) end;
+    s := public.create_sale(jsonb_build_object('warehouse_id', wh, 'customer_id', who, 'items', its, 'payments', pay, 'sale_date', d, 'source', case when random() < 0.2 then 'invoice' else 'pos' end, 'due_date', case when pay = '[]' then (d + 15)::text end, 'delivery', random() < 0.08));
+    update public.sales set created_at = least(d + make_interval(hours => 4 + floor(random() * 10)::int, mins => floor(random() * 60)::int), now()) where id = (s->>'id')::uuid;
+  end loop;
+  for r in select id, sale_id from public.sale_items where qty = 1 order by id limit 3 loop perform public.return_sale(jsonb_build_object('sale_id', r.sale_id, 'account_id', cash, 'reason', 'Changed mind', 'items', jsonb_build_array(jsonb_build_object('sale_item_id', r.id, 'qty', 1)))); end loop;
+  for i in 0..4 loop
+    d := (date_trunc('month', current_date) - make_interval(months => i))::date;
+    perform public.save_entry(jsonb_build_object('kind','expense','category_id',(select id from public.accounts where name='Rent'),'account_id',bank,'amount',12000,'entry_date',d,'payee','Shop owner'));
+    perform public.save_entry(jsonb_build_object('kind','expense','category_id',(select id from public.accounts where name='Electricity and utilities'),'account_id',upi,'amount',1800 + i * 130,'entry_date',least(d + 6, current_date),'payee','Power company'));
+  end loop;
+  perform public.save_entry(jsonb_build_object('kind','income','category_id',(select id from public.accounts where name='Interest'),'account_id',bank,'amount',640,'note','Savings interest'));
+  perform public.transfer_money(jsonb_build_object('from_id',cash,'to_id',bank,'amount',5000,'note','Cash put in the bank'));
+  perform public.adjust_stock(jsonb_build_object('product_id',ids[20],'warehouse_id',wh,'direction','subtraction','qty',3,'reason','Damaged'));
+  perform public.save_transfer(jsonb_build_object('from_id',wh,'to_id',wh2,'status','in_transit','items',jsonb_build_array(jsonb_build_object('product_id',ids[14],'qty',10))));
+  perform public.save_quotation(jsonb_build_object('warehouse_id',wh,'customer_id',cust[4],'status','sent','valid_until',current_date + 10,'items',jsonb_build_array(jsonb_build_object('product_id',ids[7],'qty',2))));
+  insert into public.coupons(name, code, kind, value, min_total) values ('Welcome offer','WELCOME10','percent',10,500), ('Festive','FEST100','fixed',100,1000);
+  insert into public.discounts(name, percent, applies_to, category_id) select 'Snack week', 5, 'category', id from public.categories where name = 'Snacks';
+  perform public.issue_gift_card(jsonb_build_object('amount',1000,'account_id',cash,'customer_id',cust[2]));
+  insert into public.departments(name) values ('Sales'), ('Stores'), ('Accounts'); insert into public.designations(name, department_id) select 'Sales executive', id from public.departments where name='Sales'; insert into public.designations(name, department_id) select 'Store keeper', id from public.departments where name='Stores';
+  i := 0; for r in select * from (values ('Gopal Mistry',22000),('Hetal Joshi',26000),('Imran Qureshi',21000)) v(n,s) loop i := i + 1;
+    insert into public.employees(code, name, salary, join_date, department_id, designation_id, shift_id, user_id) select 'EMP-00' || i, r.n, r.s, current_date - 200 * i, (select id from public.departments where name='Sales'), (select id from public.designations where name='Sales executive'), (select id from public.shifts limit 1), case when i = 1 then adm end returning id into e;
+    insert into public.attendance(employee_id, day, status, check_in, check_out, break_minutes) select e, g::date, case when extract(day from g)::int % 9 = i then 'late' else 'present' end, g + interval '3 hours 35 minutes', g + interval '12 hours 40 minutes', 45 from generate_series(current_date - 20, current_date - 1, interval '1 day') g where extract(isodow from g) < 7;
+  end loop;
+  perform public.generate_payroll((date_trunc('month', current_date) - interval '1 month')::date);
+  insert into public.holidays(name, from_date, to_date) values ('Republic Day', make_date(extract(year from current_date)::int + 1, 1, 26), make_date(extract(year from current_date)::int + 1, 1, 26));
+  insert into public.faqs(question, answer) values ('Do you deliver?','Yes, within the city.'), ('Can I return something?','Yes, within 7 days with the bill.');
+  insert into public.cms_pages(title, slug, status, body) values ('About us','about-us','published','We are a small shop that sells a bit of everything.');
+  insert into public.blog_categories(name) values ('News'); insert into public.blog_posts(title, slug, category_id, status, published_on, excerpt, body) select 'We are open on Sundays','open-on-sundays', id, 'published', current_date, 'New opening hours.', E'From this month the shop is open every Sunday.\n\nCome and say hello.' from public.blog_categories;
+  insert into public.projects(name) values ('Shop floor refresh'); insert into public.project_tasks(project_id, title, tag, stage, progress, due_date, assignees) select id, t, g, st, p, current_date + 7, array[adm] from public.projects, (values ('Repaint the counter','Design','doing',40), ('Count the back shelves','Stock','todo',0), ('New price labels','Stock','review',90)) v(t,g,st,p);
+  insert into public.contacts(name, company, phone, label) values ('Jignesh Soni','City Electricals','9000000031','Service');
+end $$;

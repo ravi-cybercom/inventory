@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router'
 import { Minus, PauseCircle, Plus, ScanBarcode, Tag, Trash2, UserPlus, Inbox } from 'lucide-react'
 import { rpc, save, useAction, useAll, useRpc, type Row } from '../lib/api'
 import { useAuth } from '../lib/auth'
+import { useLook } from '../lib/look'
 import { money, qty as q3, stamp } from '../lib/format'
 import { priceCart, r2, type CartLine } from '../lib/pricing'
 import { Button, Card, Empty, ErrorBox, Field, Modal, Pick, SearchBox, Spinner, Thumb, cx, useDebounced, useSay } from '../components/ui'
@@ -24,10 +25,10 @@ interface Draft { lines: CartLine[]; customer: string; discount: string; coupon:
 const blank: Draft = { lines: [], customer: '', discount: '', coupon: '', note: '' }
 
 export default function Pos() {
-  const { me, can, settings } = useAuth(); const say = useSay(); const nav = useNavigate(); const [params, setParams] = useSearchParams()
-  const [wh, setWh] = useState(me?.warehouse_id ?? ''); const cat = useRpc<Row[]>('pos_catalog', { p_warehouse: wh }, !!wh)
+  const { me, can, settings } = useAuth(); const look = useLook(); const say = useSay(); const nav = useNavigate(); const [params, setParams] = useSearchParams()
   const storeKey = `pos-draft-${me?.id}`
   const [d, setD] = useState<Draft>(() => { try { return { ...blank, ...JSON.parse(sessionStorage.getItem(storeKey) ?? '{}') } } catch { return blank } })
+  const [wh, setWh] = useState(me?.warehouse_id ?? ''); const cat = useRpc<Row[]>('pos_catalog', { p_warehouse: wh, p_customer: d.customer || null }, !!wh, true)
   useEffect(() => { try { sessionStorage.setItem(storeKey, JSON.stringify(d)) } catch { /* private window */ } }, [d, storeKey])
   const [group, setGroup] = useState(''), [find, setFind] = useState(''), [paying, setPaying] = useState(false), [showHeld, setShowHeld] = useState(false), [code, setCode] = useState(d.coupon), [editing, setEditing] = useState<number | null>(null)
   const clientId = useRef(crypto.randomUUID()); const held = useAll('held_orders', { order: 'created_at', asc: false })
@@ -39,6 +40,9 @@ export default function Pos() {
   const products = cat.data ?? []
   const groups = useMemo(() => [...new Map(products.filter(p => p.category_id).map(p => [p.category_id as string, p.category as string])).entries()].sort((a, b) => a[1].localeCompare(b[1])), [products])
   const seen = products.filter(p => (!group || p.category_id === group) && (!find.trim() || `${p.name} ${p.sku} ${p.barcode ?? ''}`.toLowerCase().includes(find.trim().toLowerCase())))
+
+  // a customer's group can bring its own discount, so refresh the automatic ones when it changes
+  useEffect(() => { if (!cat.data || cat.isPlaceholderData) return; setD(o => { let ch = false; const lines = o.lines.map(l => { const p = cat.data!.find(x => x.id === l.product_id); if (!p) return l; const a = Number(p.auto_discount); if (a === l.auto_discount && Number(p.stock) === l.stock) return l; ch = true; return { ...l, stock: Number(p.stock), auto_discount: a, discount_pct: l.discount_pct === l.auto_discount ? a : l.discount_pct } }); return ch ? { ...o, lines } : o }) }, [cat.data, cat.isPlaceholderData])
 
   const add = (p: Row) => {
     const has = d.lines.find(l => l.product_id === p.id)?.qty ?? 0
@@ -55,7 +59,7 @@ export default function Pos() {
   const hold = useAction(async () => { if (d.held) await rpcDropHeld(d.held); await save('held_orders', { label: `${d.lines.length} ${d.lines.length === 1 ? 'item' : 'items'}, ${money(t.total)}`, cart: { ...d, held: undefined } }) }, { done: () => { reset(); say.ok('Order is on hold') }, failed: say.bad })
   const ready = d.lines.length > 0 && d.lines.every(l => l.qty > 0) && (!d.coupon || (fresh && !!quote.data))
 
-  return <div className="p-3 md:p-4 grid gap-4 lg:grid-cols-[1fr_380px] items-start">
+  return <div className={cx('p-3 md:p-4 grid gap-4 items-start', look.pos === 'left' ? 'lg:grid-cols-[380px_1fr]' : 'lg:grid-cols-[1fr_380px]')}>
     <section aria-label="Products" className="space-y-3 min-w-0">
       <div className="flex flex-wrap items-center gap-2"><h1 className="text-xl font-semibold mr-auto">Point of sale</h1>
         <Pick className="w-44!" label="Warehouse" from="warehouses" args={{ filters: [['active', 'eq', true]], order: 'name' }} empty="Warehouse" value={wh} onChange={v => { if (v !== wh) { setWh(v); if (d.lines.length) { reset(); say.ok('The order was cleared because the warehouse changed') } } }} />
@@ -64,6 +68,7 @@ export default function Pos() {
       <form onSubmit={e => { e.preventDefault(); if (!scan(find)) { if (seen.length === 1) { add(seen[0]); setFind('') } else if (!seen.length) say.bad('No product found.') } }}><div className="[&>div]:w-full!"><SearchBox autoFocus value={find} onChange={setFind} placeholder="Scan a barcode or search products" /></div></form>
       <div className="flex gap-2 overflow-x-auto pb-1" role="group" aria-label="Product categories">{[['', 'All'], ...groups].map(([id, name]) => <button key={id} aria-pressed={group === id} onClick={() => setGroup(id)} className={cx('h-10 px-4 rounded-lg border whitespace-nowrap font-medium', group === id ? 'bg-brand text-brand-ink border-brand' : 'bg-card border-line hover:bg-soft')}>{name}</button>)}</div>
       {!wh ? <Card><Empty>Choose a warehouse to start selling.</Empty></Card> : cat.isPending ? <Spinner /> : cat.error ? <ErrorBox error={cat.error} /> : !seen.length ? <Card><Empty>{products.length ? 'No product matches.' : 'Add products first, then they show here.'}</Empty></Card>
+        : look.pos === 'list' ? <ul className="card divide-y divide-line">{seen.slice(0, 200).map(p => { const out = Number(p.stock) <= 0 && !settings.allow_negative_stock; return <li key={p.id}><button onClick={() => add(p)} aria-label={`Add ${p.name}, ${money(p.sell_price)}`} className={cx('flex w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-soft', out && 'opacity-55')}><Thumb src={p.image_url} name={p.name} /><span className="mr-auto min-w-0"><span className="block font-medium truncate">{p.name}</span><span className="text-xs text-dim">{p.sku}</span></span><span className={cx('text-xs', out ? 'text-bad' : 'text-dim')}>{out ? 'Out of stock' : `${q3(p.stock)} ${p.unit ?? ''}`}</span><span className="font-semibold w-24 text-right">{money(p.sell_price)}</span></button></li> })}</ul>
         : <ul className="grid gap-3 grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">{seen.slice(0, 200).map(p => { const out = Number(p.stock) <= 0 && !settings.allow_negative_stock; const n = d.lines.find(l => l.product_id === p.id)?.qty
           return <li key={p.id}><button onClick={() => add(p)} aria-label={`Add ${p.name}, ${money(p.sell_price)}`} className={cx('card w-full h-full text-left overflow-hidden relative hover:border-brand', out && 'opacity-55')}>
             <div className="aspect-[4/3] bg-soft grid place-items-center">{p.image_url ? <img src={p.image_url} alt="" loading="lazy" className="w-full h-full object-cover" /> : <span className="text-4xl font-semibold text-brand/50 uppercase">{p.name.slice(0, 1)}</span>}</div>
@@ -72,7 +77,7 @@ export default function Pos() {
       {seen.length > 200 && <p className="text-dim text-center">Showing the first 200. Search to narrow it down.</p>}
     </section>
 
-    <aside aria-label="Order" className="card lg:sticky lg:top-20 flex flex-col lg:max-h-[calc(100vh-6rem)]">
+    <aside aria-label="Order" className={cx(look.pos === 'left' && 'lg:order-first', 'card lg:sticky lg:top-20 flex flex-col lg:max-h-[calc(100vh-6rem)]')}>
       <div className="p-4 space-y-3 border-b border-line"><div className="flex items-center justify-between"><h2 className="font-semibold text-base">Order</h2>{d.lines.length > 0 && <Button small kind="quiet" onClick={async () => { if (await say.ask({ title: 'Clear this order?', text: 'All items will be removed.', yes: 'Clear', danger: true })) reset() }}><Trash2 size={14} />Clear</Button>}</div>
         <CustomerPick value={d.customer} onChange={customer => setD(o => ({ ...o, customer }))} /></div>
       <ul aria-label="Order items" className="flex-1 overflow-y-auto min-h-24 divide-y divide-line">{!d.lines.length && <li className="p-6 text-center text-dim">Tap a product to add it.</li>}

@@ -46,7 +46,7 @@ create view public.v_purchase_returns with (security_invoker = on) as
   select r.*, b.number as purchase_number, s.name as supplier_name, u.full_name as user_name, lower(r.number || ' ' || b.number || ' ' || s.name) as search
   from public.purchase_returns r join public.purchases b on b.id = r.purchase_id join public.suppliers s on s.id = b.supplier_id left join public.profiles u on u.id = r.created_by;
 create view public.v_customers with (security_invoker = on) as
-  select c.*, coalesce(x.orders,0)::int as orders, coalesce(x.spent,0) as spent, coalesce(x.due,0) as due, lower(concat_ws(' ', c.name, c.phone, c.email)) as search
+  select c.*, coalesce(x.orders,0)::int as orders, coalesce(x.spent,0) as spent, coalesce(x.due,0) as due, lower(concat_ws(' ', c.name, c.phone, c.email, c.city)) as search
   from public.customers c left join (select customer_id, count(*) orders, sum(total-returned) spent, sum(total-returned-paid) due from public.sales where status <> 'void' group by 1) x on x.customer_id = c.id;
 create view public.v_suppliers with (security_invoker = on) as
   select c.*, coalesce(x.orders,0)::int as orders, coalesce(x.bought,0) as bought, coalesce(x.due,0) as due, lower(concat_ws(' ', c.name, c.contact_name, c.phone, c.email)) as search
@@ -115,6 +115,17 @@ begin
     'categories', (select coalesce(jsonb_agg(x),'[]') from (select coalesce(pc.name, c.name, 'No category') as name, sum(i.total) total from public.sale_items i join public.sales s on s.id = i.sale_id join public.products p on p.id = i.product_id left join public.categories c on c.id = p.category_id left join public.categories pc on pc.id = c.parent_id where s.status <> 'void' and s.sale_date between p_from and p_to group by 1 order by 2 desc limit 6) x),
     'recent', (select coalesce(jsonb_agg(x),'[]') from (select s.id, s.number, coalesce(c.name,'Walk-in customer') as customer, s.sale_date, s.total, s.total - s.returned - s.paid as due, s.status from public.sales s left join public.customers c on c.id = s.customer_id order by s.created_at desc limit 6) x),
     'low_stock', (select coalesce(jsonb_agg(x),'[]') from (select p.id, p.full_name as name, p.stock, p.min_qty, p.unit from public.v_products p where p.status = 'active' and p.low_stock and not exists (select 1 from public.products k where k.parent_id = p.id) order by p.stock limit 6) x),
+    'purchases', (select coalesce(sum(total),0) from public.purchases where status = 'received' and received_date between p_from and p_to),
+    'purchases_before', (select coalesce(sum(total),0) from public.purchases where status = 'received' and received_date between p_from - n and p_from - 1),
+    'purchase_returns', (select coalesce(sum(total),0) from public.purchase_returns where return_date between p_from and p_to),
+    'refunds', (select coalesce(sum(amount),0) from public.payments where direction = 'out' and sale_id is not null and not voided and paid_on between p_from and p_to),
+    'expenses', case when fin then (select coalesce(sum(amount),0) from public.finance_entries where kind = 'expense' and entry_date between p_from and p_to) end,
+    'expenses_before', case when fin then (select coalesce(sum(amount),0) from public.finance_entries where kind = 'expense' and entry_date between p_from - n and p_from - 1) end,
+    'counts', jsonb_build_object('customers', (select count(*) from public.customers), 'suppliers', (select count(*) from public.suppliers), 'products', (select count(*) from public.products where status = 'active'), 'categories', (select count(*) from public.categories)),
+    'buyers', (select jsonb_build_object('first', count(*) filter (where f >= p_from), 'returning', count(*) filter (where f < p_from)) from (select x.customer_id, (select min(z.sale_date) from public.sales z where z.customer_id = x.customer_id and z.status <> 'void') f from public.sales x where x.status <> 'void' and x.customer_id is not null and x.sale_date between p_from and p_to group by 1) y),
+    'daily', (select coalesce(jsonb_agg(jsonb_build_object('day', g::date, 'sales', (select coalesce(sum(total-returned),0) from public.sales where status <> 'void' and sale_date = g::date), 'purchases', (select coalesce(sum(total-returned),0) from public.purchases where status = 'received' and received_date = g::date)) order by g),'[]') from generate_series(greatest(p_from, p_to - 30)::timestamp, p_to::timestamp, interval '1 day') g),
+    'heat', (select coalesce(jsonb_agg(x),'[]') from (select extract(isodow from l)::int as dow, extract(hour from l)::int as hour, count(*) n from (select created_at at time zone (select timezone from public.settings where id = 1) l from public.sales where status <> 'void' and sale_date between p_from and p_to) q group by 1, 2) x),
+    'top_customers', (select coalesce(jsonb_agg(x),'[]') from (select c.id, c.name, c.city, count(*) orders, sum(s.total-s.returned) total from public.sales s join public.customers c on c.id = s.customer_id where s.status <> 'void' and s.sale_date between p_from and p_to group by c.id order by 5 desc limit 5) x),
     'receivable', (select coalesce(sum(total-returned-paid),0) from public.sales where status <> 'void'),
     'payable', (select coalesce(sum(total-returned-paid),0) from public.purchases where status = 'received'),
     'stock_value', (select coalesce(sum(value),0) from public.v_stock),
@@ -138,6 +149,10 @@ begin
   if app.has_perm('users.manage') then
     select count(*) into n from public.profiles where status = 'pending';
     if n > 0 then o := o || jsonb_build_array(jsonb_build_object('kind','users','count',n,'text', n || case when n = 1 then ' person is' else ' people are' end || ' waiting for access','to','/users')); end if;
+  end if;
+  if app.has_perm('sales.manage') then
+    select count(*) into n from public.online_orders where status = 'new';
+    if n > 0 then o := o || jsonb_build_array(jsonb_build_object('kind','online','count',n,'text', n || ' new online ' || case when n = 1 then 'order' else 'orders' end,'to','/online-orders')); end if;
   end if;
   if app.has_perm('hr.manage') then
     select count(*) into n from public.leaves where status = 'pending';

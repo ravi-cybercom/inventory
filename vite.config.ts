@@ -5,5 +5,5 @@ import tailwindcss from '@tailwindcss/vite'
 export default defineConfig({
   base: './',
   plugins: [react(), tailwindcss()],
-  test: { environment: 'jsdom', testTimeout: 60000, hookTimeout: 60000 },
+  test: { include: ['src/**/*.test.{ts,tsx}'], environment: 'jsdom', testTimeout: 60000, hookTimeout: 60000 },
 })

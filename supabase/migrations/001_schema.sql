@@ -50,6 +50,7 @@ create table public.settings (
   invoice_footer text default 'Thank you for your purchase.',
   default_warehouse_id uuid references public.warehouses(id) on delete set null,
   allow_negative_stock boolean not null default false,
+  shop_enabled boolean not null default false,
   late_grace_minutes int not null default 10 check (late_grace_minutes >= 0),
   updated_at timestamptz not null default now()
 );
@@ -124,14 +125,15 @@ create index products_parent_idx on public.products(parent_id);
 create table public.customers (
   id uuid primary key default gen_random_uuid(),
   name text not null check (btrim(name) <> ''),
-  phone text, email text, address text, tax_number text, notes text,
+  phone text, email text, address text, city text, tax_number text, notes text,
+  customer_group text not null default 'Retail' check (customer_group in ('Retail','Wholesale','VIP')),
   active boolean not null default true,
   created_at timestamptz not null default now()
 );
 create table public.suppliers (
   id uuid primary key default gen_random_uuid(),
   name text not null check (btrim(name) <> ''),
-  contact_name text, phone text, email text, address text, tax_number text, notes text,
+  contact_name text, phone text, email text, address text, city text, tax_number text, notes text,
   active boolean not null default true,
   created_at timestamptz not null default now()
 );
@@ -231,6 +233,7 @@ create table public.discounts (
   applies_to text not null default 'all' check (applies_to in ('all','category','brand')),
   category_id uuid references public.categories(id) on delete cascade,
   brand_id uuid references public.brands(id) on delete cascade,
+  customer_group text check (customer_group in ('Retail','Wholesale','VIP')),
   starts_on date not null default current_date,
   ends_on date,
   active boolean not null default true,
@@ -273,7 +276,7 @@ create table public.sales (
   id uuid primary key default gen_random_uuid(),
   number text not null unique,
   client_id uuid unique,
-  source text not null default 'pos' check (source in ('pos','invoice')),
+  source text not null default 'pos' check (source in ('pos','invoice','online')),
   status text not null default 'completed' check (status in ('completed','void')),
   customer_id uuid references public.customers(id) on delete restrict,
   warehouse_id uuid not null references public.warehouses(id) on delete restrict,
@@ -490,6 +493,8 @@ create table public.employees (
   designation_id uuid references public.designations(id) on delete set null,
   shift_id uuid references public.shifts(id) on delete set null,
   user_id uuid unique references public.profiles(id) on delete set null,
+  birth_date date,
+  gender text check (gender in ('female','male','other')),
   join_date date,
   salary numeric(14,2) not null default 0 check (salary >= 0),
   sales_target numeric(14,2) not null default 0,
@@ -541,8 +546,8 @@ create table public.payroll (
 
 -- ---------- team tools ----------
 create table public.todos (id uuid primary key default gen_random_uuid(), user_id uuid not null default auth.uid() references public.profiles(id) on delete cascade, title text not null, due_date date, priority text not null default 'normal' check (priority in ('low','normal','high')), done boolean not null default false, created_at timestamptz not null default now());
-create table public.notes (id uuid primary key default gen_random_uuid(), user_id uuid not null default auth.uid() references public.profiles(id) on delete cascade, title text not null, body text, pinned boolean not null default false, created_at timestamptz not null default now(), updated_at timestamptz not null default now());
-create table public.calendar_events (id uuid primary key default gen_random_uuid(), title text not null, starts_on date not null, ends_on date not null, note text, created_by uuid not null default auth.uid() references public.profiles(id) on delete cascade, created_at timestamptz not null default now(), check (ends_on >= starts_on));
+create table public.notes (id uuid primary key default gen_random_uuid(), user_id uuid not null default auth.uid() references public.profiles(id) on delete cascade, title text not null, body text, category text not null default 'Personal', colour text not null default 'blue', pinned boolean not null default false, starred boolean not null default false, created_at timestamptz not null default now(), updated_at timestamptz not null default now());
+create table public.calendar_events (id uuid primary key default gen_random_uuid(), title text not null, starts_on date not null, ends_on date not null, colour text not null default 'blue', note text, created_by uuid not null default auth.uid() references public.profiles(id) on delete cascade, created_at timestamptz not null default now(), check (ends_on >= starts_on));
 create table public.chat_messages (id bigint generated always as identity primary key, sender_id uuid not null default auth.uid() references public.profiles(id) on delete cascade, recipient_id uuid references public.profiles(id) on delete cascade, body text not null check (btrim(body) <> '' and length(body) <= 4000), created_at timestamptz not null default now());
 create index chat_idx on public.chat_messages(created_at desc);
 create table public.activity_log (id bigint generated always as identity primary key, actor_id uuid references public.profiles(id) on delete set null, action text not null, entity text not null, entity_id text, label text, created_at timestamptz not null default now());

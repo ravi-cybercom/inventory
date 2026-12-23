@@ -1,0 +1,54 @@
+name: Test
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  code:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env: { POSTGRES_PASSWORD: postgres }
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env: { PGHOST: localhost, PGUSER: postgres, PGPASSWORD: postgres }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run build
+      - run: npm run test:db
+      - run: npm test
+      - name: setup.sql matches the migrations
+        run: bash scripts/build-setup.sh && git diff --exit-code supabase/setup.sql
+  real-supabase:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: supabase/setup-cli@v1
+        with: { version: latest }
+      - run: npm ci
+      - run: supabase start -x realtime,imgproxy,edge-runtime,logflare,vector,supavisor,studio,mailpit
+      - name: Browser for the tests
+        run: npx playwright install --with-deps chromium
+      - name: Build against the local Supabase and use it in a browser
+        run: |
+          eval "$(supabase status -o env | grep -E '^(API_URL|ANON_KEY|DB_URL)=')"
+          export VITE_SUPABASE_URL="$API_URL" VITE_SUPABASE_KEY="$ANON_KEY" DB_URL
+          npx vite build
+          npx playwright test
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: screens, path: screens, retention-days: 7, if-no-files-found: ignore }

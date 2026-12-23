@@ -80,10 +80,10 @@ begin
   values (p_product, p_wh, p_qty, p_kind, p_ref_type, p_ref, p_no, p_cost, auth.uid());
 end $$;
 
-create function app.auto_discount(p_product uuid) returns numeric language sql stable security definer set search_path = '' as $$
+create function app.auto_discount(p_product uuid, p_customer uuid default null) returns numeric language sql stable security definer set search_path = '' as $$
   select greatest(p.discount_pct, coalesce((
     select max(d.percent) from public.discounts d
-    where d.active and d.starts_on <= app.today() and (d.ends_on is null or d.ends_on >= app.today())
+    where d.active and (d.customer_group is null or d.customer_group = (select customer_group from public.customers where id = p_customer)) and d.starts_on <= app.today() and (d.ends_on is null or d.ends_on >= app.today())
       and (d.applies_to = 'all'
         or (d.applies_to = 'brand' and d.brand_id = p.brand_id)
         or (d.applies_to = 'category' and (d.category_id = p.category_id
@@ -116,7 +116,7 @@ begin
     if v_qty is null or v_qty <= 0 then raise exception 'Quantity of % must be more than zero.', pr.name; end if;
     if not pr.dec and v_qty <> trunc(v_qty) then raise exception '% is sold in whole units.', pr.name; end if;
     v_price := round(coalesce(nullif(i->>'unit_price','')::numeric, pr.sell_price), 2);
-    v_auto := app.auto_discount(pr.id);
+    v_auto := app.auto_discount(pr.id, cust);
     v_pct := round(coalesce(nullif(i->>'discount_pct','')::numeric, v_auto), 2);
     if v_price < 0 or v_pct < 0 or v_pct > 100 then raise exception 'Check the price and discount of %.', pr.name; end if;
     if (v_price <> pr.sell_price or v_pct > v_auto) and not can_edit then

@@ -76,8 +76,8 @@ export const useAll = (view: string, a: ListArgs = {}, enabled = true) =>
   useQuery({ queryKey: [view, 'all', a], queryFn: () => listAll(view, a), enabled })
 export const useOne = (view: string, id?: string, columns?: string) =>
   useQuery({ queryKey: [view, 'one', id], queryFn: () => one(view, id!, columns), enabled: !!id })
-export const useRpc = <T = any>(fn: string, args: Row = {}, enabled = true) =>
-  useQuery({ queryKey: ['rpc', fn, args], queryFn: () => rpc<T>(fn, args), enabled })
+export const useRpc = <T = any>(fn: string, args: Row = {}, enabled = true, keep = false) =>
+  useQuery<T>({ queryKey: ['rpc', fn, args], queryFn: () => rpc<T>(fn, args), enabled, placeholderData: keep ? (keepPreviousData as any) : undefined })
 
 /** Runs a change, then refreshes everything on screen: one sale touches stock, dues, accounts and reports. */
 export function useAction<A = void, R = any>(fn: (a: A) => Promise<R>, opts: { done?: (r: R, a: A) => void; failed?: (e: Error) => void } = {}) {

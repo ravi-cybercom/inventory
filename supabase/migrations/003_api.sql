@@ -1,14 +1,14 @@
 -- Inventory POS: actions the browser can call. Each one checks permission itself.
 
 -- ---------- sales ----------
-create function public.pos_catalog(p_warehouse uuid) returns table (
+create function public.pos_catalog(p_warehouse uuid, p_customer uuid default null) returns table (
   id uuid, name text, sku text, barcode text, category_id uuid, category text, brand text, unit text, allow_decimal boolean,
   sell_price numeric, tax_rate numeric, tax_inclusive boolean, auto_discount numeric, image_url text, stock numeric, expiry_date date)
 language plpgsql stable security definer set search_path = '' as $$
 begin
   perform app.need('pos.use','sales.manage');
   return query select p.id, p.name || coalesce(' - ' || p.variant_label, ''), p.sku, p.barcode, coalesce(c.parent_id, c.id), coalesce(pc.name, c.name), b.name, u.short_name, coalesce(u.allow_decimal,false),
-    p.sell_price, coalesce(t.rate,0), p.tax_inclusive, app.auto_discount(p.id), p.image_url, coalesce(s.qty,0), p.expiry_date
+    p.sell_price, coalesce(t.rate,0), p.tax_inclusive, app.auto_discount(p.id, p_customer), p.image_url, coalesce(s.qty,0), p.expiry_date
   from public.products p
   left join public.categories c on c.id = p.category_id left join public.categories pc on pc.id = c.parent_id
   left join public.brands b on b.id = p.brand_id left join public.units u on u.id = p.unit_id left join public.taxes t on t.id = p.tax_id
@@ -43,7 +43,7 @@ begin
   perform 1 from public.stock_levels where warehouse_id = wh and product_id in (select (x->>'product_id')::uuid from jsonb_array_elements(p->'items') x) order by product_id for update;
   c := app.price_cart(p);
   insert into public.sales(number, client_id, source, customer_id, warehouse_id, store_id, sale_date, due_date, gross, item_discount, order_discount, coupon_id, coupon_code, coupon_discount, tax, total, delivery_status, delivery_address, delivery_staff_id, note, created_by)
-  values (app.next_no('INV'), cid, case when p->>'source' = 'invoice' then 'invoice' else 'pos' end, cust, wh, (select store_id from public.profiles where id = auth.uid()), d, nullif(p->>'due_date','')::date,
+  values (app.next_no('INV'), cid, case when p->>'source' in ('invoice','online') then p->>'source' else 'pos' end, cust, wh, (select store_id from public.profiles where id = auth.uid()), d, nullif(p->>'due_date','')::date,
     (c->>'gross')::numeric, (c->>'item_discount')::numeric, (c->>'discount')::numeric, (c->>'coupon_id')::uuid, c->>'coupon_code', (c->>'coupon_discount')::numeric, (c->>'tax')::numeric, (c->>'total')::numeric,
     case when coalesce((p->>'delivery')::boolean, false) then 'pending' else 'none' end, nullif(p->>'delivery_address',''), nullif(p->>'delivery_staff_id','')::uuid, nullif(p->>'note',''), auth.uid())
   returning * into s;
@@ -66,6 +66,10 @@ begin
   if nullif(p->>'quotation_id','') is not null then
     update public.quotations set status = 'converted', sale_id = s.id where id = (p->>'quotation_id')::uuid and status <> 'converted';
     if not found then raise exception 'This quotation has already been turned into a sale.'; end if;
+  end if;
+  if nullif(p->>'online_order_id','') is not null then
+    update public.online_orders set status = 'accepted', sale_id = s.id where id = (p->>'online_order_id')::uuid and status = 'new';
+    if not found then raise exception 'This online order has already been handled.'; end if;
   end if;
   return jsonb_build_object('id', s.id, 'number', s.number, 'total', s.total, 'paid', s.paid, 'due', s.total - s.paid);
 end $$;
@@ -580,3 +584,8 @@ begin
   return null;
 end $$;
 create trigger role_change after update or delete on public.roles for each row execute function app.on_role_change();
+create function public.set_gift_card(p_id uuid, p_active boolean) returns void language plpgsql security definer set search_path = '' as $$
+begin
+  perform app.need('promo.manage');
+  update public.gift_cards set active = p_active where id = p_id;
+end $$;
