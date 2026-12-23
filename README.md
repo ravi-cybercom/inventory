@@ -15,7 +15,7 @@ A full shop system: products and stock, a sales counter, invoices, purchases, ac
    npm run dev
    ```
 
-6. **Create your account on the site.** The first account is the admin. Everyone after that waits until an admin approves them and gives them a role.
+6. **Create your account on the site right away.** Whoever signs up first becomes the admin, so do this before you share the address. Everyone after that waits until an admin approves them and gives them a role.
 7. **Optional: sample data.** To look around with made-up products and sales, run [`supabase/sample-data.sql`](supabase/sample-data.sql) in the SQL Editor after step 6. Do this on a trial project, because the made-up records are not easy to take out again.
 
 Then open Settings and fill in the shop's name, address, tax number and logo.
