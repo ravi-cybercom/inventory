@@ -7,7 +7,7 @@ import { ErrorBox, Thumb, useDebounced } from './ui'
 /** Search box that adds products to a document. `local` gives a ready list (the sales screen's); otherwise it searches the server. */
 export function ProductAdder({ onAdd, local, note }: { onAdd: (p: Row) => void; local?: Row[]; note?: (p: Row) => string }) {
   const [q, setQ] = useState(''), [open, setOpen] = useState(false); const s = useDebounced(q, 200)
-  const res = useList('v_products', { search: s, filters: [['status', 'eq', 'active']], order: 'full_name', size: 8 }, !local && open)
+  const res = useList('v_products', { search: s, filters: [['status', 'eq', 'active'], ['is_heading', 'eq', false]], order: 'full_name', size: 8 }, !local && open)
   const k = q.trim().toLowerCase()
   const rows = local ? local.filter(p => !k || `${p.name} ${p.sku} ${p.barcode ?? ''}`.toLowerCase().includes(k)).slice(0, 8) : (res.data?.rows ?? []).map(p => ({ ...p, name: p.full_name }))
   const add = (p: Row) => { onAdd(p); setQ(''); setOpen(false) }
@@ -18,4 +18,4 @@ export function ProductAdder({ onAdd, local, note }: { onAdd: (p: Row) => void; 
   </div>
 }
 export const RemoveLine = ({ name, onClick }: { name: string; onClick: () => void }) => <button type="button" className="p-2 text-dim hover:text-bad" aria-label={`Remove ${name}`} onClick={onClick}><Trash2 size={16} /></button>
-export const NumCell = ({ label, value, onChange, step = 'any', w = 'w-24!' }: { label: string; value: any; onChange: (v: string) => void; step?: string; w?: string }) => <input aria-label={label} type="number" min={0} step={step} className={`field ${w} text-right`} value={value} onChange={e => onChange(e.target.value)} />
+export const NumCell = ({ label, value, onChange, step = 'any', w = 'w-24!' }: { label: string; value: any; onChange: (v: string) => void; step?: string; w?: string }) => <input aria-label={label} type="number" min={0} step={step} className={`field ${w} max-sm:w-full! text-end`} value={value} onChange={e => onChange(e.target.value)} />

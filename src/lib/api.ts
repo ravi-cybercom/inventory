@@ -3,11 +3,13 @@ import { supabase } from './supabase'
 
 export type Row = Record<string, any>
 export type Filter = [col: string, op: 'eq' | 'neq' | 'gte' | 'lte' | 'gt' | 'lt' | 'in' | 'is' | 'contains' | 'notnull', value: any]
-export interface ListArgs { search?: string; filters?: Filter[]; order?: string; asc?: boolean; page?: number; size?: number; columns?: string }
+export interface ListArgs { search?: string; filters?: Filter[]; order?: string; asc?: boolean; page?: number; size?: number; columns?: string; tie?: boolean }
 
 /** Turns a database error into something a shop worker can act on. */
 export function explain(e: any): string {
   const m: string = e?.message ?? String(e)
+  if (e?.code === '22P02' || e?.code === '22007' || e?.code === '22008') return /numeric|integer/.test(m) ? 'Please enter a number.' : /date|time/.test(m) ? 'Please pick a date.' : /uuid/.test(m) ? 'Please choose from the list.' : 'One of the values is not right. Please check the form.'
+  if (e?.code === '22003') return 'That number is too large.'
   if (e?.code === '23505') {
     const f = /Key \(([^)]+)\)/.exec(e.details ?? '')?.[1]
     return f && !f.includes('(') ? `Another record already uses this ${f.replace(/_/g, ' ')}.` : 'A record like this already exists.'
@@ -33,6 +35,8 @@ export async function list(view: string, a: ListArgs = {}): Promise<{ rows: Row[
     else q = (q as any)[op](c, v)
   }
   if (a.order) q = q.order(a.order, { ascending: a.asc ?? true, nullsFirst: false })
+  // rows with the same value keep one order, so none is shown twice or skipped between pages
+  if (a.tie && a.order !== 'id') q = q.order('id')
   const { data, error, count } = await q.range(page * size, page * size + size - 1)
   if (error) { if (error.code === 'PGRST103') return { rows: [], count: count ?? 0 }; fail(error) }
   return { rows: (data ?? []) as unknown as Row[], count: count ?? 0 }

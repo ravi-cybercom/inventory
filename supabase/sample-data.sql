@@ -38,7 +38,7 @@ begin
     if i <= 7 and i <> 6 then perform public.add_payment(jsonb_build_object('purchase_id', pid, 'account_id', bank, 'settle', true)); end if;
   end loop;
   -- the goods came in over the past months, not all today
-  update public.purchases set received_date = order_date + 2 where status = 'received';
+  update public.purchases set created_at = (order_date + time '11:00') at time zone 'Asia/Kolkata'; update public.purchases set received_date = order_date + 2 where status = 'received';
   update public.payments x set paid_on = b.received_date + 5 from public.purchases b where b.id = x.purchase_id;
   update public.journal_entries j set entry_date = b.received_date from public.purchases b where j.ref_type = 'purchase' and j.ref_id = b.id;
   update public.products set warranty_id = (select id from public.warranties where name = '1 year') where id = any(ids[1:7]); update public.products set warranty_id = (select id from public.warranties where name = '6 months') where id = ids[8];
@@ -80,7 +80,15 @@ begin
     insert into public.employees(code, name, salary, join_date, department_id, designation_id, shift_id, user_id) select 'EMP-00' || i, r.n, r.s, current_date - 200 * i, (select id from public.departments where name='Sales'), (select id from public.designations where name='Sales executive'), (select id from public.shifts limit 1), case when i = 1 then adm end returning id into e;
     insert into public.attendance(employee_id, day, status, check_in, check_out, break_minutes) select e, g::date, case when extract(day from g)::int % 9 = i then 'late' else 'present' end, g + interval '3 hours 35 minutes', g + interval '12 hours 40 minutes', 45 from generate_series(current_date - 20, current_date - 1, interval '1 day') g where extract(isodow from g) < 7;
   end loop;
-  perform public.generate_payroll((date_trunc('month', current_date) - interval '1 month')::date);
+  -- pay for the last months: all paid but this one
+  for i in reverse 3..0 loop
+    d := (date_trunc('month', current_date) - make_interval(months => i))::date; perform public.generate_payroll(d); continue when i = 0;
+    for r in select id from public.payroll where month = d and status = 'pending' loop
+      perform public.pay_payroll(r.id, bank); update public.payroll set paid_on = d + 30 where id = r.id; update public.journal_entries set entry_date = d + 30 where ref_type = 'payroll' and ref_id = r.id;
+    end loop;
+  end loop;
+  -- who is in today
+  insert into public.attendance(employee_id, day, status, check_in) select id, current_date, case when code = 'EMP-003' then 'late' else 'present' end, greatest(current_date::timestamptz, least(now() - interval '20 minutes', (current_date + case when code = 'EMP-003' then time '10:25' else time '09:05' end) at time zone 'Asia/Kolkata')) from public.employees where code in ('EMP-002', 'EMP-003');
   insert into public.holidays(name, from_date, to_date) values ('Republic Day', make_date(extract(year from current_date)::int + 1, 1, 26), make_date(extract(year from current_date)::int + 1, 1, 26));
   insert into public.faqs(question, answer) values ('Do you deliver?','Yes, within the city.'), ('Can I return something?','Yes, within 7 days with the bill.');
   insert into public.cms_pages(title, slug, status, body) values ('About us','about-us','published','We are a small shop that sells a bit of everything.');
@@ -121,4 +129,24 @@ begin
   insert into public.customer_notes(customer_id, author_id, body) values (cust[2], adm, 'Prefers a call before delivery.'), (cust[2], adm, 'Asked about bulk prices for tea.');
   insert into public.task_comments(task_id, author_id, body) select id, adm, 'The paint arrives on Thursday.' from public.project_tasks where title = 'Repaint the counter';
   insert into public.feed_posts(author_id, body, shared_id) select adm, 'Worth reading again.', id from public.feed_posts where body like 'New headsets%' limit 1;
+  -- something on every page: sizes of one product, goods near their date, goods sent back, extra fields, notes and more
+  insert into public.attributes(name, options) values ('Size', '{S,M,L,XL}'), ('Colour', '{Blue,White,Black}') on conflict (name) do nothing;
+  select id into c from public.categories where name = 'Clothing' and parent_id is null; select id into sc from public.categories where name = 'Shirts' and parent_id = c; select id into b from public.brands where name = 'Weave Co';
+  perform public.save_product(jsonb_build_object('name', 'Linen kurta', 'category_id', sc, 'brand_id', b, 'unit_id', pc, 'tax_id', g5, 'cost_price', 520, 'sell_price', 1199, 'min_qty', 4, 'warehouse_id', wh, 'tags', '["clothing","festive"]'::jsonb, 'description', 'Soft linen kurta in three sizes.', 'variants', jsonb_build_array(jsonb_build_object('label', 'M', 'opening_stock', 12), jsonb_build_object('label', 'L', 'opening_stock', 9), jsonb_build_object('label', 'XL', 'opening_stock', 3, 'sell_price', 1299))));
+  select id into sc from public.categories where name = 'Snacks' and parent_id is not null; select id into b from public.brands where name = 'Crispo';
+  for r in select * from (values ('Banana chips', 38, 70, 22, 12), ('Masala makhana', 95, 160, 14, 20), ('Salted almonds 200 g', 170, 260, 6, -4)) v(name, cost, price, stock, days) loop
+    perform public.save_product(jsonb_build_object('name', r.name, 'category_id', sc, 'brand_id', b, 'unit_id', pc, 'tax_id', g5, 'tax_inclusive', true, 'cost_price', r.cost, 'sell_price', r.price, 'min_qty', 5, 'opening_stock', r.stock, 'warehouse_id', wh, 'tags', '["grocery"]'::jsonb, 'expiry_date', (current_date + r.days)::text, 'description', r.name || ' by Crispo.')); end loop;
+  for r in select x.id, x.purchase_id from public.purchase_items x join public.purchases z on z.id = x.purchase_id join public.stock_levels l on l.product_id = x.product_id and l.warehouse_id = z.warehouse_id where z.status = 'received' and z.paid > 0 and l.qty > 4 order by z.order_date desc, x.id limit 2 loop
+    perform public.return_purchase(jsonb_build_object('purchase_id', r.purchase_id, 'account_id', bank, 'reason', 'Came damaged', 'items', jsonb_build_array(jsonb_build_object('purchase_item_id', r.id, 'qty', 1)))); end loop;
+  insert into public.custom_fields(module, name, type, options) values ('customer', 'How they found us', 'select', '{Walked past,A friend,Online}'), ('product', 'Shelf', 'text', '{}'), ('supplier', 'Order day', 'text', '{}');
+  insert into public.testimonials(name, role, rating, body) values ('Nisha', 'Regular customer', 5, 'Friendly people, and they always know what is in stock.'), ('Imtiaz', 'Office manager', 5, 'We order our office supplies here. Everything comes on time.'), ('Rupal', 'Neighbour', 4, 'Good prices, and open on Sundays now.');
+  update public.blog_posts set tags = '{Opening hours}' where slug = 'open-on-sundays';
+  insert into public.blog_posts(title, slug, category_id, tags, status, published_on, excerpt, body) select 'How to pick a headset', 'how-to-pick-a-headset', id, '{Audio,Tips}', 'published', current_date - 12, 'Three things to look at before you buy.', E'Try it on for a few minutes. A light headset is easier to wear all day.\n\nAsk how long the battery lasts, and how long it takes to charge.\n\nThink about where you use it. For calls, the microphone matters most.' from public.blog_categories where name = 'News';
+  insert into public.blog_comments(post_id, name, body, status) select id, 'Tara', 'Very useful, thank you.', 'approved' from public.blog_posts where slug = 'how-to-pick-a-headset'; insert into public.blog_comments(post_id, name, body, status) select id, 'Kunal', 'Is the shop open on public holidays too?', 'pending' from public.blog_posts where slug = 'open-on-sundays';
+  insert into public.notes(user_id, title, body, category, colour, pinned) values (adm, 'Festive window', E'Lights from the back room\nNew headsets in front\nPrice cards in both languages', 'Store', 'orange', true), (adm, 'Ask at the next supplier visit', E'Better price for 100 cables?\nCan they deliver on Mondays?', 'Work', 'blue', false), (adm, 'Idea', 'A small discount for people who bring their own bag.', 'Ideas', 'green', false);
+  insert into public.files(name, is_folder, owner_id) values ('Price lists', true, adm), ('Shop photos', true, adm), ('Supplier papers', true, adm);
+  insert into public.banned_ips(address, reason) values ('203.0.113.45', 'Many wrong passwords');
+  insert into public.delete_requests(name, email, reason) values ('Former helper', 'former@example.com', 'I no longer work here.');
+  insert into public.calendar_events(title, starts_on, ends_on, colour, note, created_by) values ('Festive sale', current_date + 6, current_date + 9, 'red', 'Discounts are set up. Put the price cards out the evening before.', adm), ('Team lunch', current_date - 2, current_date - 2, 'green', null, adm);
+  insert into public.product_views(product_id, day, n) select id, current_date - g, 2 from public.v_products p, generate_series(0, 6) g where p.name in ('Linen kurta', 'Banana chips', 'Masala makhana') and not p.is_heading and p.status = 'active';
 end $$;

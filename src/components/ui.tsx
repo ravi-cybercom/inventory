@@ -14,12 +14,12 @@ export const btn = (kind: BtnProps['kind'] = 'plain', small = false) => cx('inli
 export function Button({ kind, busy, small, children, className, disabled, type = 'button', ...p }: BtnProps) {
   return <button type={type} {...p} disabled={disabled || busy} className={cx(btn(kind, small), className)}>{busy && <Loader2 size={16} className="animate-spin" />}{tr(children)}</button>
 }
-export const LinkButton = ({ to, kind, small, children }: { to: string; kind?: BtnProps['kind']; small?: boolean; children: ReactNode }) => <Link to={to} className={btn(kind, small)}>{tr(children)}</Link>
+export const LinkButton = ({ to, kind, small, children, label }: { to: string; kind?: BtnProps['kind']; small?: boolean; children: ReactNode; label?: string }) => <Link to={to} aria-label={label} title={label} className={btn(kind, small)}>{tr(children)}</Link>
 
 export function Page({ title, sub, actions, children, back }: { title: string; sub?: ReactNode; actions?: ReactNode; children: ReactNode; back?: string }) {
   useEffect(() => { document.title = t(title) }, [title])
   return <div className="print-area p-4 md:p-6 max-w-[1500px] mx-auto">
-    <div className="no-print flex flex-wrap items-center gap-3 mb-4">
+    <div className="no-print flex flex-wrap items-center gap-2 sm:gap-3 mb-4">
       {back && <Link to={back} aria-label="Back" className={btn('plain')}><ChevronLeft size={18} /></Link>}
       <div className="me-auto"><h1 className="text-xl font-semibold tracking-tight">{t(title)}</h1>{sub && <div className="text-dim">{tr(sub)}</div>}</div>
       {actions}
@@ -62,7 +62,7 @@ export function useFloat(open: boolean, close: () => void) {
 /** Our own dropdown list: works with the mouse, touch, the keyboard and a screen reader. Long lists can be searched. */
 export function Select({ id, value, onChange, options, empty, disabled, label, className }: { id?: string; value: any; onChange: (v: string) => void; options: Opt[]; empty?: string; disabled?: boolean; label?: string; className?: string }) {
   const [open, setOpen] = useState(false), [q, setQ] = useState(''), [on, setOn] = useState(0); const uid = useId(), find = useRef<HTMLInputElement>(null), typed = useRef({ s: '', t: 0 })
-  const cur = value === null || value === undefined ? '' : String(value); const all: Opt[] = [...(empty !== undefined ? [{ value: '', label: empty }] : []), ...options, ...(cur && !options.some(o => o.value === cur) ? [{ value: cur, label: 'Current choice' }] : [])]
+  const cur = value === null || value === undefined ? '' : String(value); const all: Opt[] = [...(empty !== undefined ? [{ value: '', label: empty }] : []), ...options, ...(cur && !options.some(o => o.value === cur) ? [{ value: cur, label: empty === 'Loading...' ? 'Loading...' : 'Current choice' }] : [])]
   const long = all.length > 8, hit = q.trim() ? all.filter(o => t(o.label).toLowerCase().includes(q.trim().toLowerCase())) : all, shown = hit.slice(0, MOST), now = all.find(o => o.value === cur)
   const close = (back = true) => { setOpen(false); setQ(''); if (back) at.current?.focus() }; const { at, pop, style } = useFloat(open, () => close(false))
   const show = (first = '') => { if (disabled) return; setQ(first); setOn(first ? 0 : Math.max(0, all.findIndex(o => o.value === cur))); setOpen(true) }
@@ -139,8 +139,9 @@ export function Feedback({ children }: { children: ReactNode }) {
 
 export const Switch = ({ on, onChange }: { on: boolean; onChange: (v: boolean) => void }) => <span className={cx('relative inline-block w-11 h-6 rounded-full transition-colors shrink-0', on ? 'bg-brand' : 'bg-line')}><input type="checkbox" role="switch" className="absolute inset-0 opacity-0 cursor-pointer" checked={on} onChange={e => onChange(e.target.checked)} /><span className={cx('absolute top-0.5 size-5 rounded-full bg-white shadow transition-all pointer-events-none', on ? 'start-[22px]' : 'start-0.5')} /></span>
 
-export const Pager = ({ page, size, count, onPage }: { page: number; size: number; count: number; onPage: (p: number) => void }) => count > size || page > 0 ?
-  <div className="flex items-center justify-between gap-3 px-3 py-2.5 border-t border-line text-dim"><span>{count ? `${page * size + 1} to ${Math.min((page + 1) * size, count)} of ${count}` : 'No more records'}</span>
+export const SIZES = [15, 25, 50, 100]
+export const Pager = ({ page, size, count, onPage, onSize }: { page: number; size: number; count: number; onPage: (p: number) => void; onSize?: (n: number) => void }) => count > Math.min(size, 15) || page > 0 ?
+  <div className="no-print flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 py-2.5 border-t border-line text-dim">{onSize && <span className="flex items-center gap-2">{t('Rows')}<Select className="w-20! h-8!" label="Rows on a page" value={String(size)} onChange={v => onSize(Number(v))} options={SIZES.map(n => ({ value: String(n), label: String(n) }))} /></span>}<span className="ms-auto">{count ? `${page * size + 1} to ${Math.min((page + 1) * size, count)} of ${count}` : 'No more records'}</span>
     <span className="flex gap-1"><Button small aria-label="Previous page" disabled={page === 0} onClick={() => onPage(page - 1)}><ChevronLeft size={16} /></Button><Button small aria-label="Next page" disabled={(page + 1) * size >= count} onClick={() => onPage(page + 1)}><ChevronRight size={16} /></Button></span></div> : null
 
 export const Thumb = ({ src, name, size = 36, round }: { src?: string | null; name: string; size?: number; round?: boolean }) => src
@@ -149,12 +150,14 @@ export const Thumb = ({ src, name, size = 36, round }: { src?: string | null; na
 const HUES = ['bg-brand-soft text-brand', 'bg-good-soft text-good', 'bg-warn-soft text-warn', 'bg-bad-soft text-bad']
 
 export interface Col { key: string; label: string; num?: boolean; render?: (r: Row) => ReactNode; sort?: string | false; total?: (rows: Row[]) => ReactNode; head?: ReactNode; csv?: (r: Row) => any }
+/** On a phone a table with many columns turns into one card for each row, so nothing is cut off at the side */
 export function Table({ cols, rows, onRow, order, asc, onSort, foot }: { cols: Col[]; rows: Row[]; onRow?: (r: Row) => void; order?: string; asc?: boolean; onSort?: (k: string) => void; foot?: boolean }) {
-  return <div className="relative overflow-x-auto"><table className="tbl"><thead><tr>{cols.map(c => {
+  const real = cols.filter(c => c.key[0] !== '_'), cards = real.length > 3, first = real[0]?.key, by = real.filter(c => c.sort !== false && c.label), cls = (c: Col) => c.key === first ? 'k-t' : c.key === '_s' ? 'k-s' : c.key === '_a' ? 'k-a' : ''
+  return <div className="relative overflow-x-auto">{cards && onSort && by.length > 1 && rows.length > 1 && <div className="sm:hidden no-print flex items-center gap-2 px-4 py-2.5 border-b border-line"><span className="text-dim shrink-0">{t('Sort by')}</span><Select label="Sort by" className="h-9!" value={by.find(c => (c.sort || c.key) === order)?.key ?? ''} empty={by.some(c => (c.sort || c.key) === order) ? undefined : order ? 'Newest first' : 'As listed'} onChange={k => { const c = by.find(x => x.key === k); if (c) onSort(c.sort || c.key) }} options={by.map(c => ({ value: c.key, label: c.label }))} /><Button small className="h-9 px-3!" aria-label={asc ? 'Lowest first. Turn around' : 'Highest first. Turn around'} disabled={!order || !by.some(c => (c.sort || c.key) === order)} onClick={() => order && onSort(order)}>{asc ? '↑' : '↓'}</Button></div>}<table className={cx('tbl', cards && 'cards')}><thead><tr>{cols.map(c => {
     const k = c.sort === false ? '' : c.sort ?? c.key
     return <th key={c.key} scope="col" className={cx(c.num && 'num', c.key === '_s' && 'w-8', (c.key === '_s' || c.key === '_a') && 'no-print')} aria-sort={order === k && k ? (asc ? 'ascending' : 'descending') : undefined}>{onSort && k && c.label ? <button className="hover:text-ink" onClick={() => onSort(k)}>{t(c.label)}{order === k ? (asc ? ' ↑' : ' ↓') : ''}</button> : c.head ?? t(c.label)}</th>
   })}</tr></thead>
-    <tbody>{rows.map((r, i) => <tr key={r.id ?? i} className={onRow ? 'hover:bg-soft cursor-pointer' : ''} onClick={onRow ? e => { if (!(e.target as HTMLElement).closest('button,a,input,select')) onRow(r) } : undefined}>{cols.map((c, j) => { const show = c.render ? c.render(r) : r[c.key] ?? '-'; return <td key={c.key} className={cx(c.num && 'num', (c.key === '_s' || c.key === '_a') && 'no-print', typeof show === 'string' && show.length < 26 && 'max-sm:whitespace-nowrap')}>{j === (cols[0].key === '_s' ? 1 : 0) && onRow ? <button className="text-start font-medium hover:underline" onClick={() => onRow(r)}>{show}</button> : show}</td> })}</tr>)}</tbody>
-    {foot && <tfoot><tr className="font-semibold">{cols.map((c, i) => <td key={c.key} className={cx(c.num && 'num', 'border-t border-line')}>{i === 0 ? t('Total') : c.total?.(rows)}</td>)}</tr></tfoot>}
+    <tbody>{rows.map((r, i) => <tr key={r.id ?? i} className={onRow ? 'hover:bg-soft cursor-pointer' : ''} onClick={onRow ? e => { if (!(e.target as HTMLElement).closest('button,a,input,select')) onRow(r) } : undefined}>{cols.map((c, j) => { const show = c.render ? c.render(r) : r[c.key] ?? '-'; return <td key={c.key} data-l={t(c.label)} className={cx(c.num && 'num', cards && cls(c), cards && c.key !== first && (show === '-' || show === null || show === '') && 'k-0', (c.key === '_s' || c.key === '_a') && 'no-print', typeof show === 'string' && show.length < 26 && 'max-sm:whitespace-nowrap')}>{j === (cols[0].key === '_s' ? 1 : 0) && onRow ? <button className="text-start font-medium hover:underline" onClick={() => onRow(r)}>{show}</button> : show}</td> })}</tr>)}</tbody>
+    {foot && <tfoot><tr className="font-semibold">{cols.map((c, i) => <td key={c.key} data-l={t(c.label)} className={cx(c.num && 'num', 'border-t border-line', cards && cls(c), cards && i > 0 && !c.total && 'k-0')}>{i === 0 ? t('Total') : c.total?.(rows)}</td>)}</tr></tfoot>}
   </table></div>
 }

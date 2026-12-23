@@ -4,6 +4,7 @@ import { Laptop, ShieldCheck, Smartphone } from 'lucide-react'
 import { rpc, uploadMine, useAction, useList, useRpc, type Row } from '../lib/api'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
+import { TimeInput } from '../components/TimeInput'
 import { date, money, qty, stamp } from '../lib/format'
 import { Badge, Button, Card, Empty, ErrorBox, Field, Page, Spinner, Stat, Switch, Table, Tabs, Thumb, useSay } from '../components/ui'
 import { ImageField } from '../components/Extra'
@@ -29,7 +30,7 @@ function About() {
 function Notify() {
   const { me, can } = useAuth(); const say = useSay(); const [p, set] = useState<Row>({ quiet_from: '21:00', quiet_to: '08:00', ...me?.prefs }); const off: string[] = p.off ?? []; const act = useAction(() => rpc('save_my_prefs', { p }), { done: () => say.ok('Saved') })
   return <Card title="What to tell me about"><p className="text-dim mb-2">These show under the bell at the top of every page.</p><ErrorBox error={act.error} /><ul className="divide-y divide-line">{EVENTS.filter(e => !e[3] || can(...e[3])).map(([k, l, d]) => <li key={k}><label className="flex items-center gap-4 py-3 cursor-pointer"><span className="me-auto"><span className="block font-medium">{l}</span><span className="text-dim">{d}</span></span><Switch on={!off.includes(k)} onChange={x => set({ ...p, off: x ? off.filter(o => o !== k) : [...off, k] })} /></label></li>)}</ul>
-    <div className="border-t border-line pt-3"><label className="flex items-center gap-4 cursor-pointer"><span className="me-auto"><span className="block font-medium">Quiet hours</span><span className="text-dim">No numbers on the bell and no ringing in this time</span></span><Switch on={!!p.quiet_on} onChange={x => set({ ...p, quiet_on: x })} /></label>{p.quiet_on && <div className="flex gap-3 mt-3 max-w-xs"><Field label="From">{id => <input id={id} type="time" className="field" value={p.quiet_from} onChange={e => set({ ...p, quiet_from: e.target.value })} />}</Field><Field label="Until">{id => <input id={id} type="time" className="field" value={p.quiet_to} onChange={e => set({ ...p, quiet_to: e.target.value })} />}</Field></div>}</div>
+    <div className="border-t border-line pt-3"><label className="flex items-center gap-4 cursor-pointer"><span className="me-auto"><span className="block font-medium">Quiet hours</span><span className="text-dim">No numbers on the bell and no ringing in this time</span></span><Switch on={!!p.quiet_on} onChange={x => set({ ...p, quiet_on: x })} /></label>{p.quiet_on && <div className="flex gap-3 mt-3 max-w-xs"><Field label="From">{id => <TimeInput id={id} value={p.quiet_from} onChange={v => set({ ...p, quiet_from: v })} />}</Field><Field label="Until">{id => <TimeInput id={id} value={p.quiet_to} onChange={v => set({ ...p, quiet_to: v })} />}</Field></div>}</div>
     <div className="flex justify-end mt-4"><Button kind="main" busy={act.isPending} onClick={() => act.mutate()}>Save</Button></div></Card>
 }
 function Security() {

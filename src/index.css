@@ -45,6 +45,22 @@
   .tbl td { @apply px-3 py-2.5 border-b border-line align-middle; }
   .tbl tbody tr:last-child td { border-bottom: 0; }
 .tbl .num, .num { @apply text-end tabular-nums whitespace-nowrap; }
+  @media screen and (max-width: 639px) {
+    .tbl.cards { display: block; }
+    .tbl.cards thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    .tbl.cards tbody, .tbl.cards tfoot { display: block; }
+    .tbl.cards tr { display: flex; flex-wrap: wrap; align-items: flex-start; gap: .625rem .75rem; padding: .875rem 1rem; border-bottom: 1px solid var(--line); }
+    .tbl.cards tbody tr:last-child { border-bottom: 0; }
+    .tbl.cards tfoot tr { background: var(--soft); border-bottom: 0; }
+    .tbl.cards td { display: block; order: 3; flex: 0 0 calc(50% - .375rem); min-width: 0; padding: 0; border: 0; text-align: start; white-space: normal; overflow-wrap: anywhere; }
+    .tbl.cards td::before { content: attr(data-l); display: block; margin-bottom: .125rem; font-size: .75rem; line-height: 1rem; font-weight: 400; color: var(--dim); }
+    .tbl.cards td.k-t { order: 1; flex: 1 1 45%; align-self: center; font-size: .9375rem; font-weight: 500; }
+    .tbl.cards td.k-s { order: 0; flex: none; align-self: center; }
+    .tbl.cards td.k-a { order: 2; flex: none; margin-inline-start: auto; align-self: center; }
+    .tbl.cards td.k-a .inline-flex { flex-wrap: wrap; justify-content: flex-end; }
+    .tbl.cards td.k-t::before, .tbl.cards td.k-s::before, .tbl.cards td.k-a::before { content: none; }
+    .tbl.cards td.k-0, .tbl.cards td.k-a:empty { display: none; }
+  }
 }
 @media print {
   :root, [data-theme=dark] { color-scheme: light; --bg:#fff; --card:#fff; --soft:#f5f7fa; --line:#ccc; --ink:#000; --dim:#444; --brand:#000; }

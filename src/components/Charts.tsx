@@ -1,31 +1,40 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { cx } from './ui'
 import { t } from '../lib/i18n'
 
 export interface Series { key: string; label: string; color: string }
-const nice = (m: number) => { if (m <= 0) return 1; const p = 10 ** Math.floor(Math.log10(m)); return [1, 2, 2.5, 5, 10].map(x => x * p).find(x => x >= m)! }
+const nice = (m: number) => { if (m <= 0) return 1; const p = 10 ** Math.floor(Math.log10(m) + 1e-9); return [1, 2, 2.5, 5, 10].map(x => x * p).find(x => x >= m)! }
 
-/** Columns side by side on one axis, with a tooltip for the pointer and the keyboard, and a table for everyone else. */
+/** How wide something is on the screen, so a chart can be drawn to fit a phone */
+function useWidth(start: number) {
+  const ref = useRef<HTMLDivElement>(null), [w, set] = useState(start)
+  useEffect(() => { const el = ref.current; if (!el || typeof ResizeObserver === 'undefined') return; const o = new ResizeObserver(() => { if (el.clientWidth) set(Math.max(260, el.clientWidth)) }); o.observe(el); return () => o.disconnect() }, [])
+  return [ref, w] as const
+}
+/** Columns side by side on one axis, with a tooltip for the pointer and the keyboard, and a table for everyone else. Amounts below zero hang under the line. */
 export function Columns({ data, series, x, format, full, label, height = 240 }: { data: Record<string, any>[]; series: Series[]; x: (r: Record<string, any>) => string; format: (v: number) => string; full: (v: number) => string; label: string; height?: number }) {
-  const [on, setOn] = useState<number | null>(null)
-  const max = nice(Math.max(0, ...data.flatMap(r => series.map(s => Number(r[s.key]) || 0)))), W = 760, L = 58, B = 26, T = 10, H = height
-  const step = (W - L) / Math.max(data.length, 1), bw = Math.min(20, (step * 0.64 - 2 * (series.length - 1)) / series.length), y = (v: number) => T + (H - T - B) * (1 - Math.max(v, 0) / max)
-  const col = (px: number, v: number) => { const top = y(v), h = H - B - top, r = Math.min(4, h, bw / 2); return h <= 0 ? '' : `M${px},${H - B}V${top + r}Q${px},${top} ${px + r},${top}H${px + bw - r}Q${px + bw},${top} ${px + bw},${top + r}V${H - B}Z` }
+  const [on, setOn] = useState<number | null>(null), [box, W] = useWidth(760)
+  const all = data.flatMap(r => series.map(s => Number(r[s.key]) || 0)), top$ = Math.max(0, ...all), low$ = Math.min(0, ...all), u = nice((top$ - low$) / 4), hi = Math.max(u, Math.ceil(top$ / u - 1e-9) * u), lo = Math.floor(low$ / u + 1e-9) * u, ticks = Array.from({ length: Math.round((hi - lo) / u) + 1 }, (_, i) => lo + i * u)
+  const L = W < 480 ? 46 : 58, B = 26, T = 10, H = height
+  const step = (W - L) / Math.max(data.length, 1), bw = Math.max(1.5, Math.min(20, (step * 0.68 - 2 * (series.length - 1)) / series.length)), y = (v: number) => T + (H - T - B) * (1 - (v - lo) / (hi - lo)), zero = y(0)
+  const col = (px: number, v: number) => { const end = y(v), h = Math.abs(zero - end), r = Math.min(4, h, bw / 2), k = v < 0 ? -1 : 1; return h < 0.5 ? '' : `M${px},${zero}V${end + k * r}Q${px},${end} ${px + r},${end}H${px + bw - r}Q${px + bw},${end} ${px + bw},${end + k * r}V${zero}Z` }
+  // when the names would touch, only every second, third... is written
+  const long = Math.max(...data.map(r => x(r).length), 1) * 6.4 + 8, skip = Math.max(1, Math.ceil(long / step))
   return <figure>
-    {series.length > 1 && <figcaption className="flex gap-4 mb-2 text-dim">{series.map(s => <span key={s.key} className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-sm" style={{ background: s.color }} />{t(s.label)}</span>)}</figcaption>}
-    <div className="overflow-x-auto"><div className="relative min-w-[540px]">
-      <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label={label} onMouseLeave={() => setOn(null)}>
-        {[0, 0.25, 0.5, 0.75, 1].map(f => <g key={f}><line x1={L} x2={W} y1={y(max * f)} y2={y(max * f)} stroke="var(--line)" /><text x={L - 8} y={y(max * f) + 4} textAnchor="end" fontSize="11" fill="var(--dim)">{format(max * f)}</text></g>)}
+    {series.length > 1 && <figcaption className="flex flex-wrap gap-x-4 gap-y-1 mb-2 text-dim">{series.map(s => <span key={s.key} className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-sm" style={{ background: s.color }} />{t(s.label)}</span>)}</figcaption>}
+    <div ref={box} className="relative">
+      <svg viewBox={`0 0 ${W} ${H}`} className="w-full block" role="img" aria-label={label} onMouseLeave={() => setOn(null)}>
+        {ticks.map(v => <g key={v}><line x1={L} x2={W} y1={y(v)} y2={y(v)} stroke={v === 0 && lo < 0 ? 'var(--dim)' : 'var(--line)'} /><text x={L - 8} y={y(v) + 4} textAnchor="end" fontSize="11" fill="var(--dim)">{format(v)}</text></g>)}
         {data.map((r, i) => { const w = series.length * bw + (series.length - 1) * 2, x0 = L + step * i + (step - w) / 2
-          return <g key={i} tabIndex={0} aria-label={`${x(r)}: ${series.map(s => `${s.label} ${full(Number(r[s.key]) || 0)}`).join(', ')}`} onMouseEnter={() => setOn(i)} onFocus={() => setOn(i)} onBlur={() => setOn(null)}>
+          return <g key={i} tabIndex={0} aria-label={`${x(r)}: ${series.map(s => `${s.label} ${full(Number(r[s.key]) || 0)}`).join(', ')}`} onMouseEnter={() => setOn(i)} onClick={() => setOn(i)} onFocus={() => setOn(i)} onBlur={() => setOn(null)}>
             <rect x={L + step * i} y={T} width={step} height={H - T - B} fill={on === i ? 'var(--soft)' : 'transparent'} />
             {series.map((s, k) => <path key={s.key} d={col(x0 + k * (bw + 2), Number(r[s.key]) || 0)} fill={s.color} />)}
-            <text x={L + step * (i + 0.5)} y={H - 8} textAnchor="middle" fontSize="11" fill="var(--dim)">{x(r)}</text></g> })}
+            {i % skip === 0 && <text x={L + step * (i + 0.5)} y={H - 8} textAnchor="middle" fontSize="11" fill="var(--dim)">{x(r)}</text>}</g> })}
       </svg>
-      {on !== null && data[on] && <div className="pointer-events-none absolute top-1 card shadow-lg px-3 py-2 z-10 whitespace-nowrap" style={{ left: `${((L + step * (on + 0.5)) / W) * 100}%`, transform: on > data.length / 2 ? 'translateX(-105%)' : 'translateX(5%)' }}>
-        <p className="font-semibold mb-1">{x(data[on])}</p>{series.map(s => <p key={s.key} className="flex items-center gap-1.5"><span className="size-2 rounded-sm" style={{ background: s.color }} /><span className="text-dim">{s.label}</span><span className="ms-auto ps-3 tabular-nums">{full(Number(data[on][s.key]) || 0)}</span></p>)}</div>}
-    </div></div>
-    <details className="no-print mt-1 text-dim"><summary>{t('Show as a table')}</summary><div className="overflow-x-auto"><table className="tbl mt-1"><thead><tr><th>Period</th>{series.map(s => <th key={s.key} className="num">{s.label}</th>)}</tr></thead><tbody>{data.map((r, i) => <tr key={i}><td>{x(r)}</td>{series.map(s => <td key={s.key} className="num">{full(Number(r[s.key]) || 0)}</td>)}</tr>)}</tbody></table></div></details>
+      {on !== null && data[on] && <div className="pointer-events-none absolute top-1 card shadow-lg px-3 py-2 z-10 whitespace-nowrap" style={{ left: `${((L + step * (on + 0.5)) / W) * 100}%`, transform: on >= data.length / 2 ? 'translateX(-105%)' : 'translateX(5%)' }}>
+        <p className="font-semibold mb-1">{x(data[on])}</p>{series.map(s => <p key={s.key} className="flex items-center gap-1.5"><span className="size-2 rounded-sm" style={{ background: s.color }} /><span className="text-dim">{t(s.label)}</span><span className="ms-auto ps-3 tabular-nums">{full(Number(data[on][s.key]) || 0)}</span></p>)}</div>}
+    </div>
+    <details className="no-print mt-1 text-dim"><summary>{t('Show as a table')}</summary><div className="overflow-x-auto"><table className="tbl mt-1"><thead><tr><th>{t('Period')}</th>{series.map(s => <th key={s.key} className="num">{t(s.label)}</th>)}</tr></thead><tbody>{data.map((r, i) => <tr key={i}><td>{x(r)}</td>{series.map(s => <td key={s.key} className="num">{full(Number(r[s.key]) || 0)}</td>)}</tr>)}</tbody></table></div></details>
   </figure>
 }
 /** Ranked bars: one colour, the value written at the end */

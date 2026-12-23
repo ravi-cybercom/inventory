@@ -49,3 +49,6 @@ export function inWords(v: any): string {
 }
 /** A short "when" for lists: the time today, "Yesterday", or the date */
 export const ago = (v?: string | null) => { if (!v) return '-'; const d = dayOf(v); return d === today() ? time(v) : d === addDays(today(), -1) ? 'Yesterday' : shapeDate(d) }
+/** A clock time like "14:30" the way the shop writes times */
+export const clock = (hm?: string | null) => { if (!hm) return '-'; const [h, m] = hm.split(':').map(Number); return h24 ? `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}` : `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}` }
+export const is24 = () => h24
