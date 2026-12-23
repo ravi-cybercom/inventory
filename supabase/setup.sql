@@ -3562,6 +3562,12 @@ create function public.payroll_stats(p_month date) returns jsonb language sql st
     app.fig('Still to pay','money',(select sum(net) from public.v_payroll where month = date_trunc('month', p_month)::date and status = 'pending')), app.fig('Average','money',(select round(avg(net), 2) from public.v_payroll where month = date_trunc('month', p_month)::date)));
 $$;
 
+-- ---------- a main category counts what is in its sub categories too, and a product with variants counts once ----------
+create or replace view public.v_categories with (security_invoker = on) as
+  select c.*, p.name as parent_name, (select count(*) from public.products x where x.parent_id is null and (x.category_id = c.id or x.category_id in (select s.id from public.categories s where s.parent_id = c.id)))::int as products from public.categories c left join public.categories p on p.id = c.parent_id;
+create or replace view public.v_brands with (security_invoker = on) as
+  select b.*, (select count(*) from public.products x where x.parent_id is null and x.brand_id = b.id)::int as products from public.brands b;
+
 -- ---------- lists that can be narrowed to one person ----------
 create or replace view public.v_sale_returns with (security_invoker = on) as
   select r.*, s.number as sale_number, coalesce(c.name,'Walk-in customer') as customer_name, u.full_name as user_name, lower(r.number || ' ' || s.number || ' ' || coalesce(c.name,'')) as search, s.customer_id

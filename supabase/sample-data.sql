@@ -76,7 +76,7 @@ begin
   insert into public.discounts(name, percent, applies_to, category_id) select 'Snack week', 5, 'category', id from public.categories where name = 'Snacks';
   perform public.issue_gift_card(jsonb_build_object('amount',1000,'account_id',cash,'customer_id',cust[2]));
   insert into public.departments(name) values ('Sales'), ('Stores'), ('Accounts'); insert into public.designations(name, department_id) select 'Sales executive', id from public.departments where name='Sales'; insert into public.designations(name, department_id) select 'Store keeper', id from public.departments where name='Stores';
-  i := 0; for r in select * from (values ('Gopal Mistry',22000),('Hetal Joshi',26000),('Imran Qureshi',21000)) v(n,s) loop i := i + 1;
+  i := 0; for r in select * from (values ('Gopal Mistry',9500),('Hetal Joshi',12000),('Imran Qureshi',9000)) v(n,s) loop i := i + 1;
     insert into public.employees(code, name, salary, join_date, department_id, designation_id, shift_id, user_id) select 'EMP-00' || i, r.n, r.s, current_date - 200 * i, (select id from public.departments where name='Sales'), (select id from public.designations where name='Sales executive'), (select id from public.shifts limit 1), case when i = 1 then adm end returning id into e;
     insert into public.attendance(employee_id, day, status, check_in, check_out, break_minutes) select e, g::date, case when extract(day from g)::int % 9 = i then 'late' else 'present' end, g + interval '3 hours 35 minutes', g + interval '12 hours 40 minutes', 45 from generate_series(current_date - 20, current_date - 1, interval '1 day') g where extract(isodow from g) < 7;
   end loop;
@@ -84,7 +84,7 @@ begin
   for i in reverse 3..0 loop
     d := (date_trunc('month', current_date) - make_interval(months => i))::date; perform public.generate_payroll(d); continue when i = 0;
     for r in select id from public.payroll where month = d and status = 'pending' loop
-      perform public.pay_payroll(r.id, bank); update public.payroll set paid_on = d + 30 where id = r.id; update public.journal_entries set entry_date = d + 30 where ref_type = 'payroll' and ref_id = r.id;
+      perform public.pay_payroll(r.id, bank); update public.payroll set paid_on = d + 27 where id = r.id; update public.journal_entries set entry_date = d + 27 where ref_type = 'payroll' and ref_id = r.id;
     end loop;
   end loop;
   -- who is in today
@@ -149,4 +149,6 @@ begin
   insert into public.delete_requests(name, email, reason) values ('Former helper', 'former@example.com', 'I no longer work here.');
   insert into public.calendar_events(title, starts_on, ends_on, colour, note, created_by) values ('Festive sale', current_date + 6, current_date + 9, 'red', 'Discounts are set up. Put the price cards out the evening before.', adm), ('Team lunch', current_date - 2, current_date - 2, 'green', null, adm);
   insert into public.product_views(product_id, day, n) select id, current_date - g, 2 from public.v_products p, generate_series(0, 6) g where p.name in ('Linen kurta', 'Banana chips', 'Masala makhana') and not p.is_heading and p.status = 'active';
+  -- the list of products shows the newest first
+  update public.products p set created_at = now() - make_interval(hours => 30 * z.n::int) from (select id, row_number() over (order by sku desc) n from public.products) z where z.id = p.id;
 end $$;

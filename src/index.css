@@ -51,10 +51,12 @@
     .tbl.cards tbody, .tbl.cards tfoot { display: block; }
     .tbl.cards tr { display: flex; flex-wrap: wrap; align-items: flex-start; gap: .625rem .75rem; padding: .875rem 1rem; border-bottom: 1px solid var(--line); }
     .tbl.cards tbody tr:last-child { border-bottom: 0; }
+    .tbl.cards tfoot td { border: 0 !important; }
     .tbl.cards tfoot tr { background: var(--soft); border-bottom: 0; }
     .tbl.cards td { display: block; order: 3; flex: 0 0 calc(50% - .375rem); min-width: 0; padding: 0; border: 0; text-align: start; white-space: normal; overflow-wrap: anywhere; }
     .tbl.cards td::before { content: attr(data-l); display: block; margin-bottom: .125rem; font-size: .75rem; line-height: 1rem; font-weight: 400; color: var(--dim); }
     .tbl.cards td.k-t { order: 1; flex: 1 1 45%; align-self: center; font-size: .9375rem; font-weight: 500; }
+    .tbl.cards tr::after { content: ''; order: 2; flex: 0 0 100%; margin-top: -.625rem; }
     .tbl.cards td.k-s { order: 0; flex: none; align-self: center; }
     .tbl.cards td.k-a { order: 2; flex: none; margin-inline-start: auto; align-self: center; }
     .tbl.cards td.k-a .inline-flex { flex-wrap: wrap; justify-content: flex-end; }

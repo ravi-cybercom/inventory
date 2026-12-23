@@ -84,7 +84,7 @@ export function Resource(d: ResourceDef) {
   const wantTab = d.tabs?.items.some(x => x[0] === params.get('tab')) ? params.get('tab')! : null
   const [q, setQ] = useState(start), [page, setPage] = useState(0), [tab, setTab] = useState(wantTab ?? d.tabs?.items[0][0] ?? ''), [size, setSize0] = useState(() => { const n = Number(localStorage.getItem('rows')); return SIZES.includes(n) ? n : 15 }), [printing, setPrinting] = useState<Row[] | null>(null)
   const setSize = (n: number) => { try { localStorage.setItem('rows', String(n)) } catch { /* private window */ } setSize0(n); setPage(0) }, [pick, setPick] = useState<Row>({}), [range, setRange] = useState<{ f: string; t: string }>({ f: '', t: '' })
-  const [sort, setSort] = useState({ k: d.order ?? 'created_at', asc: d.asc ?? !d.order }); const [edit, setEdit] = useState<Row | null>(null), [exporting, setExporting] = useState(false)
+  const [sort, setSort] = useState({ k: d.order ?? 'created_at', asc: d.asc ?? !!d.order }); const [edit, setEdit] = useState<Row | null>(null), [exporting, setExporting] = useState(false)
   useEffect(() => { setQ(start); setPage(0) }, [start]); useEffect(() => { if (wantTab !== null) { setTab(wantTab); setPage(0) } }, [wantTab])
   const s = useDebounced(q)
   const manage = !d.perm || can(...[d.perm].flat())

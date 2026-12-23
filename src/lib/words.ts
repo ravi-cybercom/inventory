@@ -426,4 +426,155 @@ Send a message|संदेश भेजें|إرسال رسالة|Enviar un m
 Courier|कूरियर|شركة التوصيل|Mensajería|Transporteur|Kurier
 Tracking number|ट्रैकिंग नंबर|رقم التتبع|Número de seguimiento|Numéro de suivi|Sendungsnummer
 Delivery charge|डिलीवरी शुल्क|رسوم التوصيل|Gastos de envío|Frais de livraison|Liefergebühr
+Add user|उपयोगकर्ता जोड़ें|إضافة مستخدم|Añadir usuario|Ajouter un utilisateur|Benutzer hinzufügen
+Pay what you owe|बकाया चुकाएँ|سداد المستحق|Pagar lo que debes|Payer votre dû|Schulden bezahlen
+You owe|आपको देना है|عليك دفعه|Debes|Vous devez|Sie schulden
+Total bought|कुल खरीद|إجمالي المشتريات|Total comprado|Total acheté|Insgesamt gekauft
+Sent back|वापस भेजा|المرتجع|Devuelto|Renvoyé|Zurückgeschickt
+With dues|बकाया वाले|عليهم مستحقات|Con deuda|Avec impayés|Mit offenen Beträgen
+Overdue|समय से देर|متأخر|Vencido|En retard|Überfällig
+Expired|समाप्त|منتهي الصلاحية|Caducado|Expiré|Abgelaufen
+Already expired|पहले से समाप्त|منتهي بالفعل|Ya caducado|Déjà expiré|Bereits abgelaufen
+Within 30 days|30 दिनों में|خلال 30 يومًا|En 30 días|Sous 30 jours|In 30 Tagen
+Within 90 days|90 दिनों में|خلال 90 يومًا|En 90 días|Sous 90 jours|In 90 Tagen
+Declined|अस्वीकृत|مرفوض|Rechazado|Refusé|Abgelehnt
+Accepted|स्वीकृत|مقبول|Aceptado|Accepté|Angenommen
+Sent|भेजा गया|مرسل|Enviado|Envoyé|Gesendet
+Drafts|ड्राफ़्ट|المسودات|Borradores|Brouillons|Entwürfe
+Delivered|पहुँचाया गया|تم التسليم|Entregado|Livré|Geliefert
+Packed|पैक किया|تم التغليف|Empaquetado|Emballé|Verpackt
+Partly paid|आंशिक भुगतान|مدفوع جزئيًا|Pago parcial|Partiellement payé|Teilweise bezahlt
+Sold|बिका|المباع|Vendido|Vendu|Verkauft
+Sold by|विक्रेता|باعه|Vendido por|Vendu par|Verkauft von
+Ordered|ऑर्डर किया|تاريخ الطلب|Pedido|Commandé|Bestellt
+Order date|ऑर्डर की तारीख|تاريخ الطلب|Fecha del pedido|Date de commande|Bestelldatum
+Expected on|अपेक्षित तारीख|متوقع في|Previsto el|Prévu le|Erwartet am
+Supplier bill number|सप्लायर बिल नंबर|رقم فاتورة المورد|Factura del proveedor|N° facture fournisseur|Lieferantenrechnung Nr.
+Receive into|यहाँ प्राप्त करें|الاستلام في|Recibir en|Réceptionner dans|Einlagern in
+Due by|देय तिथि|يستحق في|Vence el|Échéance|Fällig am
+Payment due by|भुगतान की अंतिम तिथि|تاريخ استحقاق الدفع|Pago antes del|Paiement avant le|Zahlbar bis
+Still due|अभी बकाया|المتبقي|Aún pendiente|Reste dû|Noch offen
+Paid by|भुगतान का तरीका|طريقة الدفع|Pagado con|Payé par|Bezahlt mit
+Paid leave|सवेतन छुट्टी|إجازة مدفوعة|Permiso pagado|Congé payé|Bezahlter Urlaub
+Variant|वैरिएंट|المتغير|Variante|Variante|Variante
+Biller|बिल बनाने वाला|محرر الفاتورة|Facturador|Facturier|Rechnungssteller
+Low on stock|कम स्टॉक|مخزون منخفض|Poco stock|Stock faible|Wenig Bestand
+Alert at|अलर्ट स्तर|تنبيه عند|Avisar en|Alerte à|Warnung bei
+Active products|सक्रिय उत्पाद|منتجات نشطة|Productos activos|Produits actifs|Aktive Produkte
+Counted in|गिनती इकाई|وحدة العد|Se cuenta en|Compté en|Gezählt in
+Sold in fractions|अंशों में बिकता है|يباع بالأجزاء|Se vende por fracciones|Vendu en fractions|In Teilmengen verkauft
+Stock by warehouse|गोदाम के अनुसार स्टॉक|المخزون حسب المستودع|Stock por almacén|Stock par entrepôt|Bestand je Lager
+Latest stock changes|हाल के स्टॉक बदलाव|آخر تغييرات المخزون|Últimos cambios de stock|Derniers mouvements|Letzte Bestandsänderungen
+What happened|क्या हुआ|ما الذي حدث|Qué pasó|Ce qui s'est passé|Was geschah
+Taken away|घटाया|المخصوم|Retirado|Retiré|Entnommen
+Added|जोड़ा|المضاف|Añadido|Ajouté|Hinzugefügt
+Added by|जोड़ने वाला|أضافه|Añadido por|Ajouté par|Hinzugefügt von
+I counted it|मैंने गिना|قمت بالعد|Lo he contado|Je l'ai compté|Ich habe gezählt
+Counted quantity|गिनी हुई मात्रा|الكمية المعدودة|Cantidad contada|Quantité comptée|Gezählte Menge
+Joined|शामिल हुए|تاريخ الانضمام|Alta|Arrivée|Eingetreten
+Joined on|शामिल होने की तारीख|تاريخ الانضمام|Fecha de alta|Date d'arrivée|Eintrittsdatum
+Joined in 30 days|30 दिनों में शामिल|انضموا خلال 30 يومًا|Altas en 30 días|Arrivés en 30 jours|Neu in 30 Tagen
+New in 30 days|30 दिनों में नए|جديد خلال 30 يومًا|Nuevos en 30 días|Nouveaux en 30 jours|Neu in 30 Tagen
+Added in 30 days|30 दिनों में जोड़े|أضيف خلال 30 يومًا|Añadidos en 30 días|Ajoutés en 30 jours|In 30 Tagen hinzugefügt
+Employee code|कर्मचारी कोड|رمز الموظف|Código de empleado|Code employé|Personalnummer
+Monthly salary|मासिक वेतन|الراتب الشهري|Salario mensual|Salaire mensuel|Monatsgehalt
+Basic salary|मूल वेतन|الراتب الأساسي|Salario base|Salaire de base|Grundgehalt
+Allowances|भत्ते|البدلات|Complementos|Indemnités|Zulagen
+Deductions|कटौतियाँ|الخصومات|Deducciones|Retenues|Abzüge
+Deducted|काटा गया|المخصوم|Deducido|Retenu|Abgezogen
+Earned|कमाया|المستحق|Ganado|Gagné|Verdient
+To pay|देय|للدفع|A pagar|À payer|Zu zahlen
+Leave type|छुट्टी का प्रकार|نوع الإجازة|Tipo de permiso|Type de congé|Urlaubsart
+Left this year|इस साल बाकी|المتبقي هذا العام|Quedan este año|Restant cette année|Übrig dieses Jahr
+Leave left this year|इस साल बाकी छुट्टी|الإجازة المتبقية هذا العام|Permisos restantes este año|Congés restants cette année|Resturlaub dieses Jahr
+My leave requests|मेरे छुट्टी अनुरोध|طلبات إجازتي|Mis permisos|Mes demandes de congé|Meine Urlaubsanträge
+Coming holidays|आने वाली छुट्टियाँ|العطلات القادمة|Próximos festivos|Jours fériés à venir|Kommende Feiertage
+Holiday|छुट्टी|عطلة|Festivo|Jour férié|Feiertag
+Days off|साप्ताहिक छुट्टी|أيام الراحة|Días libres|Jours de repos|Freie Tage
+Worked|काम किया|ساعات العمل|Trabajado|Travaillé|Gearbeitet
+Break|ब्रेक|استراحة|Descanso|Pause|Pause
+Hours this week|इस हफ़्ते के घंटे|ساعات هذا الأسبوع|Horas esta semana|Heures cette semaine|Stunden diese Woche
+Extra time this month|इस महीने अतिरिक्त समय|وقت إضافي هذا الشهر|Horas extra este mes|Heures sup. ce mois|Überstunden im Monat
+Late this month|इस महीने देर|تأخير هذا الشهر|Retrasos este mes|Retards ce mois|Verspätet im Monat
+One day|एक दिन|يوم واحد|Un día|Un jour|Ein Tag
+Whole month|पूरा महीना|الشهر كاملًا|Todo el mes|Tout le mois|Ganzer Monat
+Week|हफ़्ता|أسبوع|Semana|Semaine|Woche
+Starts at|शुरू|يبدأ في|Empieza a las|Commence à|Beginnt um
+Ends at|समाप्त|ينتهي في|Termina a las|Finit à|Endet um
+Starts on|शुरू तारीख|يبدأ في|Empieza el|Commence le|Beginnt am
+Expires on|समाप्ति तिथि|ينتهي في|Caduca el|Expire le|Läuft ab am
+Valid until|मान्य तक|صالح حتى|Válido hasta|Valable jusqu'au|Gültig bis
+Used on|इस्तेमाल|يستخدم في|Usado en|Utilisé sur|Verwendet für
+Coupon code|कूपन कोड|رمز القسيمة|Código de cupón|Code promo|Gutscheincode
+Smallest order|न्यूनतम ऑर्डर|أقل طلب|Pedido mínimo|Commande minimum|Mindestbestellwert
+Usage limit|उपयोग सीमा|حد الاستخدام|Límite de uso|Limite d'utilisation|Nutzungslimit
+Percent off|प्रतिशत छूट|نسبة الخصم|Porcentaje de descuento|Remise en %|Rabatt in %
+Gift card number|गिफ्ट कार्ड नंबर|رقم بطاقة الهدية|Número de tarjeta regalo|N° carte cadeau|Geschenkkartennummer
+Customer group|ग्राहक समूह|مجموعة العملاء|Grupo de clientes|Groupe de clients|Kundengruppe
+Contact person|संपर्क व्यक्ति|شخص الاتصال|Persona de contacto|Contact|Ansprechpartner
+Loyalty points|लॉयल्टी पॉइंट|نقاط الولاء|Puntos de fidelidad|Points de fidélité|Treuepunkte
+Account number|खाता संख्या|رقم الحساب|Número de cuenta|Numéro de compte|Kontonummer
+Account holder|खाताधारक|صاحب الحساب|Titular|Titulaire|Kontoinhaber
+Bank and cash accounts|बैंक और नकद खाते|حسابات البنك والنقد|Cuentas de banco y caja|Comptes banque et caisse|Bank- und Kassenkonten
+Money transfers|पैसे का ट्रांसफ़र|تحويلات الأموال|Traspasos|Virements|Umbuchungen
+Expense categories|खर्च श्रेणियाँ|فئات المصروفات|Categorías de gasto|Catégories de dépenses|Ausgabenkategorien
+Income categories|आय श्रेणियाँ|فئات الدخل|Categorías de ingreso|Catégories de revenus|Einnahmenkategorien
+Quick period|अवधि|فترة سريعة|Periodo rápido|Période rapide|Schnellauswahl
+As of|इस तारीख तक|حتى تاريخ|A fecha de|Au|Stand
+Customer report|ग्राहक रिपोर्ट|تقرير العملاء|Informe de clientes|Rapport clients|Kundenbericht
+Supplier report|सप्लायर रिपोर्ट|تقرير الموردين|Informe de proveedores|Rapport fournisseurs|Lieferantenbericht
+Inventory report|इन्वेंटरी रिपोर्ट|تقرير المخزون|Informe de inventario|Rapport d'inventaire|Bestandsbericht
+Invoice report|इनवॉइस रिपोर्ट|تقرير الفواتير|Informe de facturas|Rapport de factures|Rechnungsbericht
+Payments report|भुगतान रिपोर्ट|تقرير المدفوعات|Informe de pagos|Rapport de paiements|Zahlungsbericht
+Stock history report|स्टॉक इतिहास रिपोर्ट|تقرير حركة المخزون|Historial de stock|Historique du stock|Bestandsverlauf
+Sold stock report|बिके स्टॉक की रिपोर्ट|تقرير المخزون المباع|Informe de stock vendido|Rapport du stock vendu|Bericht verkaufte Ware
+Expiry report|एक्सपायरी रिपोर्ट|تقرير الصلاحية|Informe de caducidad|Rapport de péremption|Ablaufbericht
+Expense report|खर्च रिपोर्ट|تقرير المصروفات|Informe de gastos|Rapport de dépenses|Ausgabenbericht
+Income report|आय रिपोर्ट|تقرير الدخل|Informe de ingresos|Rapport de revenus|Einnahmenbericht
+Tax report|कर रिपोर्ट|تقرير الضرائب|Informe de impuestos|Rapport de taxes|Steuerbericht
+Attendance report|उपस्थिति रिपोर्ट|تقرير الحضور|Informe de asistencia|Rapport de présence|Anwesenheitsbericht
+Product performance|उत्पाद प्रदर्शन|أداء المنتجات|Rendimiento de productos|Performance des produits|Produktleistung
+Rows on a page|प्रति पेज पंक्तियाँ|صفوف في الصفحة|Filas por página|Lignes par page|Zeilen pro Seite
+Rows|पंक्तियाँ|صفوف|Filas|Lignes|Zeilen
+Sort by|क्रम|ترتيب حسب|Ordenar por|Trier par|Sortieren nach
+As listed|सूची क्रम|حسب القائمة|Como aparece|Ordre de la liste|Wie aufgeführt
+Next page|अगला पेज|الصفحة التالية|Página siguiente|Page suivante|Nächste Seite
+Previous page|पिछला पेज|الصفحة السابقة|Página anterior|Page précédente|Vorherige Seite
+All conversations|सभी बातचीत|كل المحادثات|Todas las conversaciones|Toutes les conversations|Alle Unterhaltungen
+High|उच्च|عالية|Alta|Haute|Hoch
+Normal|सामान्य|عادية|Normal|Normale|Normal
+Low|कम|منخفضة|Baja|Basse|Niedrig
+Done|पूरा|تم|Hecho|Terminé|Erledigt
+In progress|जारी|قيد التنفيذ|En curso|En cours|In Arbeit
+Review|समीक्षा|مراجعة|Revisión|Relecture|Prüfung
+Starred|तारांकित|المميزة بنجمة|Destacados|Favoris|Markiert
+Pinned|पिन किया|المثبتة|Fijadas|Épinglées|Angeheftet
+Bin|कूड़ेदान|سلة المحذوفات|Papelera|Corbeille|Papierkorb
+Record|रिकॉर्ड|السجل|Registro|Enregistrement|Eintrag
+Published|प्रकाशित|منشور|Publicado|Publié|Veröffentlicht
+Public website|सार्वजनिक वेबसाइट|الموقع العام|Web pública|Site public|Öffentliche Website
+Website pages|वेबसाइट पेज|صفحات الموقع|Páginas web|Pages du site|Webseiten
+Blog posts|ब्लॉग पोस्ट|مقالات المدونة|Entradas del blog|Articles du blog|Blogbeiträge
+Blog comments|ब्लॉग टिप्पणियाँ|تعليقات المدونة|Comentarios del blog|Commentaires du blog|Blogkommentare
+Blog categories|ब्लॉग श्रेणियाँ|فئات المدونة|Categorías del blog|Catégories du blog|Blogkategorien
+Blog tags|ब्लॉग टैग|وسوم المدونة|Etiquetas del blog|Étiquettes du blog|Blog-Schlagwörter
+Questions and answers|सवाल और जवाब|أسئلة وأجوبة|Preguntas y respuestas|Questions et réponses|Fragen und Antworten
+Waiting|प्रतीक्षा में|في الانتظار|En espera|En attente|Wartend
+Waiting for payment|भुगतान की प्रतीक्षा|بانتظار الدفع|Pendiente de pago|En attente de paiement|Warten auf Zahlung
+Refunds paid|दिए गए रिफंड|المبالغ المعادة|Reembolsos pagados|Remboursements versés|Gezahlte Erstattungen
+Product views|उत्पाद देखे गए|مشاهدات المنتجات|Visitas a productos|Vues de produits|Produktaufrufe
+Items today|आज की वस्तुएँ|قطع اليوم|Artículos hoy|Articles aujourd'hui|Artikel heute
+Overall|कुल मिलाकर|إجمالاً|En general|Vue d'ensemble|Gesamt
+Hour by hour|घंटे के अनुसार|ساعة بساعة|Hora a hora|Heure par heure|Stunde für Stunde
+Top cashiers|शीर्ष कैशियर|أفضل الصرافين|Mejores cajeros|Meilleurs caissiers|Beste Kassierer
+Where sales came from|बिक्री कहाँ से आई|مصدر المبيعات|Origen de las ventas|Origine des ventes|Herkunft der Verkäufe
+When people buy|लोग कब खरीदते हैं|متى يشتري الناس|Cuándo compra la gente|Quand les gens achètent|Wann gekauft wird
+Sales and expenses|बिक्री और खर्च|المبيعات والمصروفات|Ventas y gastos|Ventes et dépenses|Verkäufe und Ausgaben
+Sales and profit|बिक्री और मुनाफ़ा|المبيعات والأرباح|Ventas y beneficio|Ventes et bénéfice|Umsatz und Gewinn
+Sales, paid and waiting|बिक्री: भुगतान और प्रतीक्षा|المبيعات المدفوعة والمنتظرة|Ventas pagadas y pendientes|Ventes payées et en attente|Verkäufe, bezahlt und offen
+Also recent|और हाल का|أحدث السجلات|También reciente|Aussi récent|Ebenfalls neu
+Popular tags|लोकप्रिय टैग|وسوم شائعة|Etiquetas populares|Étiquettes populaires|Beliebte Schlagwörter
+The last 14 days|पिछले 14 दिन|آخر 14 يومًا|Los últimos 14 días|Les 14 derniers jours|Die letzten 14 Tage
+Net sales|शुद्ध बिक्री|صافي المبيعات|Ventas netas|Ventes nettes|Nettoumsatz
+Net sales by day|दिन के अनुसार शुद्ध बिक्री|صافي المبيعات حسب اليوم|Ventas netas por día|Ventes nettes par jour|Nettoumsatz je Tag
 `

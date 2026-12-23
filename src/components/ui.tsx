@@ -21,8 +21,8 @@ export function Page({ title, sub, actions, children, back }: { title: string; s
   return <div className="print-area p-4 md:p-6 max-w-[1500px] mx-auto">
     <div className="no-print flex flex-wrap items-center gap-2 sm:gap-3 mb-4">
       {back && <Link to={back} aria-label="Back" className={btn('plain')}><ChevronLeft size={18} /></Link>}
-      <div className="me-auto"><h1 className="text-xl font-semibold tracking-tight">{t(title)}</h1>{sub && <div className="text-dim">{tr(sub)}</div>}</div>
-      {actions}
+      <div className="me-auto min-w-0"><h1 className="text-xl font-semibold tracking-tight">{t(title)}</h1>{sub && <div className="text-dim">{tr(sub)}</div>}</div>
+      {actions && <div className="flex flex-wrap items-center gap-2 sm:gap-3 max-w-full">{actions}</div>}
     </div>{children}
   </div>
 }
@@ -150,14 +150,16 @@ export const Thumb = ({ src, name, size = 36, round }: { src?: string | null; na
 const HUES = ['bg-brand-soft text-brand', 'bg-good-soft text-good', 'bg-warn-soft text-warn', 'bg-bad-soft text-bad']
 
 export interface Col { key: string; label: string; num?: boolean; render?: (r: Row) => ReactNode; sort?: string | false; total?: (rows: Row[]) => ReactNode; head?: ReactNode; csv?: (r: Row) => any }
+/** Numbers and dates that should never break over two lines */
+const WHOLE = /^[A-Z]{2,4}-\d+$|^\d{1,2}[ /.-]\w{2,3}[ /.-]\d{2,4}$/
 /** On a phone a table with many columns turns into one card for each row, so nothing is cut off at the side */
 export function Table({ cols, rows, onRow, order, asc, onSort, foot }: { cols: Col[]; rows: Row[]; onRow?: (r: Row) => void; order?: string; asc?: boolean; onSort?: (k: string) => void; foot?: boolean }) {
-  const real = cols.filter(c => c.key[0] !== '_'), cards = real.length > 3, first = real[0]?.key, by = real.filter(c => c.sort !== false && c.label), cls = (c: Col) => c.key === first ? 'k-t' : c.key === '_s' ? 'k-s' : c.key === '_a' ? 'k-a' : ''
+  const real = cols.filter(c => c.key[0] !== '_'), cards = real.length > 2 || (cols.length > 3 && real.length > 1), first = real[0]?.key, by = real.filter(c => c.sort !== false && c.label), cls = (c: Col) => c.key === first ? 'k-t' : c.key === '_s' ? 'k-s' : c.key === '_a' ? 'k-a' : ''
   return <div className="relative overflow-x-auto">{cards && onSort && by.length > 1 && rows.length > 1 && <div className="sm:hidden no-print flex items-center gap-2 px-4 py-2.5 border-b border-line"><span className="text-dim shrink-0">{t('Sort by')}</span><Select label="Sort by" className="h-9!" value={by.find(c => (c.sort || c.key) === order)?.key ?? ''} empty={by.some(c => (c.sort || c.key) === order) ? undefined : order ? 'Newest first' : 'As listed'} onChange={k => { const c = by.find(x => x.key === k); if (c) onSort(c.sort || c.key) }} options={by.map(c => ({ value: c.key, label: c.label }))} /><Button small className="h-9 px-3!" aria-label={asc ? 'Lowest first. Turn around' : 'Highest first. Turn around'} disabled={!order || !by.some(c => (c.sort || c.key) === order)} onClick={() => order && onSort(order)}>{asc ? '↑' : '↓'}</Button></div>}<table className={cx('tbl', cards && 'cards')}><thead><tr>{cols.map(c => {
     const k = c.sort === false ? '' : c.sort ?? c.key
     return <th key={c.key} scope="col" className={cx(c.num && 'num', c.key === '_s' && 'w-8', (c.key === '_s' || c.key === '_a') && 'no-print')} aria-sort={order === k && k ? (asc ? 'ascending' : 'descending') : undefined}>{onSort && k && c.label ? <button className="hover:text-ink" onClick={() => onSort(k)}>{t(c.label)}{order === k ? (asc ? ' ↑' : ' ↓') : ''}</button> : c.head ?? t(c.label)}</th>
   })}</tr></thead>
-    <tbody>{rows.map((r, i) => <tr key={r.id ?? i} className={onRow ? 'hover:bg-soft cursor-pointer' : ''} onClick={onRow ? e => { if (!(e.target as HTMLElement).closest('button,a,input,select')) onRow(r) } : undefined}>{cols.map((c, j) => { const show = c.render ? c.render(r) : r[c.key] ?? '-'; return <td key={c.key} data-l={t(c.label)} className={cx(c.num && 'num', cards && cls(c), cards && c.key !== first && (show === '-' || show === null || show === '') && 'k-0', (c.key === '_s' || c.key === '_a') && 'no-print', typeof show === 'string' && show.length < 26 && 'max-sm:whitespace-nowrap')}>{j === (cols[0].key === '_s' ? 1 : 0) && onRow ? <button className="text-start font-medium hover:underline" onClick={() => onRow(r)}>{show}</button> : show}</td> })}</tr>)}</tbody>
+    <tbody>{rows.map((r, i) => <tr key={r.id ?? i} className={onRow ? 'hover:bg-soft cursor-pointer' : ''} onClick={onRow ? e => { if (!(e.target as HTMLElement).closest('button,a,input,select')) onRow(r) } : undefined}>{cols.map((c, j) => { const show = c.render ? c.render(r) : r[c.key] ?? '-'; return <td key={c.key} data-l={t(c.label)} className={cx(c.num && 'num', cards && cls(c), cards && c.key !== first && (show === '-' || show === null || show === '') && 'k-0', (c.key === '_s' || c.key === '_a') && 'no-print', typeof show === 'string' && (WHOLE.test(show) ? 'whitespace-nowrap' : show.length < 17 && 'max-sm:whitespace-nowrap'))}>{j === (cols[0].key === '_s' ? 1 : 0) && onRow ? <button className="text-start font-medium hover:underline" onClick={() => onRow(r)}>{show}</button> : show}</td> })}</tr>)}</tbody>
     {foot && <tfoot><tr className="font-semibold">{cols.map((c, i) => <td key={c.key} data-l={t(c.label)} className={cx(c.num && 'num', 'border-t border-line', cards && cls(c), cards && i > 0 && !c.total && 'k-0')}>{i === 0 ? t('Total') : c.total?.(rows)}</td>)}</tr></tfoot>}
   </table></div>
 }
