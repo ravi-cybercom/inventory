@@ -26,6 +26,8 @@ create table public.profiles (
   role_id uuid references public.roles(id),
   store_id uuid references public.stores(id) on delete set null,
   status text not null default 'pending' check (status in ('pending','active','blocked')),
+  avatar_url text,
+  prefs jsonb not null default '{}',
   created_at timestamptz not null default now()
 );
 
@@ -52,6 +54,33 @@ create table public.settings (
   allow_negative_stock boolean not null default false,
   shop_enabled boolean not null default false,
   late_grace_minutes int not null default 10 check (late_grace_minutes >= 0),
+  logo_url text, website text,
+  -- how things are written
+  date_format text not null default 'D MMM YYYY' check (date_format in ('D MMM YYYY','DD/MM/YYYY','MM/DD/YYYY','YYYY-MM-DD','D MMMM YYYY')),
+  time_format text not null default '12' check (time_format in ('12','24')),
+  week_start int not null default 1 check (week_start in (0,1,6)),
+  language text not null default 'en', language_switch boolean not null default true,
+  second_currency text,
+  -- document numbers, for example {"INV":"SAL"}
+  prefixes jsonb not null default '{}', number_length int not null default 5 check (number_length between 3 and 8), number_separator text not null default '-' check (number_separator in ('-','/','')),
+  -- parts of the menu that are switched off, for example {"hr":false}
+  modules jsonb not null default '{}',
+  -- invoices and receipts
+  invoice_template text not null default 'classic' check (invoice_template in ('classic','modern','compact')),
+  invoice_due_days int not null default 0 check (invoice_due_days between 0 and 365), invoice_terms text,
+  show_tax boolean not null default true, show_payment_qr boolean not null default true, upi_id text check (upi_id is null or upi_id ~ '^[A-Za-z0-9._-]{2,}@[A-Za-z0-9.-]{2,}$'),
+  receipt_size text not null default '80mm' check (receipt_size in ('58mm','80mm','A4')), receipt_copies int not null default 1 check (receipt_copies between 1 and 5), receipt_font text not null default 'normal' check (receipt_font in ('small','normal','large')), receipt_barcode boolean not null default false,
+  -- the sales counter
+  pos_layout text not null default 'grid' check (pos_layout in ('grid','list','left','tiles','quick')), pos_show_stock boolean not null default true, pos_sound boolean not null default true, pos_shortcuts boolean not null default true,
+  pos_after text not null default 'receipt' check (pos_after in ('receipt','print','stay')), hold_limit int not null default 20 check (hold_limit between 1 and 100), pos_customer_id uuid, pos_account_id uuid,
+  round_to numeric(6,2) not null default 0 check (round_to in (0, 0.05, 0.10, 0.50, 1, 5, 10)),
+  loyalty_spend numeric(12,2) not null default 0 check (loyalty_spend >= 0), loyalty_value numeric(12,2) not null default 1 check (loyalty_value > 0),
+  -- access
+  idle_minutes int not null default 0 check (idle_minutes in (0,5,15,30,60,240)), signup_open boolean not null default true, google_sign_in boolean not null default false,
+  maintenance boolean not null default false, maintenance_message text,
+  -- the public website
+  coming_soon boolean not null default false, coming_soon_text text, coming_soon_date date, cookie_notice boolean not null default false, cookie_text text, show_pricing boolean not null default false,
+  shop_cod boolean not null default true, shop_upi boolean not null default false,
   updated_at timestamptz not null default now()
 );
 create table app.counters (prefix text primary key, last_no bigint not null default 0);
@@ -93,6 +122,15 @@ create table public.attributes (
   options text[] not null default '{}',
   created_at timestamptz not null default now()
 );
+create table public.warranties (
+  id uuid primary key default gen_random_uuid(),
+  name text not null unique,
+  duration int not null check (duration > 0),
+  period text not null default 'months' check (period in ('days','months','years')),
+  description text,
+  active boolean not null default true,
+  created_at timestamptz not null default now()
+);
 create table public.products (
   id uuid primary key default gen_random_uuid(),
   name text not null check (btrim(name) <> ''),
@@ -114,6 +152,8 @@ create table public.products (
   status text not null default 'active' check (status in ('active','draft','archived')),
   parent_id uuid references public.products(id) on delete set null,
   variant_label text,
+  warranty_id uuid references public.warranties(id) on delete set null,
+  custom jsonb not null default '{}',
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
@@ -127,6 +167,8 @@ create table public.customers (
   name text not null check (btrim(name) <> ''),
   phone text, email text, address text, city text, tax_number text, notes text,
   customer_group text not null default 'Retail' check (customer_group in ('Retail','Wholesale','VIP')),
+  birthday date,
+  custom jsonb not null default '{}',
   active boolean not null default true,
   created_at timestamptz not null default now()
 );
@@ -134,6 +176,7 @@ create table public.suppliers (
   id uuid primary key default gen_random_uuid(),
   name text not null check (btrim(name) <> ''),
   contact_name text, phone text, email text, address text, city text, tax_number text, notes text,
+  custom jsonb not null default '{}',
   active boolean not null default true,
   created_at timestamptz not null default now()
 );
@@ -241,6 +284,15 @@ create table public.discounts (
   check (applies_to <> 'category' or category_id is not null),
   check (applies_to <> 'brand' or brand_id is not null)
 );
+-- customers who always get the same percentage off
+create table public.discount_plans (
+  id uuid primary key default gen_random_uuid(),
+  name text not null unique,
+  percent numeric(5,2) not null check (percent > 0 and percent <= 100),
+  customer_ids uuid[] not null default '{}',
+  active boolean not null default true,
+  created_at timestamptz not null default now()
+);
 create table public.coupons (
   id uuid primary key default gen_random_uuid(),
   name text not null,
@@ -290,9 +342,11 @@ create table public.sales (
   coupon_code text,
   coupon_discount numeric(14,2) not null default 0,
   tax numeric(14,2) not null default 0,
+  round_off numeric(6,2) not null default 0,
   total numeric(14,2) not null default 0,
   paid numeric(14,2) not null default 0,
   returned numeric(14,2) not null default 0,
+  custom jsonb not null default '{}',
   delivery_status text not null default 'none' check (delivery_status in ('none','pending','packed','shipped','delivered')),
   delivery_address text,
   delivery_staff_id uuid references public.profiles(id) on delete set null,
@@ -440,6 +494,7 @@ create table public.payments (
   purchase_id uuid references public.purchases(id) on delete restrict,
   account_id uuid references public.accounts(id) on delete restrict,
   gift_card_id uuid references public.gift_cards(id) on delete restrict,
+  points int check (points > 0),
   method text not null,
   amount numeric(14,2) not null check (amount > 0),
   reference text,
@@ -448,7 +503,7 @@ create table public.payments (
   created_by uuid references public.profiles(id) on delete set null,
   created_at timestamptz not null default now(),
   check ((sale_id is null) <> (purchase_id is null)),
-  check ((account_id is null) <> (gift_card_id is null))
+  check (num_nonnulls(account_id, gift_card_id, points) = 1)
 );
 create index payments_sale_idx on public.payments(sale_id);
 create index payments_purchase_idx on public.payments(purchase_id);
@@ -552,3 +607,50 @@ create table public.chat_messages (id bigint generated always as identity primar
 create index chat_idx on public.chat_messages(created_at desc);
 create table public.activity_log (id bigint generated always as identity primary key, actor_id uuid references public.profiles(id) on delete set null, action text not null, entity text not null, entity_id text, label text, created_at timestamptz not null default now());
 create index activity_idx on public.activity_log(created_at desc);
+
+-- ---------- loyalty points, sales targets, extra fields ----------
+create table public.loyalty_entries (
+  id uuid primary key default gen_random_uuid(),
+  customer_id uuid not null references public.customers(id) on delete cascade,
+  sale_id uuid references public.sales(id) on delete cascade,
+  points int not null check (points <> 0),
+  note text not null,
+  created_by uuid default auth.uid() references public.profiles(id) on delete set null,
+  created_at timestamptz not null default now()
+);
+create index loyalty_customer_idx on public.loyalty_entries(customer_id);
+create table public.sales_targets (
+  id uuid primary key default gen_random_uuid(),
+  store_id uuid not null references public.stores(id) on delete cascade,
+  month date not null check (extract(day from month) = 1),
+  amount numeric(14,2) not null check (amount > 0),
+  created_at timestamptz not null default now(),
+  unique (store_id, month)
+);
+create table public.custom_fields (
+  id uuid primary key default gen_random_uuid(),
+  module text not null check (module in ('product','customer','supplier','sale')),
+  name text not null check (btrim(name) <> ''),
+  type text not null default 'text' check (type in ('text','number','date','select','checkbox')),
+  options text[] not null default '{}',
+  required boolean not null default false,
+  default_value text,
+  active boolean not null default true,
+  created_at timestamptz not null default now(),
+  unique (module, name),
+  check (type <> 'select' or cardinality(options) > 0)
+);
+create table public.currencies (
+  code text primary key check (code ~ '^[A-Z]{3}$'),
+  name text not null,
+  rate numeric(18,6) not null check (rate > 0),
+  active boolean not null default true,
+  created_at timestamptz not null default now()
+);
+create table public.banned_ips (
+  id uuid primary key default gen_random_uuid(),
+  address cidr not null unique,
+  reason text,
+  created_by uuid default auth.uid() references public.profiles(id) on delete set null,
+  created_at timestamptz not null default now()
+);

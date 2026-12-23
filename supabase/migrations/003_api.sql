@@ -24,6 +24,17 @@ begin
   return jsonb_set(r, '{lines}', (select jsonb_agg(x - 'cost') from jsonb_array_elements(r->'lines') x));
 end $$;
 
+-- brings the points earned on a sale in line with what the customer kept
+create function app.earn(p_sale uuid) returns void language plpgsql security definer set search_path = '' as $$
+declare s public.sales; per numeric := (select loyalty_spend from public.settings where id = 1); want int; have int;
+begin
+  select * into s from public.sales where id = p_sale;
+  if s.customer_id is null then return; end if;
+  select coalesce(sum(points), 0) into have from public.loyalty_entries where sale_id = p_sale and note like 'Earned%';
+  if per = 0 and have = 0 then return; end if;
+  want := case when s.status = 'void' then 0 when per = 0 then have else floor(greatest(s.total - s.returned, 0) / per) end;
+  if want <> have then insert into public.loyalty_entries(customer_id, sale_id, points, note) values (s.customer_id, p_sale, want - have, 'Earned on ' || s.number); end if;
+end $$;
 create function public.create_sale(p jsonb) returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
   c jsonb; s public.sales; l jsonb; pay_row jsonb; wh uuid := (p->>'warehouse_id')::uuid; cust uuid := nullif(p->>'customer_id','')::uuid;
@@ -42,9 +53,9 @@ begin
   perform 1 from public.products where id in (select (x->>'product_id')::uuid from jsonb_array_elements(p->'items') x) order by id for share;
   perform 1 from public.stock_levels where warehouse_id = wh and product_id in (select (x->>'product_id')::uuid from jsonb_array_elements(p->'items') x) order by product_id for update;
   c := app.price_cart(p);
-  insert into public.sales(number, client_id, source, customer_id, warehouse_id, store_id, sale_date, due_date, gross, item_discount, order_discount, coupon_id, coupon_code, coupon_discount, tax, total, delivery_status, delivery_address, delivery_staff_id, note, created_by)
+  insert into public.sales(number, client_id, source, customer_id, warehouse_id, store_id, sale_date, due_date, gross, item_discount, order_discount, coupon_id, coupon_code, coupon_discount, tax, round_off, total, custom, delivery_status, delivery_address, delivery_staff_id, note, created_by)
   values (app.next_no('INV'), cid, case when p->>'source' in ('invoice','online') then p->>'source' else 'pos' end, cust, wh, (select store_id from public.profiles where id = auth.uid()), d, nullif(p->>'due_date','')::date,
-    (c->>'gross')::numeric, (c->>'item_discount')::numeric, (c->>'discount')::numeric, (c->>'coupon_id')::uuid, c->>'coupon_code', (c->>'coupon_discount')::numeric, (c->>'tax')::numeric, (c->>'total')::numeric,
+    (c->>'gross')::numeric, (c->>'item_discount')::numeric, (c->>'discount')::numeric, (c->>'coupon_id')::uuid, c->>'coupon_code', (c->>'coupon_discount')::numeric, (c->>'tax')::numeric, (c->>'round_off')::numeric, (c->>'total')::numeric, coalesce(p->'custom', '{}'),
     case when coalesce((p->>'delivery')::boolean, false) then 'pending' else 'none' end, nullif(p->>'delivery_address',''), nullif(p->>'delivery_staff_id','')::uuid, nullif(p->>'note',''), auth.uid())
   returning * into s;
   for l in select * from jsonb_array_elements(c->'lines') loop
@@ -55,13 +66,14 @@ begin
   end loop;
   if s.coupon_id is not null then insert into public.coupon_uses(coupon_id, sale_id, customer_id) values (s.coupon_id, s.id, cust); end if;
   perform app.post(d, 'sale', 'sale', s.id, 'Sale ' || s.number, jsonb_build_array(
-    jsonb_build_object('a', app.acct('receivable'), 'd', s.total), jsonb_build_object('a', app.acct('sales'), 'c', net), jsonb_build_object('a', app.acct('tax'), 'c', s.tax),
+    jsonb_build_object('a', app.acct('receivable'), 'd', s.total), jsonb_build_object('a', app.acct('sales'), 'c', net), jsonb_build_object('a', app.acct('tax'), 'c', s.tax), jsonb_build_object('a', app.acct('rounding'), 'c', s.round_off),
     jsonb_build_object('a', app.acct('cogs'), 'd', cogs), jsonb_build_object('a', app.acct('inventory'), 'c', cogs)));
   for pay_row in select * from jsonb_array_elements(coalesce(p->'payments','[]')) loop
     perform app.pay(s.id, null, pay_row || jsonb_build_object('paid_on', d));
   end loop;
   select * into s from public.sales where id = s.id;
   if cust is null and s.paid < s.total then raise exception 'Choose a customer to sell on credit, or take the full amount.'; end if;
+  perform app.earn(s.id);
   if nullif(p->>'held_id','') is not null then delete from public.held_orders where id = (p->>'held_id')::uuid; end if;
   if nullif(p->>'quotation_id','') is not null then
     update public.quotations set status = 'converted', sale_id = s.id where id = (p->>'quotation_id')::uuid and status <> 'converted';
@@ -81,7 +93,7 @@ begin
 end $$;
 
 create function public.return_sale(p jsonb) returns jsonb language plpgsql security definer set search_path = '' as $$
-declare s public.sales; r public.sale_returns; x jsonb; it public.sale_items; q numeric; n numeric; t numeric; sn numeric := 0; st numeric := 0; cogs numeric := 0; back numeric;
+declare s public.sales; r public.sale_returns; x jsonb; it public.sale_items; q numeric; n numeric; t numeric; sn numeric := 0; st numeric := 0; cogs numeric := 0; back numeric; ro numeric := 0;
   d date := app.today(); rs boolean := coalesce((p->>'restock')::boolean, true);
 begin
   perform app.need('sales.refund');
@@ -106,14 +118,17 @@ begin
     sn := sn + n; st := st + t;
   end loop;
   if not exists (select 1 from public.sale_return_items where return_id = r.id) then raise exception 'Choose at least one item to return.'; end if;
-  update public.sales set returned = returned + sn + st where id = s.id returning * into s;
+  -- the last item back also takes back the rounding
+  if s.round_off <> 0 and not exists (select 1 from public.sale_items where sale_id = s.id and returned_qty < qty) then ro := s.round_off; end if;
+  update public.sales set returned = returned + sn + st + ro where id = s.id returning * into s;
   perform app.post(d, 'sale return', 'sale', s.id, 'Return ' || r.number, jsonb_build_array(
-    jsonb_build_object('a', app.acct('sales_returns'), 'd', sn), jsonb_build_object('a', app.acct('tax'), 'd', st), jsonb_build_object('a', app.acct('receivable'), 'c', sn + st),
+    jsonb_build_object('a', app.acct('sales_returns'), 'd', sn), jsonb_build_object('a', app.acct('tax'), 'd', st), jsonb_build_object('a', app.acct('rounding'), 'd', ro), jsonb_build_object('a', app.acct('receivable'), 'c', sn + st + ro),
     jsonb_build_object('a', app.acct('inventory'), 'd', cogs), jsonb_build_object('a', app.acct('cogs'), 'c', cogs)));
   back := greatest(s.paid - (s.total - s.returned), 0);
   perform app.refund(s.id, null, nullif(p->>'account_id','')::uuid, back, d, r.number);
-  update public.sale_returns set net = sn, tax = st, total = sn + st, refunded = back where id = r.id;
-  return jsonb_build_object('id', r.id, 'number', r.number, 'total', sn + st, 'refunded', back);
+  update public.sale_returns set net = sn, tax = st, total = sn + st + ro, refunded = back where id = r.id;
+  perform app.earn(s.id);
+  return jsonb_build_object('id', r.id, 'number', r.number, 'total', sn + st + ro, 'refunded', back);
 end $$;
 
 create function public.void_sale(p_id uuid, p_reason text default null) returns void language plpgsql security definer set search_path = '' as $$
@@ -137,6 +152,8 @@ begin
   update public.payments set voided = true where sale_id = s.id;
   delete from public.coupon_uses where sale_id = s.id;
   update public.sales set status = 'void', paid = 0, note = concat_ws(' | ', note, 'Void: ' || nullif(p_reason,'')) where id = s.id;
+  perform app.earn(s.id);
+  insert into public.loyalty_entries(customer_id, sale_id, points, note) select s.customer_id, s.id, x, 'Given back, ' || s.number || ' void' from (select -coalesce(sum(points), 0) x from public.loyalty_entries where sale_id = s.id and note like 'Used%') q where x > 0;
 end $$;
 
 create function public.set_delivery(p_id uuid, p_status text, p_staff uuid default null, p_address text default null) returns void language plpgsql security definer set search_path = '' as $$
@@ -209,7 +226,8 @@ begin
     tax_inclusive = coalesce((p->>'tax_inclusive')::boolean, false), cost_price = coalesce(nullif(p->>'cost_price','')::numeric, 0), sell_price = coalesce(nullif(p->>'sell_price','')::numeric, 0),
     discount_pct = coalesce(nullif(p->>'discount_pct','')::numeric, 0), min_qty = coalesce(nullif(p->>'min_qty','')::numeric, 0), expiry_date = nullif(p->>'expiry_date','')::date, image_url = nullif(p->>'image_url',''),
     tags = coalesce((select array_agg(distinct lower(btrim(t))) from jsonb_array_elements_text(coalesce(p->'tags','[]')) t where btrim(t) <> ''), '{}'), status = coalesce(nullif(p->>'status',''),'active'),
-    parent_id = coalesce(nullif(p->>'parent_id','')::uuid, parent_id), variant_label = coalesce(nullif(p->>'variant_label',''), variant_label)
+    parent_id = coalesce(nullif(p->>'parent_id','')::uuid, parent_id), variant_label = coalesce(nullif(p->>'variant_label',''), variant_label),
+    warranty_id = nullif(p->>'warranty_id','')::uuid, custom = coalesce(p->'custom', custom)
   where id = i returning * into r;
   if not found then raise exception 'This product no longer exists.'; end if;
   if q > 0 and nullif(p->>'id','') is null then
@@ -554,7 +572,7 @@ end $$;
 
 -- ---------- users ----------
 create function public.my_access() returns jsonb language sql stable security definer set search_path = '' as $$
-  select jsonb_build_object('id', u.id, 'full_name', u.full_name, 'email', u.email, 'phone', u.phone, 'status', u.status, 'role', r.name, 'permissions', case when u.status = 'active' and r.active then r.permissions else '{}' end, 'store_id', u.store_id,
+  select jsonb_build_object('id', u.id, 'full_name', u.full_name, 'email', u.email, 'phone', u.phone, 'status', u.status, 'role', r.name, 'permissions', case when u.status = 'active' and r.active then r.permissions else '{}' end, 'store_id', u.store_id, 'avatar_url', u.avatar_url, 'prefs', u.prefs,
     'warehouse_id', coalesce((select warehouse_id from public.stores where id = u.store_id), (select default_warehouse_id from public.settings where id = 1)))
   from public.profiles u left join public.roles r on r.id = u.role_id where u.id = auth.uid();
 $$;

@@ -15,7 +15,7 @@ create table public.testimonials (id uuid primary key default gen_random_uuid(),
 create table public.faqs (id uuid primary key default gen_random_uuid(), question text not null, answer text not null, category text not null default 'General', position int not null default 0, active boolean not null default true, created_at timestamptz not null default now());
 create table public.locations (id uuid primary key default gen_random_uuid(), kind text not null check (kind in ('country','state','city')), name text not null, code text, parent_id uuid references public.locations(id) on delete restrict, active boolean not null default true, created_at timestamptz not null default now(), check ((kind = 'country') = (parent_id is null)));
 
-create table public.online_orders (id uuid primary key default gen_random_uuid(), number text not null unique, name text not null, phone text not null, email text, address text not null, note text, items jsonb not null, total numeric(14,2) not null, status text not null default 'new' check (status in ('new','accepted','rejected')), sale_id uuid references public.sales(id) on delete set null, created_at timestamptz not null default now());
+create table public.online_orders (id uuid primary key default gen_random_uuid(), number text not null unique, name text not null, phone text not null, email text, address text not null, note text, items jsonb not null, total numeric(14,2) not null, pay_by text not null default 'delivery' check (pay_by in ('delivery','upi')), pay_reference text, status text not null default 'new' check (status in ('new','accepted','rejected')), sale_id uuid references public.sales(id) on delete set null, created_at timestamptz not null default now());
 create table public.delete_requests (id uuid primary key default gen_random_uuid(), user_id uuid references public.profiles(id) on delete set null, name text, email text, reason text, status text not null default 'pending' check (status in ('pending','approved','rejected')), created_at timestamptz not null default now());
 
 create view public.v_project_tasks with (security_invoker = on) as select t.*, p.name as project_name, lower(t.title || ' ' || coalesce(t.tag,'')) as search from public.project_tasks t join public.projects p on p.id = t.project_id;
@@ -42,7 +42,7 @@ create trigger location_check before insert or update on public.locations for ea
 
 -- ---------- public shop ----------
 create function public.site_info() returns jsonb language sql stable security definer set search_path = '' as $$
-  select jsonb_build_object('company_name', company_name, 'phone', phone, 'email', email, 'address', address, 'currency_code', currency_code, 'timezone', timezone, 'shop_enabled', shop_enabled) from public.settings where id = 1;
+  select jsonb_build_object('company_name', company_name, 'phone', phone, 'email', email, 'address', address, 'currency_code', currency_code, 'timezone', timezone, 'shop_enabled', shop_enabled, 'logo_url', logo_url, 'date_format', date_format, 'time_format', time_format, 'language', language, 'language_switch', language_switch, 'google_sign_in', google_sign_in, 'signup_open', signup_open, 'maintenance', maintenance, 'maintenance_message', maintenance_message, 'coming_soon', coming_soon, 'coming_soon_text', coming_soon_text, 'coming_soon_date', coming_soon_date, 'cookie_notice', cookie_notice, 'cookie_text', cookie_text, 'show_pricing', show_pricing, 'shop_cod', shop_cod, 'shop_upi', shop_upi, 'upi_id', case when shop_upi then upi_id end) from public.settings where id = 1;
 $$;
 create function app.shop_items(ids uuid[] default null) returns table (id uuid, name text, description text, image_url text, category text, unit text, price numeric, was numeric, in_stock boolean, available numeric, allow_decimal boolean) language sql stable security definer set search_path = '' as $$
   -- the price a visitor pays: after discount, with tax
@@ -74,8 +74,9 @@ begin
     its := its || jsonb_build_array(jsonb_build_object('product_id', pr.id, 'name', pr.name, 'qty', q, 'price', pr.price, 'total', round(q * pr.price, 2)));
     tot := tot + round(q * pr.price, 2);
   end loop;
+  if not exists (select 1 from public.settings where id = 1 and case when p->>'pay_by' = 'upi' then shop_upi else shop_cod end) then raise exception 'Choose how you will pay.'; end if;
   n := app.next_no('WEB');
-  insert into public.online_orders(number, name, phone, email, address, note, items, total) values (n, btrim(p->>'name'), btrim(p->>'phone'), nullif(btrim(p->>'email'),''), btrim(p->>'address'), nullif(btrim(p->>'note'),''), its, tot);
+  insert into public.online_orders(pay_by, pay_reference, number, name, phone, email, address, note, items, total) values (case when p->>'pay_by' = 'upi' then 'upi' else 'delivery' end, left(nullif(btrim(p->>'pay_reference'),''), 60), n, btrim(p->>'name'), btrim(p->>'phone'), nullif(btrim(p->>'email'),''), btrim(p->>'address'), nullif(btrim(p->>'note'),''), its, tot);
   return n;
 end $$;
 create function public.reject_online_order(p_id uuid) returns void language plpgsql security definer set search_path = '' as $$

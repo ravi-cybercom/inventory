@@ -17,9 +17,9 @@ insert into public.accounts(code, name, type, money_kind, system_key) values
  ('2001','Supplier dues','liability',null,'payable'), ('2002','Tax payable','liability',null,'tax'), ('2003','Gift card balances','liability',null,'gift_cards'), ('2004','Payroll deductions due','liability',null,'payroll_due'),
  ('3001','Owner''s capital','equity',null,'capital'),
  ('4001','Sales','income',null,'sales'), ('4002','Sales returns','income',null,'sales_returns'), ('4003','Stock gains and losses','income',null,'stock_adjust'),
- ('4010','Other income','income',null,null), ('4011','Interest','income',null,null),
+ ('4004','Rounding','income',null,'rounding'), ('4010','Other income','income',null,null), ('4011','Interest','income',null,null),
  ('5001','Cost of goods sold','expense',null,'cogs'), ('5002','Salaries','expense',null,'salaries'),
- ('5010','Rent','expense',null,null), ('5011','Electricity and utilities','expense',null,null), ('5012','Transport','expense',null,null), ('5013','Marketing','expense',null,null), ('5014','Office supplies','expense',null,null), ('5015','Other expenses','expense',null,null);
+ ('5003','Loyalty rewards','expense',null,'loyalty'), ('5010','Rent','expense',null,null), ('5011','Electricity and utilities','expense',null,null), ('5012','Transport','expense',null,null), ('5013','Marketing','expense',null,null), ('5014','Office supplies','expense',null,null), ('5015','Other expenses','expense',null,null);
 create trigger account_insert before insert on public.accounts for each row execute function app.on_account_insert();
 
 insert into public.warehouses(name) values ('Main warehouse');
@@ -28,6 +28,7 @@ insert into public.stores(name, warehouse_id) select 'Main store', id from publi
 insert into public.taxes(name, rate) values ('No tax', 0), ('GST 5%', 5), ('GST 18%', 18), ('GST 40%', 40);
 insert into public.units(name, short_name, allow_decimal) values ('Piece','pc',false), ('Box','box',false), ('Pack','pack',false), ('Dozen','dz',false), ('Kilogram','kg',true), ('Gram','g',true), ('Litre','L',true), ('Metre','m',true);
 insert into public.attributes(name, options) values ('Size','{S,M,L,XL}'), ('Colour','{Black,White,Blue,Red}');
+insert into public.warranties(name, duration, period, description) values ('6 months',6,'months','Repair or replacement for faults'), ('1 year',1,'years','Repair or replacement for faults');
 insert into public.leave_types(name, days_per_year, paid) values ('Casual leave',12,true), ('Sick leave',7,true), ('Unpaid leave',0,false);
 insert into public.shifts(name, starts_at, ends_at) values ('General','09:00','18:00');
 
@@ -39,7 +40,7 @@ begin
   -- table, who can read, who can add/change/delete directly ('-' = only through the functions)
   for t in select * from (values
     ('settings','@','settings.manage'), ('warehouses','@','settings.manage'), ('stores','@','settings.manage'), ('taxes','@','settings.manage'),
-    ('units','@','products.manage'), ('brands','@','products.manage'), ('categories','@','products.manage'), ('attributes','@','products.manage'),
+    ('units','@','products.manage'), ('brands','@','products.manage'), ('categories','@','products.manage'), ('attributes','@','products.manage'), ('warranties','@','products.manage'), ('currencies','@','settings.manage'), ('custom_fields','@','settings.manage'), ('banned_ips','settings.manage','settings.manage'), ('sales_targets','dashboard.view reports.view settings.manage','settings.manage'), ('discount_plans','promo.view','promo.manage'), ('loyalty_entries','people.view pos.use sales.view','-'),
     ('products','products.view stock.view sales.manage purchases.view','-'), ('stock_levels','products.view stock.view purchases.view','-'), ('stock_movements','stock.view','-'),
     ('stock_adjustments','stock.view','-'), ('stock_transfers','stock.view','-'), ('stock_transfer_items','stock.view','-'),
     ('discounts','promo.view','promo.manage'), ('coupons','promo.view','promo.manage'), ('coupon_uses','promo.view','-'), ('gift_cards','promo.view','-'),

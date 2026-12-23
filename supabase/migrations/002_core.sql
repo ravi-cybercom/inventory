@@ -1,17 +1,31 @@
 -- Inventory POS: helpers, permissions, ledger and stock posting (not callable from the browser)
 
+-- the address a request came from, as Supabase's own edge reports it
+create function app.my_ip() returns inet language plpgsql stable set search_path = '' as $$
+declare h json;
+begin
+  h := nullif(current_setting('request.headers', true), '')::json;
+  return nullif(btrim(coalesce(h->>'cf-connecting-ip', split_part(coalesce(h->>'x-forwarded-for',''), ',', 1))), '')::inet;
+exception when others then return null;
+end $$;
+-- blocked addresses get nothing, and people who turned on two-step sign-in must have used it
+create function app.gate() returns boolean language sql stable security definer set search_path = '' as $$
+  select not exists (select 1 from public.banned_ips where address >>= app.my_ip())
+    and (coalesce(nullif(current_setting('request.jwt.claims', true), '')::jsonb->>'aal', 'aal1') = 'aal2' or not exists (select 1 from auth.mfa_factors where user_id = auth.uid() and status = 'verified'));
+$$;
 create function app.has_perm(p text) returns boolean
 language sql stable security definer set search_path = '' as $$
   select exists (
     select 1 from public.profiles u join public.roles r on r.id = u.role_id
     where u.id = auth.uid() and u.status = 'active' and r.active
       and (r.permissions @> array['*'] or r.permissions @> array[p])
-  );
+      and (r.permissions @> array['*'] or not (select maintenance from public.settings where id = 1))
+  ) and app.gate();
 $$;
 create function app.is_active() returns boolean
 language sql stable security definer set search_path = '' as $$
   select exists (select 1 from public.profiles u join public.roles r on r.id = u.role_id
-                 where u.id = auth.uid() and u.status = 'active' and r.active);
+                 where u.id = auth.uid() and u.status = 'active' and r.active and (r.permissions @> array['*'] or not (select maintenance from public.settings where id = 1))) and app.gate();
 $$;
 create function app.need(variadic p text[]) returns void
 language plpgsql stable security definer set search_path = '' as $$
@@ -27,11 +41,12 @@ create function app.local_day(ts timestamptz) returns date language sql stable s
   select (ts at time zone coalesce((select timezone from public.settings where id = 1), 'UTC'))::date;
 $$;
 create function app.next_no(p text) returns text language plpgsql security definer set search_path = '' as $$
-declare n bigint;
+declare n bigint; s public.settings;
 begin
+  select * into s from public.settings where id = 1;
   insert into app.counters(prefix, last_no) values (p, 1)
   on conflict (prefix) do update set last_no = app.counters.last_no + 1 returning last_no into n;
-  return p || '-' || lpad(n::text, 5, '0');
+  return coalesce(nullif(s.prefixes->>p, ''), p) || s.number_separator || lpad(n::text, greatest(s.number_length, length(n::text)), '0');
 end $$;
 create function app.acct(k text) returns uuid language plpgsql stable security definer set search_path = '' as $$
 declare a uuid;
@@ -81,7 +96,7 @@ begin
 end $$;
 
 create function app.auto_discount(p_product uuid, p_customer uuid default null) returns numeric language sql stable security definer set search_path = '' as $$
-  select greatest(p.discount_pct, coalesce((
+  select greatest(p.discount_pct, coalesce((select max(percent) from public.discount_plans where active and p_customer = any(customer_ids)), 0), coalesce((
     select max(d.percent) from public.discounts d
     where d.active and (d.customer_group is null or d.customer_group = (select customer_group from public.customers where id = p_customer)) and d.starts_on <= app.today() and (d.ends_on is null or d.ends_on >= app.today())
       and (d.applies_to = 'all'
@@ -101,7 +116,7 @@ declare
   man numeric := coalesce((p->>'discount')::numeric, 0);
   cp public.coupons; cp_amt numeric := 0; eligible numeric := 0; cust uuid := nullif(p->>'customer_id','')::uuid;
   run numeric := 0; prev numeric := 0; erun numeric := 0; eprev numeric := 0; v numeric; share numeric; base numeric; tx numeric; rate numeric;
-  out_lines jsonb := '[]'; can_edit boolean := app.has_perm('sales.discount');
+  out_lines jsonb := '[]'; can_edit boolean := app.has_perm('sales.discount'); rnd numeric := (select round_to from public.settings where id = 1); off_ numeric := 0;
 begin
   if jsonb_typeof(p->'items') is distinct from 'array' or jsonb_array_length(p->'items') = 0 then raise exception 'Add at least one product.'; end if;
   if man < 0 then raise exception 'Discount cannot be negative.'; end if;
@@ -170,14 +185,15 @@ begin
       s_tax := s_tax + tx; s_total := s_total + base + tx;
     end if;
   end loop;
-  return jsonb_build_object('lines', out_lines, 'gross', s_gross, 'item_discount', s_disc, 'discount', man, 'coupon_id', cp.id,
+  if rnd > 0 then off_ := round(s_total / rnd) * rnd - s_total; s_total := s_total + off_; end if;
+  return jsonb_build_object('lines', out_lines, 'round_off', off_, 'gross', s_gross, 'item_discount', s_disc, 'discount', man, 'coupon_id', cp.id,
     'coupon_code', cp.code, 'coupon_discount', cp_amt, 'tax', s_tax, 'total', s_total);
 end $$;
 
 -- Takes a payment for a sale or pays a supplier. Caller checks permission.
 create function app.pay(p_sale uuid, p_purchase uuid, p jsonb) returns numeric
 language plpgsql security definer set search_path = '' as $$
-declare s public.sales; b public.purchases; a public.accounts; g public.gift_cards; due numeric; amt numeric; d date := coalesce(nullif(p->>'paid_on','')::date, app.today()); pid uuid; gcode text := nullif(upper(btrim(p->>'gift_card_code')),'');
+declare s public.sales; b public.purchases; a public.accounts; g public.gift_cards; due numeric; amt numeric; d date := coalesce(nullif(p->>'paid_on','')::date, app.today()); pid uuid; gcode text := nullif(upper(btrim(p->>'gift_card_code')),''); pts int; lv numeric;
 begin
   if p_sale is not null then
     select * into s from public.sales where id = p_sale for update;
@@ -203,6 +219,16 @@ begin
     values ('in', p_sale, g.id, 'Gift card', amt, g.code, d, auth.uid()) returning id into pid;
     perform app.post(d, 'payment', 'sale', p_sale, 'Gift card payment ' || s.number, jsonb_build_array(
       jsonb_build_object('a', app.acct('gift_cards'), 'd', amt), jsonb_build_object('a', app.acct('receivable'), 'c', amt)));
+  elsif coalesce((p->>'points')::boolean, false) then
+    if p_sale is null or s.customer_id is null then raise exception 'Points belong to a customer. Choose one first.'; end if;
+    select loyalty_value into lv from public.settings where id = 1 and loyalty_spend > 0;
+    if not found then raise exception 'Loyalty points are switched off.'; end if;
+    perform 1 from public.customers where id = s.customer_id for update;
+    pts := ceil(amt / lv);
+    if pts > (select coalesce(sum(points), 0) from public.loyalty_entries where customer_id = s.customer_id) then raise exception 'This customer does not have enough points.'; end if;
+    insert into public.loyalty_entries(customer_id, sale_id, points, note) values (s.customer_id, p_sale, -pts, 'Used on ' || s.number);
+    insert into public.payments(direction, sale_id, points, method, amount, paid_on, created_by) values ('in', p_sale, pts, 'Points', amt, d, auth.uid()) returning id into pid;
+    perform app.post(d, 'payment', 'sale', p_sale, 'Paid with points ' || s.number, jsonb_build_array(jsonb_build_object('a', app.acct('loyalty'), 'd', amt), jsonb_build_object('a', app.acct('receivable'), 'c', amt)));
   else
     select * into a from public.accounts where id = nullif(p->>'account_id','')::uuid and money_kind is not null and active;
     if not found then raise exception 'Choose how it is paid.'; end if;
@@ -244,6 +270,7 @@ declare first_user boolean;
 begin
   perform pg_advisory_xact_lock(727001);
   select not exists (select 1 from public.profiles) into first_user;
+  if not first_user and not (select signup_open from public.settings where id = 1) then raise exception 'New accounts are closed. Ask an admin.'; end if;
   insert into public.profiles(id, full_name, email, role_id, status)
   values (new.id, coalesce(nullif(btrim(new.raw_user_meta_data->>'full_name'), ''), split_part(new.email, '@', 1)), new.email,
     case when first_user then (select id from public.roles where permissions @> array['*'] order by created_at limit 1) end,
@@ -311,7 +338,25 @@ begin
   return null;
 end $$;
 do $$ declare t text; begin
-  foreach t in array array['products','categories','brands','customers','suppliers','warehouses','stores','sales','sale_returns','quotations','purchases','purchase_returns','stock_adjustments','stock_transfers','coupons','gift_cards','discounts','finance_entries','money_transfers','accounts','employees','leaves','payroll','roles','profiles','settings','taxes'] loop
+  foreach t in array array['products','categories','brands','customers','suppliers','warehouses','stores','sales','sale_returns','quotations','purchases','purchase_returns','stock_adjustments','stock_transfers','coupons','gift_cards','discounts','finance_entries','money_transfers','accounts','employees','leaves','payroll','roles','settings','taxes','warranties','discount_plans','sales_targets','custom_fields','currencies','banned_ips'] loop
     execute format('create trigger audit after insert or update or delete on public.%I for each row execute function app.audit()', t);
   end loop;
 end $$;
+create trigger audit after insert or delete or update of full_name, email, phone, role_id, store_id, status on public.profiles for each row execute function app.audit();
+
+create function app.on_settings() returns trigger language plpgsql security definer set search_path = '' as $$
+declare v text;
+begin
+  for v in select value from jsonb_each_text(new.prefixes) loop if v <> '' and v !~ '^[A-Z0-9]{1,6}$' then raise exception 'A prefix can have up to 6 capital letters and numbers.'; end if; end loop;
+  if exists (select 1 from (select coalesce(nullif(new.prefixes->>k, ''), k) x from unnest(array['EXP','INC']) k) q group by x having count(*) > 1) then raise exception 'Expenses and income need different prefixes.'; end if;
+  if (new.show_payment_qr or new.shop_upi) and new.shop_upi and new.upi_id is null then raise exception 'Enter your UPI ID to take UPI in the online shop.'; end if;
+  if new.shop_enabled and not (new.shop_cod or new.shop_upi) then raise exception 'Choose at least one way to pay in the online shop.'; end if;
+  return new;
+end $$;
+create trigger settings_check before insert or update on public.settings for each row execute function app.on_settings();
+create function app.on_ban() returns trigger language plpgsql security definer set search_path = '' as $$
+begin
+  if new.address >>= app.my_ip() then raise exception 'That is the address you are using now. Blocking it would lock you out.'; end if;
+  return new;
+end $$;
+create trigger ban_check before insert or update on public.banned_ips for each row execute function app.on_ban();

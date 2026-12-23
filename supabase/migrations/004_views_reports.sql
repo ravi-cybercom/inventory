@@ -4,11 +4,11 @@ create view public.v_categories with (security_invoker = on) as
 create view public.v_brands with (security_invoker = on) as
   select b.*, (select count(*) from public.products x where x.brand_id = b.id)::int as products from public.brands b;
 create view public.v_products with (security_invoker = on) as
-  select p.*, coalesce(c.name,'') as category_name, coalesce(pc.name,'') as parent_category_name, coalesce(b.name,'') as brand_name, u.short_name as unit, t.name as tax_name, coalesce(t.rate,0) as tax_rate,
+  select p.*, coalesce(c.name,'') as category_name, coalesce(pc.name,'') as parent_category_name, coalesce(b.name,'') as brand_name, u.short_name as unit, wa.name as warranty_name, wa.duration as warranty_duration, wa.period as warranty_period, t.name as tax_name, coalesce(t.rate,0) as tax_rate,
     coalesce(s.qty,0) as stock, coalesce(s.qty,0) <= p.min_qty as low_stock, p.name || coalesce(' - ' || p.variant_label,'') as full_name,
     lower(concat_ws(' ', p.name, p.variant_label, p.sku, p.barcode, array_to_string(p.tags,' '))) as search
   from public.products p left join public.categories c on c.id = p.category_id left join public.categories pc on pc.id = c.parent_id left join public.brands b on b.id = p.brand_id
-  left join public.units u on u.id = p.unit_id left join public.taxes t on t.id = p.tax_id
+  left join public.units u on u.id = p.unit_id left join public.taxes t on t.id = p.tax_id left join public.warranties wa on wa.id = p.warranty_id
   left join (select product_id, sum(qty) qty from public.stock_levels group by 1) s on s.product_id = p.id;
 create view public.v_stock with (security_invoker = on) as
   select s.product_id || ':' || s.warehouse_id as id, s.product_id, s.warehouse_id, s.qty, w.name as warehouse_name, p.full_name as product_name, p.sku, p.category_name, p.unit, p.min_qty, p.cost_price, p.image_url, round(s.qty * p.cost_price,2) as value, p.search
@@ -46,7 +46,7 @@ create view public.v_purchase_returns with (security_invoker = on) as
   select r.*, b.number as purchase_number, s.name as supplier_name, u.full_name as user_name, lower(r.number || ' ' || b.number || ' ' || s.name) as search
   from public.purchase_returns r join public.purchases b on b.id = r.purchase_id join public.suppliers s on s.id = b.supplier_id left join public.profiles u on u.id = r.created_by;
 create view public.v_customers with (security_invoker = on) as
-  select c.*, coalesce(x.orders,0)::int as orders, coalesce(x.spent,0) as spent, coalesce(x.due,0) as due, lower(concat_ws(' ', c.name, c.phone, c.email, c.city)) as search
+  select c.*, coalesce(x.orders,0)::int as orders, coalesce(x.spent,0) as spent, coalesce(x.due,0) as due, coalesce((select sum(points) from public.loyalty_entries l where l.customer_id = c.id),0)::int as points, lower(concat_ws(' ', c.name, c.phone, c.email, c.city)) as search
   from public.customers c left join (select customer_id, count(*) orders, sum(total-returned) spent, sum(total-returned-paid) due from public.sales where status <> 'void' group by 1) x on x.customer_id = c.id;
 create view public.v_suppliers with (security_invoker = on) as
   select c.*, coalesce(x.orders,0)::int as orders, coalesce(x.bought,0) as bought, coalesce(x.due,0) as due, lower(concat_ws(' ', c.name, c.contact_name, c.phone, c.email)) as search
