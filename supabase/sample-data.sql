@@ -57,10 +57,12 @@ begin
   end loop;
   -- a busy yesterday and today, for the sales dashboard
   for i in 1..16 loop
-    d := current_date - (i % 2); select p.id into r from public.products p join public.stock_levels l on l.product_id = p.id and l.warehouse_id = wh where l.qty > 6 order by md5(p.id::text || i) limit 1; continue when not found;
+    d := current_date - (i <= 8)::int; select p.id into r from public.products p join public.stock_levels l on l.product_id = p.id and l.warehouse_id = wh where l.qty > 6 order by md5(p.id::text || i) limit 1; continue when not found;
     s := public.create_sale(jsonb_build_object('warehouse_id', wh, 'items', jsonb_build_array(jsonb_build_object('product_id', r.id, 'qty', 1 + i % 2)), 'payments', jsonb_build_array(jsonb_build_object('account_id', case when i % 3 = 0 then cash else upi end, 'settle', true)), 'sale_date', d, 'source', case when i % 5 = 0 then 'invoice' else 'pos' end));
     update public.sales set created_at = least((d + make_interval(hours => 9 + (i * 5) % 11, mins => i * 3)) at time zone 'Asia/Kolkata', now() - make_interval(mins => i)), store_id = case when i % 4 = 0 then (select id from public.stores where name = 'Market Road branch') else store_id end where id = (s->>'id')::uuid;
   end loop;
+  -- within a day, a later number is a later sale
+  update public.sales s set created_at = y.at from (select id, row_number() over (partition by sale_date order by number) n, sale_date from public.sales) x join (select created_at as at, row_number() over (partition by sale_date order by created_at) n, sale_date from public.sales) y using (sale_date, n) where s.id = x.id;
   for r in select id, sale_id from public.sale_items where qty = 1 order by id limit 3 loop perform public.return_sale(jsonb_build_object('sale_id', r.sale_id, 'account_id', cash, 'reason', 'Changed mind', 'items', jsonb_build_array(jsonb_build_object('sale_item_id', r.id, 'qty', 1)))); end loop;
   for i in 0..4 loop
     d := (date_trunc('month', current_date) - make_interval(months => i))::date;

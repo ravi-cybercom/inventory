@@ -577,4 +577,5 @@ Popular tags|लोकप्रिय टैग|وسوم شائعة|Etiquetas po
 The last 14 days|पिछले 14 दिन|آخر 14 يومًا|Los últimos 14 días|Les 14 derniers jours|Die letzten 14 Tage
 Net sales|शुद्ध बिक्री|صافي المبيعات|Ventas netas|Ventes nettes|Nettoumsatz
 Net sales by day|दिन के अनुसार शुद्ध बिक्री|صافي المبيعات حسب اليوم|Ventas netas por día|Ventes nettes par jour|Nettoumsatz je Tag
+My own words|मेरे अपने शब्द|كلماتي الخاصة|Mis propias palabras|Mes propres mots|Eigene Worte
 `
