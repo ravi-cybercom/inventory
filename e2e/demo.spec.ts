@@ -36,7 +36,7 @@ test('the test shop works without Supabase', async ({ page }) => {
   // wrong password, and the way to Supabase
   await go(page, '/connect'); await expect(page.getByRole('heading', { name: 'Connect your database' })).toBeVisible(); await page.getByRole('link', { name: 'Back to the test shop' }).click()
   // start again
-  await page.getByRole('button', { name: 'Fresh data' }).click(); await page.getByRole('button', { name: 'Start again' }).click(); await expect(page.getByRole('combobox', { name: 'Work as' })).toHaveText('Admin', { timeout: 60000 }); await go(page, '/sales'); await expect(page.getByText(number)).toHaveCount(0)
+  await page.getByRole('button', { name: 'Fresh data' }).click(); await page.getByRole('button', { name: 'Start again' }).click(); await expect(page.getByRole('combobox', { name: 'Work as' })).toHaveText('Admin', { timeout: 60000 }); await go(page, '/apps/files'); await expect(page.getByRole('heading', { name: 'File manager' })).toBeVisible(); await expect(page.getByText('price list.txt')).toHaveCount(0)
   expect(bad).toEqual([])
 })
 

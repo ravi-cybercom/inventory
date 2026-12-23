@@ -8,7 +8,7 @@ export const open = () => db ??= PGliteWorker.create(new Worker(new URL('./worke
 
 /** One job at a time over all tabs. The browser gives the lock back when a tab is closed, so a closed tab can never leave the others waiting.
     When the tab that held the database closes, another one takes over and the job is done again there. */
-const alone = <T,>(f: (d: PGliteWorker) => Promise<T>): Promise<T> => { const go = async () => { const d = await open(); try { return await f(d) } catch (e: any) { if (/^Leader changed/.test(e?.message)) return f(d); throw e } }; return navigator.locks ? navigator.locks.request('test-shop-work', go) as Promise<T> : go() }
+const alone = <T,>(f: (d: PGliteWorker) => Promise<T>): Promise<T> => { const go = async () => { const d = await open(); for (let n = 0; ; n++) try { return await f(d) } catch (e: any) { if (n > 5 || !/^Leader changed/.test(e?.message)) throw e; await new Promise(r => setTimeout(r, 100)) } }; return navigator.locks ? navigator.locks.request('test-shop-work', go) as Promise<T> : go() }
 
 class Fail extends Error { constructor(public status: number, public code: string, message: string) { super(message) } }
 const id = (n: string) => `"${n.replace(/"/g, '')}"`
