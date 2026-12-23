@@ -26,7 +26,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const uid = session?.user.id
   const info = useRpc<Row>('site_info')
   // Two-step sign-in: the database refuses everything until the code is given, so ask for it first
-  const level = useQuery({ queryKey: ['level', session?.access_token], queryFn: async () => (await supabase.auth.mfa.getAuthenticatorAssuranceLevel()).data ?? null, enabled: !!uid })
+  const level = useQuery({ queryKey: ['level', uid, session?.access_token], placeholderData: (old: any, q: any) => q?.queryKey[1] === uid ? old : undefined, queryFn: async () => (await supabase.auth.mfa.getAuthenticatorAssuranceLevel()).data ?? null, enabled: !!uid })
   const needCode = level.data?.nextLevel === 'aal2' && level.data.currentLevel !== 'aal2'
   const me = useQuery({ queryKey: ['me', uid], queryFn: () => rpc<Me | null>('my_access'), enabled: !!uid })
   const active = me.data?.status === 'active', perms = me.data?.permissions ?? []
