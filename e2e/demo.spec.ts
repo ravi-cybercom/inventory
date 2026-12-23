@@ -9,7 +9,13 @@ test.afterAll(() => { server.close() })
 const shot = (p: Page, n: string, full = false) => p.screenshot({ path: `screens/demo-${n}.jpg`, type: 'jpeg', quality: 72, fullPage: full })
 const quiet = async (p: Page) => { await expect(p.getByRole('status').filter({ hasText: 'Loading' })).toHaveCount(0, { timeout: 20000 }) }
 const go = async (p: Page, path: string) => { await p.evaluate(x => { location.hash = '#' + x }, path); await p.waitForTimeout(250); await quiet(p) }
-const watch = (p: Page) => { const bad: string[] = []; p.on('pageerror', e => bad.push(String(e))); p.on('console', m => { if (m.type() === 'error') bad.push(m.text()) }); return bad }
+/** Everything that goes wrong on a page, with where it was. The two files that only the bare first page misses don't count: that is how it finds the built copy. */
+const watch = (p: Page) => {
+  const bad: string[] = [], put = (x: string) => bad.push(`${p.url().split('#')[1] ?? '-'}: ${x}`)
+  p.on('pageerror', e => put(`${e} ${(e as any).errno ?? ''} ${e.stack ?? ''}`))
+  p.on('console', async m => { const at = m.location().url; if (m.type() !== 'error' || (/404/.test(m.text()) && !at.includes('/site/'))) return; const n = bad.length; put(`${m.text()} (${at})`); const more = await m.args()[0]?.evaluate((e: any) => `${e?.errno ?? ''} ${e?.node?.name ?? ''} ${e?.stack ?? ''}`).catch(() => ''); if (more) bad[n] += ` ${more}` })
+  return bad
+}
 const PAGES = ['/', '/dashboard/admin', '/dashboard/sales', '/pos', '/pos/orders', '/products', '/barcodes', '/categories', '/stock', '/stock/adjustments', '/stock/transfers', '/stock/history', '/sales', '/sales/new', '/quotations', '/sales/returns', '/online-orders', '/deliveries', '/leaderboard', '/refunds/requests', '/warehouses', '/website/cities', '/reports/performance', '/coupons', '/gift-cards', '/purchases', '/purchases/new', '/finance/expenses', '/finance/accounts', '/finance/balance-sheet', '/finance/profit-loss', '/finance/cash-flow', '/people/customers', '/people/suppliers', '/my-attendance', '/hr/employees', '/hr/attendance', '/hr/leaves', '/hr/payroll', '/reports/sales', '/reports/inventory', '/apps/chat', '/apps/calendar', '/apps/todo', '/apps/files', '/apps/projects', '/apps/feed', '/apps/mail', '/apps/calls', '/website/blog', '/website/reviews', '/warranties/sold', '/targets', '/clients', '/clients/subscriptions', '/users', '/roles', '/settings', '/settings/access', '/settings/storage', '/profile', '/site', '/site/shop', '/site/prices']
 
 test('the test shop works without Supabase', async ({ page }) => {
