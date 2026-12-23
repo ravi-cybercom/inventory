@@ -4,7 +4,8 @@ import { useAuth } from './lib/auth'
 import { configured } from './lib/supabase'
 import { Empty, Spinner } from './components/ui'
 import Layout from './components/Layout'
-import { Code, Locked, Login, Maintenance, NewPassword, Setup, Waiting } from './pages/Auth'
+import { Code, Locked, Login, Maintenance, NewPassword, Waiting } from './pages/Auth'
+import Setup from './pages/Setup'
 import { useLang } from './lib/i18n'
 
 const pick = <M,>(load: () => Promise<M>, name: keyof M) => lazy(async () => ({ default: (await load())[name] as ComponentType<any> }))

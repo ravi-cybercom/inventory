@@ -30,6 +30,8 @@ jobs:
       - run: npm test
       - name: setup.sql matches the migrations
         run: bash scripts/build-setup.sh && git diff --exit-code supabase/setup.sql
+      - name: site/ is built from this code
+        run: npm run build:site -- check
   real-supabase:
     runs-on: ubuntu-latest
     permissions:

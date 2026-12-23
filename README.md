@@ -24,7 +24,8 @@ Then open Settings and fill in the shop's name, address, tax number and logo.
 
 `npm run build` makes a `dist` folder that any static host can serve.
 
-- **GitHub Pages:** in this repository, set Settings, Pages, Source to "GitHub Actions". Under Settings, Secrets and variables, Actions, Variables, add `VITE_SUPABASE_URL` and `VITE_SUPABASE_KEY`. Then run the "Put online" workflow from the Actions tab.
+- **GitHub Pages, from the main branch:** nothing to build. Pages opens the ready copy in `site/`. Put the Project URL and the publishable key into [`public/config.js`](public/config.js) and commit; the page itself shows each step until that is done. After changing code, run `npm run build:site` and commit `site/` too.
+- **GitHub Pages, from Actions:** set Settings, Pages, Source to "GitHub Actions". Under Settings, Secrets and variables, Actions, Variables, add `VITE_SUPABASE_URL` and `VITE_SUPABASE_KEY`. Then run the "Put online" workflow from the Actions tab.
 - **Vercel, Netlify or Cloudflare Pages:** build command `npm run build`, output folder `dist`, and the same two variables.
 
 Afterwards, put the live address in Supabase as the Site URL (step 3). Calls and the camera scanner need an `https` address.
