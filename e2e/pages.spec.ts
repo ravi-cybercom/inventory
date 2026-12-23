@@ -8,7 +8,7 @@ test.beforeAll(async () => { server = createServer(async (q, r) => { let p = new
 test.afterAll(() => { server.close() })
 test('GitHub Pages opens the setup page, checks the project and then the sign-in', async ({ page }) => {
   const url = process.env.VITE_SUPABASE_URL!, key = process.env.VITE_SUPABASE_KEY!
-  config = `window.SHOP = { url: '', key: '' }`; await page.goto(home); await expect(page.getByRole('heading', { name: 'Connect your database' })).toBeVisible(); expect(page.url()).toContain('/inventory/site/')
+  config = `window.SHOP = { url: '', key: '' }`; await page.goto(home); await expect(page.getByText('This is a test shop.')).toBeVisible({ timeout: 90000 }); expect(page.url()).toContain('/inventory/site/'); await page.getByRole('link', { name: 'Connect Supabase' }).click(); await expect(page.getByRole('heading', { name: 'Connect your database' })).toBeVisible()
   await page.screenshot({ path: 'screens/setup.jpg', type: 'jpeg', quality: 72, fullPage: true })
   await page.getByLabel('Project address (URL)').fill(url); await page.getByLabel('Publishable key').fill('sb_secret_abcdefghijk'); await page.getByRole('button', { name: 'Check' }).click(); await expect(page.getByText('That is the secret key')).toBeVisible()
   await page.getByLabel('Publishable key').fill(key); await page.getByRole('button', { name: 'Check' }).click(); await expect(page.getByTestId('config')).toContainText(url); await page.screenshot({ path: 'screens/setup-done.jpg', type: 'jpeg', quality: 72, fullPage: true })

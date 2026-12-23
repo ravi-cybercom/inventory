@@ -1,7 +1,8 @@
 import { lazy, Suspense, useEffect, type ComponentType, type ReactElement } from 'react'
 import { HashRouter, Link, Navigate, Route, Routes, useLocation } from 'react-router'
 import { useAuth } from './lib/auth'
-import { configured } from './lib/supabase'
+import { configured, demo } from './lib/supabase'
+import { DemoGate } from './demo/ui'
 import { Empty, Spinner } from './components/ui'
 import Layout from './components/Layout'
 import { Code, Locked, Login, Maintenance, NewPassword, Waiting } from './pages/Auth'
@@ -39,6 +40,7 @@ function Guard({ perms, children }: { perms?: string[]; children: ReactElement }
 function Home() { const { can } = useAuth(); return can('dashboard.view') ? <Dashboard kind="overview" /> : <Navigate replace to={can('pos.use') ? '/pos' : can('sales.view') ? '/sales' : can('products.view') ? '/products' : can('hr.view') ? '/hr/employees' : can('delivery.view') ? '/deliveries' : '/my-attendance'} /> }
 function Shell() {
   const { session, me, loading, recovering, error, needCode, locked, closed } = useAuth(); const at = useLocation(); useEffect(() => { document.documentElement.dataset.path = at.pathname }, [at.pathname]); const wait = <Suspense fallback={<Spinner />}>{null}</Suspense>
+  if (demo && at.pathname === '/connect') return <Setup />
   if (at.pathname.startsWith('/site')) return <Suspense fallback={<Spinner />}><Routes><Route path="/site" element={<Site />}><Route index element={<SH />} /><Route path="shop" element={<SS />} /><Route path="shop/:id" element={<SPr />} /><Route path="prices" element={<SPk />} /><Route path="blog" element={<SB />} /><Route path="blog/:slug" element={<SPo />} /><Route path="page/:slug" element={<SPg />} /><Route path="faq" element={<SF />} /><Route path="*" element={<Empty>This page does not exist.</Empty>} /></Route></Routes></Suspense>
   if (loading) return <><Spinner />{wait}</>
   if (!session) return <Login />
@@ -49,4 +51,4 @@ function Shell() {
   if (locked) return <Locked />
   return <Suspense fallback={<Spinner />}><Routes><Route element={<Suspense fallback={<Spinner />}><Layout /></Suspense>}><Route index element={<Home />} />{ROUTES.map(([path, e, perms]) => <Route key={path} path={path} element={<Suspense fallback={<Spinner />}><Guard perms={perms}>{e}</Guard></Suspense>} />)}<Route path="*" element={<Empty>This page does not exist. <Link className="text-brand" to="/">Go to the start</Link></Empty>} /></Route></Routes></Suspense>
 }
-export default function App() { const lang = useLang(); return !configured ? <Setup /> : <HashRouter key={lang}><Shell /></HashRouter> }
+export default function App() { const lang = useLang(); return !configured && !demo ? <Setup /> : <DemoGate><HashRouter key={lang}><Shell /></HashRouter></DemoGate> }

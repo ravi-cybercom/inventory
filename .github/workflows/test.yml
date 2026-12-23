@@ -28,6 +28,7 @@ jobs:
       - run: npm run build
       - run: npm run test:db
       - run: npm test
+      - run: npm run test:demo
       - name: setup.sql matches the migrations
         run: bash scripts/build-setup.sh && git diff --exit-code supabase/setup.sql
       - name: site/ is built from this code

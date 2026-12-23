@@ -47,3 +47,5 @@ export function inWords(v: any): string {
   const unit = currency === 'INR' ? 'Rupees' : currency
   return `${say(whole) || 'Zero'} ${unit}${part ? ` and ${below(part)} ${currency === 'INR' ? 'Paise' : 'cents'}` : ''} only`
 }
+/** A short "when" for lists: the time today, "Yesterday", or the date */
+export const ago = (v?: string | null) => { if (!v) return '-'; const d = dayOf(v); return d === today() ? time(v) : d === addDays(today(), -1) ? 'Yesterday' : shapeDate(d) }

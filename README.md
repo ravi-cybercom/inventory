@@ -2,6 +2,22 @@
 
 A full shop system: products and stock, a sales counter, invoices, purchases, accounts, staff, reports, team apps, a public website with an online shop, and settings for all of it. It runs as a static site on top of [Supabase](https://supabase.com), which holds the database, sign-in and files.
 
+## Try it first, without Supabase
+
+Until a Supabase project is connected, the site opens as a **test shop**: the whole site and its real database code run inside your browser, filled with made-up products, sales and staff up to today. Press a person on the sign-in page, or use these:
+
+| Role | Email | Password |
+| --- | --- | --- |
+| Admin | admin@example.com | demo1234 |
+| Manager | manager@example.com | demo1234 |
+| Cashier | cashier@example.com | demo1234 |
+| Store keeper | stock@example.com | demo1234 |
+| Accountant | accounts@example.com | demo1234 |
+| HR | hr@example.com | demo1234 |
+| Delivery staff | delivery@example.com | demo1234 |
+
+The bar on top lets you work as someone else or start again with fresh data. Everything you change stays in that one browser: other people and devices do not see it, no mail goes out and Google sign-in is off. The test shop disappears by itself once Supabase is connected, and none of these sign-ins exist there.
+
 ## Set it up
 
 1. **Make a Supabase project.** Pick a region near you and keep the database password somewhere safe.
@@ -17,6 +33,8 @@ A full shop system: products and stock, a sales counter, invoices, purchases, ac
 
 6. **Create your account on the site right away.** Whoever signs up first becomes the admin, so do this before you share the address. Everyone after that waits until an admin approves them and gives them a role.
 7. **Optional: sample data.** To look around with made-up products and sales, run [`supabase/sample-data.sql`](supabase/sample-data.sql) in the SQL Editor after step 6. Do this on a trial project, because the made-up records are not easy to take out again.
+
+Installed before 23 December 2026? Run [`supabase/migrations/008_extras.sql`](supabase/migrations/008_extras.sql) once in the SQL Editor.
 
 Then open Settings and fill in the shop's name, address, tax number and logo.
 

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Check, Copy, ExternalLink } from 'lucide-react'
 import { Button, ErrorBox, Field } from '../components/ui'
-import { isSecret, secretUsed } from '../lib/supabase'
+import { demo, isSecret, secretUsed } from '../lib/supabase'
 
 /** On GitHub Pages the address holds the owner and the repository, so the page can link to the right files. */
 const repo = () => { const m = /^([^.]+)\.github\.io$/.exec(location.hostname); const name = location.pathname.split('/')[1]; return m && name ? `https://github.com/${m[1]}/${name}` : '' }
@@ -24,7 +24,7 @@ export default function Setup() {
   const text = `window.SHOP = {\n  url: ${JSON.stringify(u)},\n  key: ${JSON.stringify(k)},\n}\n`
   const check = async () => { setBusy(true); setBad(''); setOk(false); setCopied(false); try { await tryProject(u, k); setOk(true) } catch (e) { setBad(e) } finally { setBusy(false) } }
   const link = (to: string, label: string) => <a className="text-brand inline-flex items-center gap-1" href={to} target="_blank" rel="noreferrer">{label}<ExternalLink size={13} /></a>
-  return <div className="min-h-screen grid place-items-center p-4 sm:p-6"><div className="card p-6 sm:p-8 max-w-2xl w-full"><h1 className="text-2xl font-semibold mb-1">Connect your database</h1><p className="text-dim mb-6">The site is online. It needs your Supabase project to hold your products, sales and sign-ins.</p>
+  return <div className="min-h-screen grid place-items-center p-4 sm:p-6"><div className="card p-6 sm:p-8 max-w-2xl w-full"><h1 className="text-2xl font-semibold mb-1">Connect your database</h1><p className="text-dim mb-6">{demo ? 'The test shop keeps its data in this browser only. Your Supabase project holds the real products, sales and sign-ins, for everyone who works with you.' : 'The site is online. It needs your Supabase project to hold your products, sales and sign-ins.'}</p>{demo && <a className="text-brand inline-block mb-5" href="#/">Back to the test shop</a>}
     <ol className="space-y-5 [counter-reset:s] [&>li]:[counter-increment:s] [&>li]:relative [&>li]:ps-11 [&>li]:before:content-[counter(s)] [&>li]:before:absolute [&>li]:before:start-0 [&>li]:before:size-7 [&>li]:before:grid [&>li]:before:place-items-center [&>li]:before:rounded-full [&>li]:before:bg-brand-soft [&>li]:before:text-brand [&>li]:before:font-semibold">
       <li><p className="font-medium">Make a project</p><p className="text-dim">Go to {link('https://supabase.com/dashboard', 'supabase.com')} and press New project. The free plan is enough to start.</p></li>
       <li><p className="font-medium">Put the database in</p><p className="text-dim">Copy everything in {r ? link(`${r}/blob/main/supabase/setup.sql`, 'setup.sql') : <code>supabase/setup.sql</code>}, paste it into the SQL Editor of the project and press Run once.</p></li>
