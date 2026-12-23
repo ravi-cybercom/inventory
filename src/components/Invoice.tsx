@@ -2,10 +2,11 @@ import { useAuth } from '../lib/auth'
 import { useAll, type Row } from '../lib/api'
 import { date, inWords, money, moneyIn, qty, stamp } from '../lib/format'
 import { Barcode } from '../pages/Products'
+import { r2, taxRows } from '../lib/pricing'
 import { UpiCode } from './Upi'
 import { cx } from './ui'
 
-const sums = (s: Row): [string, any][] => ([['Subtotal', s.gross], ['Item discounts', -s.item_discount], ['Extra discount', -s.order_discount], [`Coupon ${s.coupon_code ?? ''}`, -s.coupon_discount], ['Tax', s.tax], ['Rounding', s.round_off], ['Delivery', s.shipping]] as [string, any][]).filter(([k, v]) => k === 'Subtotal' || Number(v))
+const sums = (s: Row): [string, any][] => ([['Subtotal', s.gross], ['Item discounts', -s.item_discount], ['Extra discount', -s.order_discount], [`Coupon ${s.coupon_code ?? ''}`, -s.coupon_discount], ...taxRows(r2(s.gross - s.item_discount - s.order_discount - s.coupon_discount), Number(s.tax), r2(s.total - s.round_off - s.shipping)), ['Rounding', s.round_off], ['Delivery', s.shipping]] as [string, any][]).filter(([k, v]) => k === 'Subtotal' || Number(v))
 const Row$ = ({ k, v, strong }: { k: string; v: string; strong?: boolean }) => <div className={cx('flex justify-between gap-6', strong && 'font-semibold')}><dt className={strong ? '' : 'text-dim'}>{k}</dt><dd className="tabular-nums">{v}</dd></div>
 const canUpi = (s: Row, set: Row) => set.show_payment_qr && set.upi_id && set.currency_code === 'INR' && s.status !== 'void' && Number(s.due) > 0
 

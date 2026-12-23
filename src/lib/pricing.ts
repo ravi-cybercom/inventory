@@ -20,3 +20,5 @@ export function priceCart(lines: Pick<CartLine, 'qty' | 'unit_price' | 'discount
   const full = roundTo > 0 ? r2(Math.round(Number((total / roundTo).toPrecision(14))) * roundTo) : total
   return { gross, item_discount: item, discount: man, coupon_discount: 0, tax, round_off: r2(full - total), total: full, lines: out }
 }
+/** Tax that comes on top of the prices, and tax that is already in them. Shown apart, so the lines above a total always add up. */
+export const taxRows = (before: number, tax: number, total: number): [string, number][] => { const added = r2(total - before), inside = r2(tax - added); return ([['Tax', added], ['Tax, already in the prices', inside]] as [string, number][]).filter(([, v]) => v) }

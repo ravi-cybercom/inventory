@@ -5,7 +5,8 @@ import { rpc, save, useAction, useAll, useRpc, type Row } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import { useLook } from '../lib/look'
 import { date, money, moneyIn, qty as q3, stamp, today } from '../lib/format'
-import { priceCart, r2, type CartLine } from '../lib/pricing'
+import { t as tt } from '../lib/i18n'
+import { priceCart, r2, taxRows, type CartLine } from '../lib/pricing'
 import { Button, Card, Empty, ErrorBox, Field, Modal, Pick, SearchBox, Spinner, Thumb, cx, useDebounced, useSay } from '../components/ui'
 import { PayModal, usePoints } from '../components/Payment'
 import { beep } from '../components/Extra'
@@ -28,6 +29,7 @@ interface Draft { lines: CartLine[]; customer: string; discount: string; coupon:
 const blank: Draft = { lines: [], customer: '', discount: '', coupon: '', note: '' }
 
 export default function Pos() {
+  useEffect(() => { document.title = tt('Point of sale') }, [])
   const { me, can, settings } = useAuth(); const look = useLook(); const lay = look.pos === 'shop' ? settings.pos_layout ?? 'grid' : look.pos; const fresh0 = { ...blank, customer: settings.pos_customer_id ?? '' }; const say = useSay(); const nav = useNavigate(); const [params, setParams] = useSearchParams()
   const storeKey = `pos-draft-${me?.id}`
   const [d, setD] = useState<Draft>(() => { try { return { ...fresh0, ...JSON.parse(sessionStorage.getItem(storeKey) ?? '{}') } } catch { return fresh0 } })
@@ -102,7 +104,7 @@ export default function Pos() {
         {d.coupon && quote.error && <ErrorBox error={quote.error} />}
         {can('sales.discount') && <div className="flex items-center justify-between gap-3"><label htmlFor="pos-disc" className="text-dim">Extra discount</label><input id="pos-disc" type="number" min={0} step="0.01" className="field w-28! text-end" placeholder="0" value={d.discount} onChange={e => setD(o => ({ ...o, discount: e.target.value }))} /></div>}
         <div><label className="flex items-center gap-2"><input type="checkbox" className="size-4 accent-[var(--brand)]" checked={!!d.delivery} onChange={e => setD(o => ({ ...o, delivery: e.target.checked }))} />Deliver this order</label>{d.delivery && <div className="grid grid-cols-[1fr_7rem] gap-2 mt-2"><input aria-label="Delivery address" className="field" placeholder="Address" value={d.address ?? ''} onChange={e => setD(o => ({ ...o, address: e.target.value }))} /><input aria-label="Delivery charge" type="number" min={0} step="0.01" className="field text-end" placeholder="Charge" value={d.shipping ?? ''} onChange={e => setD(o => ({ ...o, shipping: e.target.value }))} /></div>}</div>
-        <dl className="space-y-1">{([['Subtotal', t.gross], ['Item discounts', -t.item_discount], ['Extra discount', -local.discount], ['Coupon', -t.coupon_discount], ['Tax', t.tax], ['Rounding', t.round_off], ['Delivery', ship]] as [string, number][]).filter(([k, v]) => k === 'Subtotal' || v).map(([k, v]) => <div key={k} className="flex justify-between text-dim"><dt>{k}</dt><dd className="tabular-nums">{money(v)}</dd></div>)}<div className="flex justify-between text-lg font-semibold pt-1"><dt>Total</dt><dd className="tabular-nums" data-testid="pos-total">{money(due)}</dd></div>{other && due > 0 && <div className="flex justify-between text-dim"><dt>In {other.name}</dt><dd className="tabular-nums">{moneyIn(due / Number(other.rate), other.code)}</dd></div>}{points && <div className="flex justify-between text-dim"><dt>Points</dt><dd>{points.have}</dd></div>}</dl>
+        <dl className="space-y-1">{([['Subtotal', t.gross], ['Item discounts', -t.item_discount], ['Extra discount', -local.discount], ['Coupon', -t.coupon_discount], ...taxRows(r2(t.gross - t.item_discount - local.discount - t.coupon_discount), t.tax, r2(t.total - t.round_off)), ['Rounding', t.round_off], ['Delivery', ship]] as [string, number][]).filter(([k, v]) => k === 'Subtotal' || v).map(([k, v]) => <div key={k} className="flex justify-between text-dim"><dt>{k}</dt><dd className="tabular-nums">{money(v)}</dd></div>)}<div className="flex justify-between text-lg font-semibold pt-1"><dt>Total</dt><dd className="tabular-nums" data-testid="pos-total">{money(due)}</dd></div>{other && due > 0 && <div className="flex justify-between text-dim"><dt>In {other.name}</dt><dd className="tabular-nums">{moneyIn(due / Number(other.rate), other.code)}</dd></div>}{points && <div className="flex justify-between text-dim"><dt>Points</dt><dd>{points.have}</dd></div>}</dl>
         <div className="grid grid-cols-[auto_1fr] gap-2"><Button disabled={!d.lines.length} busy={hold.isPending} onClick={() => hold.mutate()}><PauseCircle size={16} />Hold</Button><Button kind="main" disabled={!ready} onClick={goPay}>Take payment</Button></div>
         {settings.pos_shortcuts !== false && <p className="hidden lg:block text-xs text-dim text-center">F1 search, F2 customer, F4 hold, F6 discount, F9 pay</p>}
       </div>

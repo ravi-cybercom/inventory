@@ -36,7 +36,7 @@ test('the test shop works without Supabase', async ({ page }) => {
   const two = await page.context().newPage(); const bad2 = watch(two); await two.goto(home + 'site/#/apps/chat'); await expect(two.getByRole('heading', { name: 'Chat' })).toBeVisible({ timeout: 30000 }); await two.close(); expect(bad2).toEqual([])
   // closing a tab while it is still loading must not leave this one waiting
   for (const wait of [0, 60, 250]) { const t = await page.context().newPage(); await t.goto(home + 'site/#/'); await expect(t.getByRole('navigation', { name: 'Main menu' })).toBeVisible({ timeout: 30000 }); await t.evaluate(() => { location.hash = '#/dashboard/admin' }); await t.waitForTimeout(wait); await t.close() }
-  await go(page, '/products'); await expect(page.getByText('Slim keyboard').first()).toBeVisible({ timeout: 15000 })
+  await go(page, '/products'); await expect(page.getByText('Linen kurta').first()).toBeVisible({ timeout: 15000 })
   // each person sees their own part
   for (const [who, sees] of [['Cashier', 'pos'], ['Delivery staff', 'deliveries'], ['Accountant', '']] as const) { await page.getByRole('combobox', { name: 'Work as' }).click(); await page.getByRole('option', { name: who, exact: true }).click(); await expect(page).toHaveURL(new RegExp(`#/${sees}$`), { timeout: 15000 }); await quiet(page); await page.waitForTimeout(400); await expect(page.getByRole('alert')).toHaveCount(0); await shot(page, who.split(' ')[0].toLowerCase()) }
   // wrong password, and the way to Supabase
@@ -49,7 +49,7 @@ test('the test shop works without Supabase', async ({ page }) => {
 test('when the tab that holds the test shop closes, the other tab goes on', async ({ page }) => {
   test.setTimeout(180_000); const said: string[] = []; await page.goto(home); await page.getByRole('button', { name: /Admin/ }).first().click({ timeout: 90000 }); await expect(page.getByRole('heading', { level: 1 })).toContainText('Dashboard', { timeout: 20000 })
   await go(page, '/pos'); await page.getByRole('button', { name: /^Add Slim keyboard/ }).click(); await page.getByRole('button', { name: 'Take payment' }).click(); await page.getByRole('button', { name: 'Complete sale' }).click(); await expect(page).toHaveURL(/\/sales\/.*receipt/); const number = await page.locator('.receipt').first().innerText().then(x => /INV-?\d+/.exec(x)![0])
-  const two = await page.context().newPage(); two.on('console', m => said.push(m.text())); two.on('pageerror', e => said.push(String(e))); await two.goto(home + 'site/#/products'); await expect(two.getByText('Slim keyboard').first()).toBeVisible({ timeout: 30000 }); await page.close()
+  const two = await page.context().newPage(); two.on('console', m => said.push(m.text())); two.on('pageerror', e => said.push(String(e))); await two.goto(home + 'site/#/products'); await expect(two.getByText('Linen kurta').first()).toBeVisible({ timeout: 30000 }); await page.close()
   await go(two, '/sales'); const there = await two.getByText(number).first().waitFor({ timeout: 30000 }).then(() => true, () => false)
   expect(there, `${number}\n${said.join('\n')}\n${there ? '' : await two.locator('main').innerText()}`).toBe(true)
 })
