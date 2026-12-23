@@ -8,6 +8,7 @@ import { useAuth } from '../lib/auth'
 import { download, parseCsv, toCsv } from '../lib/csv'
 import { date, money, qty, stamp } from '../lib/format'
 import { Badge, Button, Card, Empty, ErrorBox, Field, LinkButton, Page, Pick, Select, Spinner, Table, Thumb, cx, useSay } from '../components/ui'
+import { DateInput } from '../components/DateInput'
 import { ProductAdder, RemoveLine } from '../components/Lines'
 import { cleanCustom, CustomFields, CustomList, Gallery } from '../components/Extra'
 
@@ -23,7 +24,7 @@ export function ProductForm() {
   const pics = [v.image_url, ...(v.images ?? [])].filter(Boolean) as string[]
   if (src.error) return <Page title="Product" back="/products"><ErrorBox error={src.error} /></Page>
   if (!loaded) return <Spinner />
-  const text = (k: string, label: string, p: Row = {}) => <Field label={label} required={p.required} hint={p.hint} wide={p.wide}>{x => <input id={x} className="field" type={p.type ?? 'text'} min={p.type === 'number' ? 0 : undefined} step={p.type === 'number' ? p.step ?? 'any' : undefined} value={v[k] ?? ''} onChange={e => set({ [k]: e.target.value })} />}</Field>
+  const text = (k: string, label: string, p: Row = {}) => <Field label={label} required={p.required} hint={p.hint} wide={p.wide}>{x => p.type === 'date' ? <DateInput id={x} value={v[k]} onChange={d => set({ [k]: d })} /> : <input id={x} className="field" type={p.type ?? 'text'} min={p.type === 'number' ? 0 : undefined} step={p.type === 'number' ? p.step ?? 'any' : undefined} value={v[k] ?? ''} onChange={e => set({ [k]: e.target.value })} />}</Field>
   return <Page title={id ? 'Edit product' : 'Add product'} back="/products"><form noValidate onSubmit={e => { e.preventDefault(); act.mutate() }} className="grid gap-4 lg:grid-cols-[280px_1fr] items-start">
     <Card title="Pictures"><Gallery value={pics} onChange={x => set({ image_url: x[0] ?? '', images: x.slice(1) })} />{pics.length > 1 && <p className="text-xs text-dim mt-2">Press a small picture to make it the main one.</p>}</Card>
     <div className="space-y-4"><ErrorBox error={act.error} />

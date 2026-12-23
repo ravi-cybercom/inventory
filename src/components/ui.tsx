@@ -103,7 +103,7 @@ export function Modal({ title, onClose, children, footer, wide }: { title: strin
     const before = document.activeElement as HTMLElement | null
     if (!box.current?.contains(document.activeElement)) (box.current?.querySelector<HTMLElement>('input,[role=combobox],textarea') ?? box.current)?.focus()
     const key = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') { if (box.current?.querySelector('[role=combobox][aria-expanded=true]')) return; e.stopPropagation(); close.current() }
+      if (e.key === 'Escape') { if (box.current?.querySelector('[aria-haspopup][aria-expanded=true]')) return; e.stopPropagation(); close.current() }
       if (e.key === 'Tab' && box.current) {
         const all = [...box.current.querySelectorAll<HTMLElement>('a[href],button:not(:disabled),input:not(:disabled),select:not(:disabled),textarea:not(:disabled)')]
         if (!all.length) return

@@ -1,3 +1,4 @@
+import { DateInput } from './DateInput'
 import { useEffect, useState, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router'
 import { AlertTriangle, Ban, Boxes, Check, ClipboardList, Clock, Download, HandCoins, Package, PackageCheck, Pencil, Plus, Printer, Receipt, ShoppingCart, Trash2, TrendingUp, Truck, UserCheck, Users, Wallet } from 'lucide-react'
@@ -37,7 +38,7 @@ export function FormFields({ fields, v, set, isNew }: { fields: FieldDef[]; v: R
     if (f.type === 'switch') return <label key={f.key} className="flex items-center gap-2 h-10 sm:mt-6 font-medium"><input type="checkbox" className="size-4 accent-[var(--brand)]" checked={!!v[f.key]} onChange={e => on(e.target.checked)} />{t(f.label)}</label>
     if (f.type === 'custom') return <CustomFields key={f.key} module={f.module!} value={v[f.key]} onChange={on} />
     return <Field key={f.key} label={f.label} hint={f.hint} required={f.required} wide={f.wide || f.type === 'textarea'}>{id =>
-      f.type === 'month' ? <input id={id} type="month" className="field" value={String(v[f.key] ?? '').slice(0, 7)} onChange={e => on(e.target.value ? `${e.target.value}-01` : '')} /> : f.type === 'textarea' ? <textarea id={id} rows={3} className="field" value={v[f.key] ?? ''} onChange={e => on(e.target.value)} />
+      f.type === 'month' ? <DateInput id={id} kind="month" value={String(v[f.key] ?? '').slice(0, 7)} onChange={d$ => on(d$ ? `${d$}-01` : '')} /> : f.type === 'date' ? <DateInput id={id} value={v[f.key]} onChange={on} /> : f.type === 'textarea' ? <textarea id={id} rows={3} className="field" value={v[f.key] ?? ''} onChange={e => on(e.target.value)} />
         : f.type === 'select' ? <Select id={id} value={v[f.key]} onChange={on} empty={f.empty} options={(f.options ?? []).map(([value, label]) => ({ value, label }))} />
           : f.type === 'pick' ? <Pick id={id} from={f.from!} text={f.text} args={f.args} empty={f.empty} value={v[f.key]} onChange={on} />
             : f.type === 'image' ? <ImageField id={id} value={v[f.key]} onChange={on} upload={f.upload} /> : f.type === 'many' ? <MultiPick id={id} from={f.from!} text={f.text} args={f.args} value={v[f.key] ?? []} onChange={on} />
@@ -108,7 +109,7 @@ export function Resource(d: ResourceDef) {
     <Card pad={false} className="print-area">
       {(d.search || d.tabs || d.pickers || d.dateKey) && <div className="no-print flex flex-wrap items-center gap-2 p-3 border-b border-line">
         {d.tabs && <Tabs value={tab} onChange={v => { setTab(v); setPage(0) }} tabs={d.tabs.items} />}<span className="me-auto" />
-        {d.dateKey && <span className="flex items-center gap-1"><input type="date" aria-label="From date" className="field w-36" value={range.f} onChange={e => { setRange({ ...range, f: e.target.value }); setPage(0) }} /><span className="text-dim">to</span><input type="date" aria-label="To date" className="field w-36" value={range.t} onChange={e => { setRange({ ...range, t: e.target.value }); setPage(0) }} /></span>}
+        {d.dateKey && <span className="flex items-center gap-1"><DateInput label="From date" className="w-36!" value={range.f} onChange={d$ => { setRange({ ...range, f: d$ }); setPage(0) }} /><span className="text-dim">to</span><DateInput label="To date" className="w-36!" value={range.t} onChange={d$ => { setRange({ ...range, t: d$ }); setPage(0) }} /></span>}
         {d.pickers?.map(p => p.from ? <Pick key={p.key} className="w-44!" label={p.label} from={p.from} text={p.text} args={p.args} empty={p.label} value={pick[p.key]} onChange={v => { setPick({ ...pick, [p.key]: v }); setPage(0) }} /> : <Select key={p.key} className="w-44!" label={p.label} empty={p.label} value={pick[p.key]} options={(p.options ?? []).map(([value, label]) => ({ value, label }))} onChange={v => { setPick({ ...pick, [p.key]: v }); setPage(0) }} />)}
         {d.search && <SearchBox value={q} onChange={v => { setQ(v); setPage(0) }} placeholder={lang === 'en' ? `Search ${d.title.toLowerCase()}` : 'Search'} />}
       </div>}

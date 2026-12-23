@@ -1,3 +1,4 @@
+import { DateInput } from '../components/DateInput'
 import { useState, type ReactNode } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
 import { Download, Printer } from 'lucide-react'
@@ -41,8 +42,8 @@ export function useRange(f = monthStart(), t = today()) { const [r, set] = useSt
 export function RangePick({ r, only }: { r: ReturnType<typeof useRange>; only?: 'end' }) {
   const y = today().slice(0, 4), fy = Number(today().slice(5, 7)) >= 4 ? y : String(Number(y) - 1); const pm = addDays(monthStart(), -1)
   const presets: Record<string, [string, string]> = { 'Today': [today(), today()], 'This month': [monthStart(), today()], 'Last month': [pm.slice(0, 8) + '01', pm], 'This year': [`${y}-01-01`, today()], 'Financial year': [`${fy}-04-01`, today()] }; const cur = Object.entries(presets).find(([, [f, t]]) => f === r.f && t === r.t)?.[0] ?? ''
-  if (only) return <label className="flex items-center gap-2">As of<input type="date" className="field w-40!" value={r.t} onChange={e => r.set({ f: '2000-01-01', t: e.target.value })} /></label>
-  return <div className="flex flex-wrap items-center gap-2"><Select className="w-36!" label="Quick period" empty="Custom" value={cur} options={Object.keys(presets).map(k => ({ value: k, label: k }))} onChange={k => presets[k] && r.set({ f: presets[k][0], t: presets[k][1] })} /><input type="date" aria-label="From" className="field w-40!" value={r.f} onChange={e => r.set({ f: e.target.value, t: r.t })} /><span className="text-dim">to</span><input type="date" aria-label="To" className="field w-40!" value={r.t} onChange={e => r.set({ f: r.f, t: e.target.value })} /></div>
+  if (only) return <label className="flex items-center gap-2">As of<DateInput className="w-40!" value={r.t} onChange={d$ => r.set({ f: '2000-01-01', t: d$ })} /></label>
+  return <div className="flex flex-wrap items-center gap-2"><Select className="w-36!" label="Quick period" empty="Custom" value={cur} options={Object.keys(presets).map(k => ({ value: k, label: k }))} onChange={k => presets[k] && r.set({ f: presets[k][0], t: presets[k][1] })} /><DateInput label="From" className="w-40!" value={r.f} onChange={d$ => r.set({ f: d$, t: r.t })} /><span className="text-dim">to</span><DateInput label="To" className="w-40!" value={r.t} onChange={d$ => r.set({ f: r.f, t: d$ })} /></div>
 }
 export function Report() {
   const { name = '' } = useParams(); const def = DEFS[name]; const r = useRange(), [q, setQ] = useState(''); const res = useRpc<Row[]>(def?.more ? 'report_more' : 'report', { p_name: name, p_from: def?.now ? today() : r.f, p_to: def?.now ? today() : r.t }, !!def && r.ok); const { settings } = useAuth()

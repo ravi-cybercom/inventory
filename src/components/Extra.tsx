@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { FileText, ImagePlus, X } from 'lucide-react'
 import { openReceipt, uploadImage, uploadReceipt, useAll, type ListArgs, type Row } from '../lib/api'
 import { date } from '../lib/format'
+import { DateInput } from './DateInput'
 import { Button, Field, Select, cx, useSay } from './ui'
 
 /** Chooses several records from a table */
@@ -44,7 +45,7 @@ const useDefs = (m: Module) => { const q = useAll('custom_fields', { filters: [[
 export function CustomFields({ module: m, value, onChange }: { module: Module; value?: Row; onChange: (v: Row) => void }) {
   const defs = useDefs(m), v = value ?? {}; if (!defs.length) return null; const on = (k: string, x: any) => onChange({ ...v, [k]: x })
   return <>{defs.map(f => { const cur = v[f.name] ?? f.default_value ?? ''; return f.type === 'checkbox' ? <label key={f.id} className="flex items-center gap-2 h-10 sm:mt-6 font-medium"><input type="checkbox" className="size-4 accent-[var(--brand)]" checked={cur === true || cur === 'true'} onChange={e => on(f.name, e.target.checked)} />{f.name}</label>
-    : <Field key={f.id} label={f.name} required={f.required}>{id => f.type === 'select' ? <Select id={id} value={cur} empty="Choose" onChange={x => on(f.name, x)} options={(f.options as string[]).map(o => ({ value: o, label: o }))} /> : <input id={id} className="field" type={f.type} step="any" value={cur} onChange={e => on(f.name, e.target.value)} />}</Field> })}</>
+    : <Field key={f.id} label={f.name} required={f.required}>{id => f.type === 'select' ? <Select id={id} value={cur} empty="Choose" onChange={x => on(f.name, x)} options={(f.options as string[]).map(o => ({ value: o, label: o }))} /> : f.type === 'date' ? <DateInput id={id} value={cur} onChange={x => on(f.name, x)} /> : <input id={id} className="field" type={f.type} step="any" value={cur} onChange={e => on(f.name, e.target.value)} />}</Field> })}</>
 }
 /** Fills in defaults, drops empty answers and says what is missing */
 export function cleanCustom(m: Module, value?: Row): Row {

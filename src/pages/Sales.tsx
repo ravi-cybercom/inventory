@@ -1,3 +1,4 @@
+import { DateInput } from '../components/DateInput'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { Ban, FilePlus2, Printer, Receipt, Send, Truck, Undo2, Wallet } from 'lucide-react'
@@ -43,8 +44,8 @@ export function SaleForm({ kind }: { kind: 'invoice' | 'quotation' }) {
       <Card><div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
         <Field wide label="Customer" required={isQ ? false : undefined}>{x => <CustomerPick id={x} empty={isQ ? 'No customer' : 'Walk-in customer'} value={h.customer_id} onChange={v => set({ customer_id: v })} />}</Field>
         <Field label="Warehouse" required>{x => <Pick id={x} from="warehouses" args={{ filters: [['active', 'eq', true]], order: 'name' }} value={h.warehouse_id} onChange={v => set({ warehouse_id: v })} />}</Field>
-        {isQ ? <><Field label="Date">{x => <input id={x} type="date" className="field" value={h.quote_date} onChange={e => set({ quote_date: e.target.value })} />}</Field><Field label="Valid until">{x => <input id={x} type="date" className="field" value={h.valid_until} onChange={e => set({ valid_until: e.target.value })} />}</Field></>
-          : <><Field label="Sale date">{x => <input id={x} type="date" max={today()} disabled={!can('sales.manage')} className="field" value={h.sale_date} onChange={e => set({ sale_date: e.target.value })} />}</Field><Field label="Payment due by">{x => <input id={x} type="date" className="field" value={h.due_date} onChange={e => set({ due_date: e.target.value })} />}</Field></>}
+        {isQ ? <><Field label="Date">{x => <DateInput id={x} value={h.quote_date} onChange={d$ => set({ quote_date: d$ })} />}</Field><Field label="Valid until">{x => <DateInput id={x} value={h.valid_until} onChange={d$ => set({ valid_until: d$ })} />}</Field></>
+          : <><Field label="Sale date">{x => <DateInput id={x} max={today()} disabled={!can('sales.manage')} value={h.sale_date} onChange={d$ => set({ sale_date: d$ })} />}</Field><Field label="Payment due by">{x => <DateInput id={x} value={h.due_date} onChange={d$ => set({ due_date: d$ })} />}</Field></>}
       </div></Card>
       <Card title="Products"><ProductAdder local={cat.data ?? []} onAdd={p => setLines(l => l.some(x => x.product_id === p.id) ? l.map(x => x.product_id === p.id ? { ...x, qty: r2(x.qty + 1) } : x) : [...l, toLine(p)])} />
         {!lines.length ? <Empty>No products added yet.</Empty> : <div className="overflow-x-auto mt-3"><table className="tbl"><thead><tr><th>Product</th><th className="num">Qty</th><th className="num">Price</th><th className="num">Discount %</th><th className="num">Tax</th><th className="num">Total</th><th /></tr></thead>
