@@ -33,6 +33,17 @@ jobs:
         run: bash scripts/build-setup.sh && git diff --exit-code supabase/setup.sql
       - name: site/ is built from this code
         run: npm run build:site -- check
+  test-shop:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npx vite build
+      - run: npx playwright test demo
   real-supabase:
     runs-on: ubuntu-latest
     permissions:
@@ -43,7 +54,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - uses: supabase/setup-cli@v1
-        with: { version: latest }
+        with: { version: 3.8.0 } # a fixed one, because looking up the latest is refused when GitHub is busy
       - run: npm ci
       - run: supabase start -x imgproxy,edge-runtime,logflare,vector,supavisor,studio,mailpit
       - name: Browser for the tests
@@ -53,7 +64,7 @@ jobs:
           eval "$(supabase status -o env | grep -E '^(API_URL|ANON_KEY|DB_URL)=')"
           export VITE_SUPABASE_URL="$API_URL" VITE_SUPABASE_KEY="$ANON_KEY" DB_URL
           npx vite build
-          npx playwright test
+          npx playwright test pages site
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: screens, path: screens, retention-days: 7, if-no-files-found: ignore }
