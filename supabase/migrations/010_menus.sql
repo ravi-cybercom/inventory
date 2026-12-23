@@ -168,12 +168,6 @@ begin
     'items', (select jsonb_agg(jsonb_build_object('name', x->>'name', 'qty', x->'qty', 'total', x->'total')) from jsonb_array_elements(o.items) x));
 end $$;
 
--- "today" is the shop's day, not the one in London: right after midnight a post of today shows and a discount of today runs
-alter table public.discounts alter column starts_on set default app.today();
-alter table public.coupons alter column starts_on set default app.today();
-drop policy "public" on public.blog_posts;
-create policy "public" on public.blog_posts for select to anon using (status = 'published' and coalesce(published_on, app.today()) <= app.today());
-
 -- ---------- lists stay quick when there are many records ----------
 do $$ declare x text; begin
   foreach x in array array['sales(created_at desc)','sales(created_by)','sales(store_id)','sales(warehouse_id)','sales(delivery_staff_id)','payments(paid_on)','payments(account_id)','purchases(supplier_id)','purchases(created_at desc)','purchases(received_date)','purchase_items(product_id)','purchase_returns(purchase_id)','purchase_return_items(return_id)',
@@ -191,4 +185,3 @@ do $$ declare f text; begin
   foreach f in array array['menu_people()','set_role_menus(uuid,text[],text[])','set_user_menus(uuid,text[],text[])','track_order(text,text)'] loop execute format('revoke all on function public.%s from public, anon', f); execute format('grant execute on function public.%s to authenticated', f); end loop;
 end $$;
 grant execute on function public.track_order(text, text) to anon;
-grant execute on function app.today() to anon;
