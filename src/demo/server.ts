@@ -6,6 +6,10 @@ import type { Row } from '../lib/api'
 let db: Promise<PGliteWorker> | undefined
 export const open = () => db ??= PGliteWorker.create(new Worker(new URL('./worker.ts', import.meta.url), { type: 'module', name: 'test-shop' }))
 
+/** One job at a time over all tabs. The browser gives the lock back when a tab is closed, so a closed tab can never leave the others waiting.
+    When the tab that held the database closes, another one takes over and the job is done again there. */
+const alone = <T,>(f: (d: PGliteWorker) => Promise<T>): Promise<T> => { const go = async () => { const d = await open(); try { return await f(d) } catch (e: any) { if (/^Leader changed/.test(e?.message)) return f(d); throw e } }; return navigator.locks ? navigator.locks.request('test-shop-work', go) as Promise<T> : go() }
+
 class Fail extends Error { constructor(public status: number, public code: string, message: string) { super(message) } }
 const id = (n: string) => `"${n.replace(/"/g, '')}"`
 const b64 = (o: any) => btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
@@ -14,12 +18,12 @@ const who = (h: Headers): Who | null => { try { const p = (h.get('authorization'
 type Run = (q: string, a?: any[]) => Promise<{ rows: any[]; affectedRows?: number }>
 
 /** One request is one transaction, with the rights of the person who asked */
-const as = async <T,>(w: Who | null, fn: (q: Run) => Promise<T>): Promise<T> => (await open()).transaction(async tx => {
+const as = async <T,>(w: Who | null, fn: (q: Run) => Promise<T>): Promise<T> => alone(d => d.transaction(async tx => {
   await tx.query("select set_config('request.jwt.claim.sub', $1, true), set_config('request.jwt.claims', $2, true), set_config('request.headers', '{}', true)", [w?.sub ?? '', w ? JSON.stringify({ ...w, role: 'authenticated' }) : ''])
   await tx.exec(`set local role ${w ? 'authenticated' : 'anon'}`)
   return fn((q, a) => tx.query(q, a))
-}) as Promise<T>
-const root = async (q: string, a: any[] = []) => (await (await open()).query<any>(q, a)).rows
+}) as Promise<T>)
+const root = async (q: string, a: any[] = []) => (await alone(d => d.query<any>(q, a))).rows
 
 const OPS: Row = { eq: '=', neq: '<>', gt: '>', gte: '>=', lt: '<', lte: '<=' }, SKIP = ['select', 'order', 'limit', 'offset', 'columns', 'on_conflict']
 /** Turns the address into a where clause. Values go in as text and the column's own type reads them. */
@@ -114,5 +118,5 @@ export const store = {
   async get(bucket: string, path: string, token: string) { if (!(await as(who(new Headers({ authorization: `Bearer ${token}` })), q => q('select 1 from storage.objects where bucket_id = $1 and name = $2', [bucket, path]))).rows.length) return null; const r = (await root('select body from storage.kept where key = $1', [`${bucket}/${path}`]))[0]; return r ? URL.createObjectURL(await (await fetch(r.body)).blob()) : null },
   async drop(bucket: string, paths: string[], token: string) { for (const p of paths) { const r = await as(who(new Headers({ authorization: `Bearer ${token}` })), q => q('delete from storage.objects where bucket_id = $1 and name = $2 returning id', [bucket, p])); if (r.rows.length) await root('delete from storage.kept where key = $1', [`${bucket}/${p}`]) } },
 }
-export const listen = async (f: (m: { table: string; new: Row }) => void) => (await open()).listen('shop', x => f(JSON.parse(x)))
-export async function reset() { const d = await open(), { fill, wipe } = await import('./shop'); await wipe(d as any); await fill(d as any) }
+export const listen = async (f: (m: { table: string; new: Row }) => void) => { const off = await alone(d => d.listen('shop', x => f(JSON.parse(x)))); return () => alone(() => off()) }
+export async function reset() { const { fill, wipe } = await import('./shop'); await alone(async d => { await wipe(d as any); await fill(d as any) }) }

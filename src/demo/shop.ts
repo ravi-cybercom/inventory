@@ -22,12 +22,13 @@ export const VERSION = hash([...all, more, sample, people, JSON.stringify(pictur
 export async function fill(db: Db) {
   // Pictures stay in the browser as data, so the test shop also accepts those as picture addresses
   const sql = all.map(x => x.replaceAll("'^https?://[^ \"<>]+$'", () => "'^(https?://[^ \"<>]+|data:image/[a-z+]+;base64,[A-Za-z0-9+/=]+)$'"))
-  await db.exec(['begin', ...sql, more, sample, people, ...Object.entries(pictures).map(([n, p]) => `update public.products set image_url = '${p[0]}', images = '{${p.slice(1).map(x => `"${x}"`).join(',')}}' where name = '${n}'`), `comment on schema public is '${VERSION}'`, 'commit'].join(';\n'))
+  await db.exec(['begin', ...sql, more, sample, people, ...Object.entries(pictures).map(([n, p]) => `update public.products set image_url = '${p[0]}', images = '{${p.slice(1).map(x => `"${x}"`).join(',')}}' where name = '${n}'`), `comment on schema public is '${VERSION}'`, FILES, 'commit'].join(';\n'))
 }
 export async function ready(db: Db) {
   const r = await db.query<{ v: string | null }>("select obj_description('public'::regnamespace) v")
   if (r.rows[0]?.v !== VERSION) await wipe(db).then(() => fill(db))
   // Not part of VERSION, so a test shop that is already filled gets this without starting again
-  await db.exec('grant usage on schema storage to anon, authenticated; grant select on storage.objects to anon; grant select, insert, update, delete on storage.objects to authenticated')
+  await db.exec(FILES)
 }
+const FILES = 'grant usage on schema storage to anon, authenticated; grant select on storage.objects to anon; grant select, insert, update, delete on storage.objects to authenticated'
 export async function wipe(db: Db) { await db.exec('rollback; reset role; drop schema if exists public, app, auth, storage cascade; create schema public; grant usage on schema public to public;') }
