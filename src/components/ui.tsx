@@ -114,7 +114,7 @@ const HUES = ['bg-brand-soft text-brand', 'bg-good-soft text-good', 'bg-warn-sof
 
 export interface Col { key: string; label: string; num?: boolean; render?: (r: Row) => ReactNode; sort?: string | false; total?: (rows: Row[]) => ReactNode; head?: ReactNode; csv?: (r: Row) => any }
 export function Table({ cols, rows, onRow, order, asc, onSort, foot }: { cols: Col[]; rows: Row[]; onRow?: (r: Row) => void; order?: string; asc?: boolean; onSort?: (k: string) => void; foot?: boolean }) {
-  return <div className="overflow-x-auto"><table className="tbl"><thead><tr>{cols.map(c => {
+  return <div className="relative overflow-x-auto"><table className="tbl"><thead><tr>{cols.map(c => {
     const k = c.sort === false ? '' : c.sort ?? c.key
     return <th key={c.key} scope="col" className={cx(c.num && 'num', c.key === '_s' && 'w-8', (c.key === '_s' || c.key === '_a') && 'no-print')} aria-sort={order === k && k ? (asc ? 'ascending' : 'descending') : undefined}>{onSort && k && c.label ? <button className="hover:text-ink" onClick={() => onSort(k)}>{t(c.label)}{order === k ? (asc ? ' ↑' : ' ↓') : ''}</button> : c.head ?? t(c.label)}</th>
   })}</tr></thead>
