@@ -33,7 +33,7 @@ select t.ok((select status from public.profiles where id = t.g('cashier')) = 'pe
 set role authenticated;
 select t.login(t.g('cashier'));
 select t.ok((select count(*) from public.settings) = 0, 'a waiting person sees nothing');
-select t.fails($$select public.dashboard(current_date, current_date)$$, 'permission', 'a waiting person cannot open the dashboard');
+select t.fails($$select public.dashboard(app.today(), app.today())$$, 'permission', 'a waiting person cannot open the dashboard');
 select t.login(t.g('admin'));
 select public.set_user(t.g('cashier'), (select id from public.roles where name='Cashier'), 'active', (select id from public.stores limit 1));
 select public.set_user(t.g('rider'), (select id from public.roles where name='Delivery staff'), 'active', null);
@@ -122,8 +122,8 @@ select t.fails($$delete from public.accounts where system_key='sales'$$, 'needed
 
 -- HR
 insert into public.employees(code,name,salary,user_id,shift_id) values ('E1','Meena',30000,t.g('cashier'),(select id from public.shifts limit 1)); select t.s('emp', id) from public.employees;
-insert into public.attendance(employee_id,day,status) values (t.g('emp'), date_trunc('month', current_date)::date - 1, 'absent');
-select t.ok(public.generate_payroll((date_trunc('month', current_date) - interval '1 month')::date) = 1, 'payroll run'); select t.ok(public.generate_payroll((date_trunc('month', current_date) - interval '1 month')::date) = 0, 'payroll never doubles');
+insert into public.attendance(employee_id,day,status) values (t.g('emp'), date_trunc('month', app.today())::date - 1, 'absent');
+select t.ok(public.generate_payroll((date_trunc('month', app.today()) - interval '1 month')::date) = 1, 'payroll run'); select t.ok(public.generate_payroll((date_trunc('month', app.today()) - interval '1 month')::date) = 0, 'payroll never doubles');
 select t.ok((select net < 30000 and unpaid_days = 1 from public.payroll), 'absent day is not paid');
 select public.save_payroll(jsonb_build_object('id',id,'basic',30000,'allowances','[{"label":"HRA","amount":2000}]'::jsonb,'deductions',deductions || '[{"label":"Tax","amount":500}]')) from public.payroll;
 select public.pay_payroll(id, t.g('bank')) from public.payroll; select t.fails('select public.pay_payroll((select id from public.payroll), t.g(''bank''))', 'already paid', 'salary is paid once'); select t.books();
@@ -140,12 +140,12 @@ select t.ok(public.import_products('[{"name":"Cable","sku":"CB","category":"Audi
 -- reports all run; trial balance and balance sheet balance
 do $$ declare n text; r jsonb; begin
   foreach n in array array['sales','products','sold_stock','categories','staff','stores','payments','purchases','inventory','stock_history','low_stock','expiry','customers','customer_due','suppliers','supplier_due','tax','expense','income','attendance','trial_balance','profit_loss','balance_sheet','cash_flow','annual'] loop
-    r := public.report(n, date_trunc('year', current_date)::date, current_date); perform t.ok(jsonb_typeof(r) = 'array', 'report ' || n || ': ' || jsonb_array_length(r) || ' rows');
+    r := public.report(n, date_trunc('year', app.today())::date, app.today()); perform t.ok(jsonb_typeof(r) = 'array', 'report ' || n || ': ' || jsonb_array_length(r) || ' rows');
   end loop;
-  r := public.report('trial_balance', current_date, current_date); perform t.ok((select sum((x->>'debit')::numeric) = sum((x->>'credit')::numeric) from jsonb_array_elements(r) x), 'trial balance agrees');
-  r := public.report('balance_sheet', current_date, current_date); perform t.ok((select sum(case when x->>'type'='asset' then (x->>'amount')::numeric else -(x->>'amount')::numeric end) = 0 from jsonb_array_elements(r) x), 'balance sheet agrees');
-  r := public.report('account_statement', current_date, current_date, t.g('bank')); perform t.ok((r->-1->>'balance')::numeric = (select balance from public.v_accounts where id = t.g('bank')), 'statement ends on the balance');
-  perform public.dashboard(current_date - 29, current_date); perform public.notifications(); perform public.search_all('head');
+  r := public.report('trial_balance', app.today(), app.today()); perform t.ok((select sum((x->>'debit')::numeric) = sum((x->>'credit')::numeric) from jsonb_array_elements(r) x), 'trial balance agrees');
+  r := public.report('balance_sheet', app.today(), app.today()); perform t.ok((select sum(case when x->>'type'='asset' then (x->>'amount')::numeric else -(x->>'amount')::numeric end) = 0 from jsonb_array_elements(r) x), 'balance sheet agrees');
+  r := public.report('account_statement', app.today(), app.today(), t.g('bank')); perform t.ok((r->-1->>'balance')::numeric = (select balance from public.v_accounts where id = t.g('bank')), 'statement ends on the balance');
+  perform public.dashboard(app.today() - 29, app.today()); perform public.notifications(); perform public.search_all('head');
 end $$;
 
 -- group discount, online shop, website, account removal
@@ -176,17 +176,17 @@ select t.fails(format('select public.create_sale(%L)', jsonb_build_object('wareh
 select public.create_sale(jsonb_build_object('warehouse_id',t.g('wh'),'items',jsonb_build_array(jsonb_build_object('product_id',t.g('p1'),'qty',1)),'payments',jsonb_build_array(jsonb_build_object('account_id',t.g('cash'),'settle',true))));
 select t.ok((select count(*) from public.v_sales) = 1, 'cashier sees their own sale');
 select t.fails(format('select public.void_sale((select id from public.sales limit 1))'), 'permission', 'cashier cannot void');
-select t.fails($$select public.report('sales', current_date, current_date)$$, 'permission', 'cashier cannot open reports');
-select t.fails($$insert into public.sales(number, warehouse_id, sale_date) values ('X', t.g('wh'), current_date)$$, 'row-level security', 'nobody writes sales directly');
+select t.fails($$select public.report('sales', app.today(), app.today())$$, 'permission', 'cashier cannot open reports');
+select t.fails($$insert into public.sales(number, warehouse_id, sale_date) values ('X', t.g('wh'), app.today())$$, 'row-level security', 'nobody writes sales directly');
 update public.profiles set role_id = (select id from public.roles where name='Admin') where id = t.g('cashier');
 select t.ok((public.my_access()->>'role') = 'Cashier', 'nobody can promote themselves');
 select t.fails('select app.adjust(null,null,null,null,null,null,null)', 'permission denied', 'internal functions are closed');
 select public.punch('in'); select public.punch('break_start'); select public.punch('break_end'); select public.punch('out');
 select t.fails($$select public.punch('in')$$, 'already punched in', 'one punch in a day');
-select public.request_leave(jsonb_build_object('leave_type_id',(select id from public.leave_types limit 1),'from_date',current_date+1,'to_date',current_date+2));
+select public.request_leave(jsonb_build_object('leave_type_id',(select id from public.leave_types limit 1),'from_date',app.today()+1,'to_date',app.today()+2));
 -- manager limits, delivery staff
 select t.login(t.g('manager'));
-select t.fails($$select public.report('trial_balance', current_date, current_date) from (select public.set_user(t.g('cashier'), (select id from public.roles where name='Admin'), 'active')) x$$, 'permission', 'manager cannot hand out admin');
+select t.fails($$select public.report('trial_balance', app.today(), app.today()) from (select public.set_user(t.g('cashier'), (select id from public.roles where name='Admin'), 'active')) x$$, 'permission', 'manager cannot hand out admin');
 select public.decide_leave((select id from public.leaves), 'approved'); select t.ok((select count(*) from public.attendance where status='leave') = 2, 'approved leave fills attendance');
 select t.login(t.g('admin')); select public.set_delivery(t.g('s2'), 'packed', t.g('rider'), 'Street 1');
 select t.login(t.g('rider')); select t.ok((select count(*) from public.v_sales) = 1, 'delivery staff see their delivery'); select public.set_delivery(t.g('s2'), 'delivered');

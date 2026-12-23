@@ -3590,4 +3590,12 @@ do $$ declare f text; begin
   foreach f in array array['dashboard_chart(date,date)','accept_online_order(uuid,uuid)','pay_dues(jsonb)','delete_quotation(uuid)','set_quotation_status(uuid,text)','delete_purchase(uuid)','invite_user(text,text,uuid,uuid)','cancel_leave(uuid)','my_leave()','payroll_stats(date)'] loop execute format('revoke all on function public.%s from public, anon', f); execute format('grant execute on function public.%s to authenticated', f); end loop;
 end $$;
 create trigger audit after insert or update or delete on public.invites for each row execute function app.audit();
+
+-- ---------- the shop's own day, also in the first hours after midnight ----------
+alter table public.discounts alter column starts_on set default app.today();
+alter table public.coupons alter column starts_on set default app.today();
+create function public.shop_today() returns date language sql stable security definer set search_path = '' as 'select app.today()';
+revoke all on function public.shop_today() from public; grant execute on function public.shop_today() to anon, authenticated;
+drop policy "public" on public.blog_posts;
+create policy "public" on public.blog_posts for select to anon using (status = 'published' and coalesce(published_on, public.shop_today()) <= public.shop_today());
 commit;
