@@ -1,0 +1,35 @@
+@import "tailwindcss";
+@custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
+@theme inline {
+  --color-bg: var(--bg); --color-card: var(--card); --color-soft: var(--soft); --color-line: var(--line);
+  --color-ink: var(--ink); --color-dim: var(--dim); --color-brand: var(--brand); --color-brand-ink: var(--brand-ink); --color-brand-soft: var(--brand-soft);
+  --color-good: var(--good); --color-good-soft: var(--good-soft); --color-warn: var(--warn); --color-warn-soft: var(--warn-soft); --color-bad: var(--bad); --color-bad-soft: var(--bad-soft);
+  --font-sans: "Inter", "Segoe UI", system-ui, -apple-system, Roboto, "Noto Sans", sans-serif;
+}
+:root { color-scheme: light; --bg:#f3f5f9; --card:#ffffff; --soft:#f5f7fa; --line:#e2e6ed; --ink:#18202c; --dim:#5d6878; --brand:#1d5fd1; --brand-ink:#ffffff; --brand-soft:#e6effc;
+  --good:#13703a; --good-soft:#e3f5ea; --warn:#8a5300; --warn-soft:#fdf0d8; --bad:#b3261e; --bad-soft:#fce8e6; --s1:#257de0; --s2:#f47230; }
+[data-theme=dark] { color-scheme: dark; --bg:#10141a; --card:#191e26; --soft:#212832; --line:#2e3641; --ink:#e9edf3; --dim:#9ba7b7; --brand:#5a97f2; --brand-ink:#0b1420; --brand-soft:#1d2f4b;
+  --good:#6fd598; --good-soft:#153324; --warn:#f0bd62; --warn-soft:#3a2b10; --bad:#ff9d94; --bad-soft:#43201d; --s1:#338ced; --s2:#e76624; }
+@layer base {
+  body { @apply bg-bg text-ink font-sans text-sm antialiased; }
+  button:not(:disabled), [role=button], select, summary { cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+  *, ::before, ::after { border-color: var(--line); }
+}
+@layer components {
+  .field { @apply w-full h-10 rounded-lg border border-line bg-card px-3 text-ink placeholder:text-dim/70 disabled:opacity-60; }
+  textarea.field { @apply h-auto py-2; }
+  .card { @apply bg-card rounded-xl border border-line; }
+  .tbl { @apply w-full text-left; }
+  .tbl th { @apply px-3 py-2.5 text-xs font-semibold text-dim whitespace-nowrap border-b border-line; }
+  .tbl td { @apply px-3 py-2.5 border-b border-line align-middle; }
+  .tbl tbody tr:last-child td { border-bottom: 0; }
+  .num { @apply text-right tabular-nums whitespace-nowrap; }
+}
+@media print {
+  :root, [data-theme=dark] { color-scheme: light; --bg:#fff; --card:#fff; --soft:#f5f7fa; --line:#ccc; --ink:#000; --dim:#444; --brand:#000; }
+  .no-print { display: none !important; }
+  body { background: #fff; }
+  .card { border: 0; }
+  .print-area { padding: 0 !important; margin: 0 !important; }
+}

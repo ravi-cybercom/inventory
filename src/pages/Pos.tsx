@@ -1,0 +1,123 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { useNavigate, useSearchParams } from 'react-router'
+import { Minus, PauseCircle, Plus, ScanBarcode, Tag, Trash2, UserPlus, Inbox } from 'lucide-react'
+import { rpc, save, useAction, useAll, useRpc, type Row } from '../lib/api'
+import { useAuth } from '../lib/auth'
+import { money, qty as q3, stamp } from '../lib/format'
+import { priceCart, r2, type CartLine } from '../lib/pricing'
+import { Button, Card, Empty, ErrorBox, Field, Modal, Pick, SearchBox, Spinner, Thumb, cx, useDebounced, useSay } from '../components/ui'
+import { PayModal } from '../components/Payment'
+import { FormModal } from '../components/Resource'
+import { customerFields } from './defs'
+
+export const toLine = (p: Row): CartLine => ({ product_id: p.id, name: p.name, sku: p.sku, qty: 1, unit_price: Number(p.sell_price), list_price: Number(p.sell_price), discount_pct: Number(p.auto_discount), auto_discount: Number(p.auto_discount), tax_rate: Number(p.tax_rate), tax_inclusive: p.tax_inclusive, stock: Number(p.stock), unit: p.unit, allow_decimal: p.allow_decimal, image_url: p.image_url })
+export const lineOut = (l: CartLine) => ({ product_id: l.product_id, qty: l.qty, unit_price: l.unit_price, discount_pct: l.discount_pct })
+
+export function CustomerPick({ value, onChange, id, empty = 'Walk-in customer' }: { value: string; onChange: (v: string) => void; id?: string; empty?: string }) {
+  const [add, setAdd] = useState(false); const { can } = useAuth()
+  return <div className="flex gap-2"><Pick id={id} label="Customer" from="customers" args={{ filters: [['active', 'eq', true]], order: 'name', columns: 'id,name,phone' }} text={c => c.phone ? `${c.name} (${c.phone})` : c.name} empty={empty} value={value} onChange={onChange} />
+    {can('pos.use', 'people.manage') && <Button aria-label="Add new customer" className="px-3!" onClick={() => setAdd(true)}><UserPlus size={18} /></Button>}
+    {add && <FormModal title="Add customer" fields={customerFields.slice(0, 4)} initial={{}} isNew onClose={() => setAdd(false)} onSave={async v => { const id = crypto.randomUUID(); await save('customers', { ...v, id }); onChange(id) }} />}</div>
+}
+
+interface Draft { lines: CartLine[]; customer: string; discount: string; coupon: string; note: string; held?: string }
+const blank: Draft = { lines: [], customer: '', discount: '', coupon: '', note: '' }
+
+export default function Pos() {
+  const { me, can, settings } = useAuth(); const say = useSay(); const nav = useNavigate(); const [params, setParams] = useSearchParams()
+  const [wh, setWh] = useState(me?.warehouse_id ?? ''); const cat = useRpc<Row[]>('pos_catalog', { p_warehouse: wh }, !!wh)
+  const storeKey = `pos-draft-${me?.id}`
+  const [d, setD] = useState<Draft>(() => { try { return { ...blank, ...JSON.parse(sessionStorage.getItem(storeKey) ?? '{}') } } catch { return blank } })
+  useEffect(() => { try { sessionStorage.setItem(storeKey, JSON.stringify(d)) } catch { /* private window */ } }, [d, storeKey])
+  const [group, setGroup] = useState(''), [find, setFind] = useState(''), [paying, setPaying] = useState(false), [showHeld, setShowHeld] = useState(false), [code, setCode] = useState(d.coupon), [editing, setEditing] = useState<number | null>(null)
+  const clientId = useRef(crypto.randomUUID()); const held = useAll('held_orders', { order: 'created_at', asc: false })
+  const discount = Number(d.discount) || 0; const local = useMemo(() => priceCart(d.lines, discount), [d.lines, discount])
+  const cartArgs = { items: d.lines.map(lineOut), discount, customer_id: d.customer, coupon_code: d.coupon }
+  const slow = useDebounced(JSON.stringify(cartArgs), 200)
+  const quote = useRpc('quote_cart', { p: JSON.parse(slow) }, !!d.coupon && d.lines.length > 0)
+  const fresh = slow === JSON.stringify(cartArgs); const t: { gross: number; item_discount: number; tax: number; total: number; coupon_discount: number } = d.coupon && fresh && quote.data ? quote.data : local
+  const products = cat.data ?? []
+  const groups = useMemo(() => [...new Map(products.filter(p => p.category_id).map(p => [p.category_id as string, p.category as string])).entries()].sort((a, b) => a[1].localeCompare(b[1])), [products])
+  const seen = products.filter(p => (!group || p.category_id === group) && (!find.trim() || `${p.name} ${p.sku} ${p.barcode ?? ''}`.toLowerCase().includes(find.trim().toLowerCase())))
+
+  const add = (p: Row) => {
+    const has = d.lines.find(l => l.product_id === p.id)?.qty ?? 0
+    if (!settings.allow_negative_stock && has + 1 > Number(p.stock)) return say.bad(Number(p.stock) <= 0 ? `${p.name} is out of stock.` : `Only ${q3(p.stock)} of ${p.name} in stock.`)
+    setD(o => ({ ...o, lines: o.lines.some(l => l.product_id === p.id) ? o.lines.map(l => l.product_id === p.id ? { ...l, qty: r2(l.qty + 1) } : l) : [...o.lines, toLine(p)] }))
+  }
+  const setLine = (i: number, x: Partial<CartLine>) => setD(o => ({ ...o, lines: o.lines.map((l, j) => j === i ? { ...l, ...x } : l) }))
+  const scan = (text: string) => { const k = text.trim().toLowerCase(); if (!k) return false; const p = products.find(x => x.barcode?.toLowerCase() === k || x.sku.toLowerCase() === k); if (p) { add(p); setFind(''); return true } return false }
+  // A code read by the camera page arrives in the address
+  const scanned = params.get('scan')
+  useEffect(() => { if (scanned && cat.data) { if (!scan(scanned)) say.bad(`No product has the code ${scanned}.`); setParams({}, { replace: true }) } /* eslint-disable-next-line */ }, [scanned, cat.data])
+  const reset = () => { setD(blank); setCode(''); clientId.current = crypto.randomUUID() }
+  const sell = useAction((payments: Row[]) => rpc('create_sale', { p: { ...cartArgs, client_id: clientId.current, warehouse_id: wh, note: d.note, held_id: d.held, payments } }), { done: r => { setPaying(false); reset(); say.ok(`Sale ${r.number} is saved`); nav(`/sales/${r.id}?receipt=1`) } })
+  const hold = useAction(async () => { if (d.held) await rpcDropHeld(d.held); await save('held_orders', { label: `${d.lines.length} ${d.lines.length === 1 ? 'item' : 'items'}, ${money(t.total)}`, cart: { ...d, held: undefined } }) }, { done: () => { reset(); say.ok('Order is on hold') }, failed: say.bad })
+  const ready = d.lines.length > 0 && d.lines.every(l => l.qty > 0) && (!d.coupon || (fresh && !!quote.data))
+
+  return <div className="p-3 md:p-4 grid gap-4 lg:grid-cols-[1fr_380px] items-start">
+    <section aria-label="Products" className="space-y-3 min-w-0">
+      <div className="flex flex-wrap items-center gap-2"><h1 className="text-xl font-semibold mr-auto">Point of sale</h1>
+        <Pick className="w-44!" label="Warehouse" from="warehouses" args={{ filters: [['active', 'eq', true]], order: 'name' }} empty="Warehouse" value={wh} onChange={v => { if (v !== wh) { setWh(v); if (d.lines.length) { reset(); say.ok('The order was cleared because the warehouse changed') } } }} />
+        <Button onClick={() => nav('/pos/scan')}><ScanBarcode size={16} />Camera scan</Button>
+        <Button onClick={() => setShowHeld(true)}><Inbox size={16} />Held orders ({held.data?.length ?? 0})</Button></div>
+      <form onSubmit={e => { e.preventDefault(); if (!scan(find)) { if (seen.length === 1) { add(seen[0]); setFind('') } else if (!seen.length) say.bad('No product found.') } }}><div className="[&>div]:w-full!"><SearchBox autoFocus value={find} onChange={setFind} placeholder="Scan a barcode or search products" /></div></form>
+      <div className="flex gap-2 overflow-x-auto pb-1" role="group" aria-label="Product categories">{[['', 'All'], ...groups].map(([id, name]) => <button key={id} aria-pressed={group === id} onClick={() => setGroup(id)} className={cx('h-10 px-4 rounded-lg border whitespace-nowrap font-medium', group === id ? 'bg-brand text-brand-ink border-brand' : 'bg-card border-line hover:bg-soft')}>{name}</button>)}</div>
+      {!wh ? <Card><Empty>Choose a warehouse to start selling.</Empty></Card> : cat.isPending ? <Spinner /> : cat.error ? <ErrorBox error={cat.error} /> : !seen.length ? <Card><Empty>{products.length ? 'No product matches.' : 'Add products first, then they show here.'}</Empty></Card>
+        : <ul className="grid gap-3 grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">{seen.slice(0, 200).map(p => { const out = Number(p.stock) <= 0 && !settings.allow_negative_stock; const n = d.lines.find(l => l.product_id === p.id)?.qty
+          return <li key={p.id}><button onClick={() => add(p)} aria-label={`Add ${p.name}, ${money(p.sell_price)}`} className={cx('card w-full h-full text-left overflow-hidden relative hover:border-brand', out && 'opacity-55')}>
+            <div className="aspect-[4/3] bg-soft grid place-items-center">{p.image_url ? <img src={p.image_url} alt="" loading="lazy" className="w-full h-full object-cover" /> : <span className="text-4xl font-semibold text-brand/50 uppercase">{p.name.slice(0, 1)}</span>}</div>
+            {n ? <span className="absolute top-2 right-2 min-w-7 h-7 px-2 rounded-full bg-brand text-brand-ink grid place-items-center font-semibold">{q3(n)}</span> : null}
+            <div className="p-3"><p className="font-medium line-clamp-2">{p.name}</p><div className="flex justify-between items-baseline gap-2 mt-1"><span className="font-semibold">{money(p.sell_price)}</span><span className={cx('text-xs', out ? 'text-bad' : 'text-dim')}>{out ? 'Out of stock' : `${q3(p.stock)} ${p.unit ?? ''}`}</span></div>{Number(p.auto_discount) > 0 && <p className="text-xs text-good mt-0.5">{q3(p.auto_discount)}% off</p>}</div></button></li> })}</ul>}
+      {seen.length > 200 && <p className="text-dim text-center">Showing the first 200. Search to narrow it down.</p>}
+    </section>
+
+    <aside aria-label="Order" className="card lg:sticky lg:top-20 flex flex-col lg:max-h-[calc(100vh-6rem)]">
+      <div className="p-4 space-y-3 border-b border-line"><div className="flex items-center justify-between"><h2 className="font-semibold text-base">Order</h2>{d.lines.length > 0 && <Button small kind="quiet" onClick={async () => { if (await say.ask({ title: 'Clear this order?', text: 'All items will be removed.', yes: 'Clear', danger: true })) reset() }}><Trash2 size={14} />Clear</Button>}</div>
+        <CustomerPick value={d.customer} onChange={customer => setD(o => ({ ...o, customer }))} /></div>
+      <ul aria-label="Order items" className="flex-1 overflow-y-auto min-h-24 divide-y divide-line">{!d.lines.length && <li className="p-6 text-center text-dim">Tap a product to add it.</li>}
+        {d.lines.map((l, i) => <li key={l.product_id} className="flex items-center gap-2 px-4 py-2.5"><Thumb src={l.image_url} name={l.name} /><button className="min-w-0 flex-1 text-left" onClick={() => setEditing(i)} aria-label={`Edit ${l.name}`}><span className="block truncate font-medium">{l.name}</span><span className="text-dim text-xs">{money(l.unit_price)}{l.discount_pct > 0 && ` · ${q3(l.discount_pct)}% off`}</span></button>
+          <div className="flex items-center gap-1"><Button small className="w-8 px-0!" aria-label={`Less ${l.name}`} onClick={() => l.qty <= 1 ? setD(o => ({ ...o, lines: o.lines.filter((_, j) => j !== i) })) : setLine(i, { qty: r2(l.qty - 1) })}><Minus size={14} /></Button><span className="w-9 text-center tabular-nums">{q3(l.qty)}</span><Button small className="w-8 px-0!" aria-label={`More ${l.name}`} disabled={!settings.allow_negative_stock && l.stock !== undefined && l.qty + 1 > l.stock} onClick={() => setLine(i, { qty: r2(l.qty + 1) })}><Plus size={14} /></Button></div>
+          <span className="w-20 text-right tabular-nums font-medium">{money(r2(r2(l.qty * l.unit_price) * (1 - l.discount_pct / 100)))}</span></li>)}</ul>
+      <div className="p-4 border-t border-line space-y-3">
+        <form className="flex gap-2" onSubmit={e => { e.preventDefault(); setD(o => ({ ...o, coupon: code.trim().toUpperCase() })) }}><input aria-label="Coupon code" className="field uppercase" placeholder="Coupon code" value={code} onChange={e => setCode(e.target.value)} />{d.coupon ? <Button onClick={() => { setCode(''); setD(o => ({ ...o, coupon: '' })) }}>Remove</Button> : <Button type="submit" disabled={!code.trim()}><Tag size={14} />Apply</Button>}</form>
+        {d.coupon && quote.error && <ErrorBox error={quote.error} />}
+        {can('sales.discount') && <div className="flex items-center justify-between gap-3"><label htmlFor="pos-disc" className="text-dim">Extra discount</label><input id="pos-disc" type="number" min={0} step="0.01" className="field w-28! text-right" placeholder="0" value={d.discount} onChange={e => setD(o => ({ ...o, discount: e.target.value }))} /></div>}
+        <dl className="space-y-1">{([['Subtotal', t.gross], ['Item discounts', -t.item_discount], ['Extra discount', -local.discount], ['Coupon', -t.coupon_discount], ['Tax', t.tax]] as [string, number][]).filter(([k, v]) => k === 'Subtotal' || v).map(([k, v]) => <div key={k} className="flex justify-between text-dim"><dt>{k}</dt><dd className="tabular-nums">{money(v)}</dd></div>)}<div className="flex justify-between text-lg font-semibold pt-1"><dt>Total</dt><dd className="tabular-nums" data-testid="pos-total">{money(t.total)}</dd></div></dl>
+        <div className="grid grid-cols-[auto_1fr] gap-2"><Button disabled={!d.lines.length} busy={hold.isPending} onClick={() => hold.mutate()}><PauseCircle size={16} />Hold</Button><Button kind="main" disabled={!ready} onClick={() => { sell.reset(); t.total === 0 ? sell.mutate([]) : setPaying(true) }}>Take payment</Button></div>
+      </div>
+    </aside>
+
+    {paying && <PayModal title="Payment" total={t.total} allowDue={!!d.customer} busy={sell.isPending} error={sell.error} onClose={() => setPaying(false)} onPay={p => sell.mutate(p)} />}
+    {editing !== null && d.lines[editing] && <EditLine line={d.lines[editing]} full={can('sales.discount')} onClose={() => setEditing(null)} onSave={x => { setLine(editing, x); setEditing(null) }} onRemove={() => { setD(o => ({ ...o, lines: o.lines.filter((_, j) => j !== editing) })); setEditing(null) }} />}
+    {showHeld && <Modal title="Held orders" onClose={() => setShowHeld(false)}>{!held.data?.length ? <Empty>No orders on hold.</Empty> : <ul className="divide-y divide-line">{held.data.map(h => <li key={h.id} className="flex items-center gap-2 py-3"><div className="mr-auto"><p className="font-medium">{h.label}</p><p className="text-xs text-dim">{stamp(h.created_at)}</p></div>
+      <Button small kind="danger" onClick={async () => { try { await rpcDropHeld(h.id); await held.refetch() } catch (e) { say.bad(e) } }}>Delete</Button><Button small kind="main" onClick={() => { if (d.lines.length) return say.bad('Finish, hold or clear the current order first.'); const c = h.cart as Draft; setD({ ...blank, ...c, lines: c.lines.filter(l => products.some(p => p.id === l.product_id)).map(l => ({ ...l, stock: Number(products.find(p => p.id === l.product_id)!.stock) })), held: h.id }); setCode(c.coupon ?? ''); setShowHeld(false) }}>Open</Button></li>)}</ul>}</Modal>}
+  </div>
+}
+async function rpcDropHeld(id: string) { const { remove } = await import('../lib/api'); await remove('held_orders', id) }
+
+export function EditLine({ line, full, onClose, onSave, onRemove }: { line: CartLine; full: boolean; onClose: () => void; onSave: (x: Partial<CartLine>) => void; onRemove: () => void }) {
+  const [q, setQ] = useState(String(line.qty)), [p, setP] = useState(String(line.unit_price)), [d, setD] = useState(String(line.discount_pct)), [bad, setBad] = useState('')
+  const ok = () => { const n = Number(q); if (!(n > 0)) return setBad('Enter a quantity.'); if (!line.allow_decimal && !Number.isInteger(n)) return setBad('This is sold in whole units.'); if (!(Number(p) >= 0) || !(Number(d) >= 0 && Number(d) <= 100)) return setBad('Check the price and discount.'); onSave({ qty: n, unit_price: r2(Number(p)), discount_pct: r2(Number(d)) }) }
+  return <Modal title={line.name} onClose={onClose} footer={<><Button className="mr-auto" onClick={onRemove}><Trash2 size={15} />Remove</Button><Button kind="main" onClick={ok}>Update</Button></>}><form className="space-y-3" onSubmit={e => { e.preventDefault(); ok() }}><ErrorBox error={bad} />
+    <Field label={`Quantity${line.unit ? ` (${line.unit})` : ''}`}>{id => <input id={id} type="number" step={line.allow_decimal ? '0.001' : '1'} className="field" value={q} onChange={e => setQ(e.target.value)} />}</Field>
+    {full && <div className="grid grid-cols-2 gap-3"><Field label="Price">{id => <input id={id} type="number" step="0.01" className="field" value={p} onChange={e => setP(e.target.value)} />}</Field><Field label="Discount %">{id => <input id={id} type="number" step="0.01" className="field" value={d} onChange={e => setD(e.target.value)} />}</Field></div>}<button type="submit" className="sr-only">Update</button></form></Modal>
+}
+
+export function ScanPage() {
+  const video = useRef<HTMLVideoElement>(null); const nav = useNavigate(); const [bad, setBad] = useState(''), [code, setCode] = useState('')
+  useEffect(() => {
+    let stop = false, stream: MediaStream | undefined, timer = 0
+    const D = (window as any).BarcodeDetector
+    if (!D || !navigator.mediaDevices?.getUserMedia) { setBad('This browser cannot read barcodes with the camera. Chrome on Android can. A USB or Bluetooth scanner works everywhere: click the search box on the sales screen and scan. You can also type the code below.'); return }
+    void (async () => { try {
+      stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } }); if (stop) { stream.getTracks().forEach(t => t.stop()); return }
+      const v = video.current!; v.srcObject = stream; await v.play(); const det = new D()
+      const look = async () => { if (stop) return; try { const r = await det.detect(v); if (r[0]?.rawValue) return nav(`/pos?scan=${encodeURIComponent(r[0].rawValue)}`) } catch { /* frame not ready */ } timer = window.setTimeout(look, 200) }
+      void look()
+    } catch { setBad('The camera could not be opened. Allow camera access for this site, or type the code below.') } })()
+    return () => { stop = true; clearTimeout(timer); stream?.getTracks().forEach(t => t.stop()) }
+  }, [nav])
+  return <div className="p-4 max-w-xl mx-auto space-y-4"><h1 className="text-xl font-semibold">Scan a barcode</h1>{bad ? <p className="card p-4 text-dim">{bad}</p> : <video ref={video} muted playsInline className="w-full rounded-xl bg-black aspect-video" />}
+    <form className="flex gap-2" onSubmit={e => { e.preventDefault(); if (code.trim()) nav(`/pos?scan=${encodeURIComponent(code.trim())}`) }}><input aria-label="Barcode" className="field" placeholder="Type a barcode or SKU" value={code} onChange={e => setCode(e.target.value)} /><Button kind="main" type="submit">Add</Button></form><Button onClick={() => nav('/pos')}>Back to sales screen</Button></div>
+}

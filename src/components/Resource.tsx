@@ -1,0 +1,105 @@
+import { useEffect, useState, type ReactNode } from 'react'
+import { useSearchParams } from 'react-router'
+import { Download, Pencil, Plus, Trash2 } from 'lucide-react'
+import { listAll, remove, save, useAction, useList, type Filter, type ListArgs, type Row } from '../lib/api'
+import { download, toCsv } from '../lib/csv'
+import { useAuth } from '../lib/auth'
+import { Button, Card, Empty, ErrorBox, Field, Modal, Page, Pager, Pick, SearchBox, Select, Spinner, Table, Tabs, cx, useDebounced, useSay, type Col } from './ui'
+
+export interface FieldDef {
+  key: string; label: string; type?: 'text' | 'textarea' | 'number' | 'date' | 'time' | 'email' | 'tel' | 'switch' | 'select' | 'pick' | 'tags' | 'products'
+  options?: [string, string][]; from?: string; text?: (r: Row) => string; args?: ListArgs; empty?: string
+  required?: boolean; hint?: string; wide?: boolean; show?: (v: Row, isNew: boolean) => boolean; min?: number; max?: number; step?: string; upper?: boolean; fallback?: any
+}
+/** Changes the form's text values into what the database expects */
+export function clean(fields: FieldDef[], v: Row, isNew: boolean): Row {
+  const o: Row = {}
+  for (const f of fields) {
+    const shown = !f.show || f.show(v, isNew)
+    let x = shown ? v[f.key] : null
+    if (f.type === 'tags') x = (Array.isArray(x) ? x : String(x ?? '').split(',')).map((s: string) => s.trim()).filter(Boolean)
+    else if (f.type === 'products') x = x ?? []
+    else if (f.type === 'switch') x = !!x
+    else { if (typeof x === 'string') x = f.upper ? x.trim().toUpperCase() : x.trim(); if (x === '' || x === undefined) x = f.fallback ?? null; if (f.type === 'number' && x !== null) x = Number(x) }
+    if (!shown && !isNew && !(f.key in v)) continue
+    if (shown && f.required && (x === null || (Array.isArray(x) && !x.length))) throw new Error(`Please fill in ${f.label.toLowerCase()}.`)
+    o[f.key] = x
+  }
+  return o
+}
+export function FormFields({ fields, v, set, isNew }: { fields: FieldDef[]; v: Row; set: (v: Row) => void; isNew: boolean }) {
+  return <div className="grid sm:grid-cols-2 gap-x-4 gap-y-3">{fields.filter(f => !f.show || f.show(v, isNew)).map(f => {
+    const on = (x: any) => set({ ...v, [f.key]: x })
+    if (f.type === 'switch') return <label key={f.key} className="flex items-center gap-2 h-10 sm:mt-6 font-medium"><input type="checkbox" className="size-4 accent-[var(--brand)]" checked={!!v[f.key]} onChange={e => on(e.target.checked)} />{f.label}</label>
+    return <Field key={f.key} label={f.label} hint={f.hint} required={f.required} wide={f.wide || f.type === 'textarea'}>{id =>
+      f.type === 'textarea' ? <textarea id={id} rows={3} className="field" value={v[f.key] ?? ''} onChange={e => on(e.target.value)} />
+        : f.type === 'select' ? <Select id={id} value={v[f.key]} onChange={on} empty={f.empty} options={(f.options ?? []).map(([value, label]) => ({ value, label }))} />
+          : f.type === 'pick' ? <Pick id={id} from={f.from!} text={f.text} args={f.args} empty={f.empty} value={v[f.key]} onChange={on} />
+            : f.type === 'products' ? <MultiProducts id={id} value={v[f.key] ?? []} onChange={on} />
+              : <input id={id} className="field" type={f.type === 'tags' ? 'text' : f.type ?? 'text'} min={f.min} max={f.max} step={f.type === 'number' ? f.step ?? 'any' : undefined} inputMode={f.type === 'number' ? 'decimal' : undefined}
+                value={f.type === 'tags' && Array.isArray(v[f.key]) ? v[f.key].join(', ') : v[f.key] ?? ''} onChange={e => on(e.target.value)} />}</Field>
+  })}</div>
+}
+function MultiProducts({ id, value, onChange }: { id: string; value: string[]; onChange: (v: string[]) => void }) {
+  const [q, setQ] = useState(''); const s = useDebounced(q)
+  const found = useList('v_products', { search: s, filters: [['status', 'eq', 'active']], order: 'full_name', size: 8, columns: 'id,full_name' })
+  const chosen = useList('v_products', { filters: [['id', 'in', value]], size: 200, columns: 'id,full_name' }, value.length > 0)
+  return <div><input id={id} className="field" placeholder="Search products to add" value={q} onChange={e => setQ(e.target.value)} />
+    <div className="mt-1 max-h-40 overflow-y-auto border border-line rounded-lg">{(found.data?.rows ?? []).map(p => <label key={p.id} className="flex gap-2 px-3 py-1.5 hover:bg-soft"><input type="checkbox" checked={value.includes(p.id)} onChange={e => onChange(e.target.checked ? [...value, p.id] : value.filter(x => x !== p.id))} />{p.full_name}</label>)}</div>
+    {value.length > 0 && <p className="mt-1 text-xs text-dim">Chosen: {(chosen.data?.rows ?? []).map(p => p.full_name).join(', ')}</p>}</div>
+}
+
+export function FormModal({ title, fields, initial, isNew, onSave, onClose, extra }: { title: string; fields: FieldDef[]; initial: Row; isNew: boolean; onSave: (v: Row) => Promise<any>; onClose: () => void; extra?: ReactNode }) {
+  const [v, set] = useState<Row>(initial); const say = useSay()
+  const act = useAction(async () => onSave(clean(fields, v, isNew)), { done: () => { say.ok('Saved'); onClose() } })
+  return <Modal title={title} onClose={onClose} wide={fields.length > 8} footer={<><Button onClick={onClose}>Cancel</Button><Button kind="main" type="submit" form="resource-form" busy={act.isPending}>Save</Button></>}>
+    <form id="resource-form" noValidate onSubmit={e => { e.preventDefault(); act.mutate() }} className="space-y-3"><ErrorBox error={act.error} /><FormFields fields={fields} v={v} set={set} isNew={isNew} />{extra}</form></Modal>
+}
+
+export interface ResourceDef {
+  title: string; sub?: string; single: string; view: string; table?: string; cols: Col[]; fields?: FieldDef[]; perm?: string | string[]
+  search?: boolean | string; order?: string; asc?: boolean; filters?: Filter[]; defaults?: Row
+  tabs?: { key: string; items: [string, string][] }; pickers?: { key: string; label: string; from?: string; options?: [string, string][]; text?: (r: Row) => string; args?: ListArgs }[]; dateKey?: string
+  onSave?: (v: Row, id?: string) => Promise<any>; onDelete?: ((r: Row) => Promise<any>) | false; canEdit?: (r: Row) => boolean; canDelete?: (r: Row) => boolean
+  rowActions?: (r: Row) => ReactNode; actions?: ReactNode; onRow?: (r: Row) => void; top?: ReactNode; addLabel?: string; noAdd?: boolean; empty?: string; fixed?: Row
+}
+export function Resource(d: ResourceDef) {
+  const { can } = useAuth(); const say = useSay(); const [params] = useSearchParams(); const start = params.get('q') ?? ''
+  const [q, setQ] = useState(start), [page, setPage] = useState(0), [tab, setTab] = useState(d.tabs?.items[0][0] ?? ''), [pick, setPick] = useState<Row>({}), [range, setRange] = useState<{ f: string; t: string }>({ f: '', t: '' })
+  const [sort, setSort] = useState({ k: d.order ?? 'created_at', asc: d.asc ?? !d.order }); const [edit, setEdit] = useState<Row | null>(null), [exporting, setExporting] = useState(false)
+  useEffect(() => { setQ(start); setPage(0) }, [start])
+  const s = useDebounced(q)
+  const manage = !d.perm || can(...[d.perm].flat())
+  const filters: Filter[] = [...(d.filters ?? [])]
+  if (tab && d.tabs) filters.push([d.tabs.key, 'eq', tab])
+  for (const p of d.pickers ?? []) if (pick[p.key]) filters.push([p.key, 'eq', pick[p.key]])
+  if (d.dateKey && range.f) filters.push([d.dateKey, 'gte', range.f]); if (d.dateKey && range.t) filters.push([d.dateKey, 'lte', range.t])
+  // Views have a search column; small tables are searched by name
+  const byName = d.search === 'name' && s.trim()
+  const args: ListArgs = { search: d.search === true ? s : '', filters, order: sort.k, asc: sort.asc }
+  const res = useList(d.view, byName ? { ...args, page: 0, size: 1000 } : { ...args, page })
+  const all = res.data?.rows ?? []; const rows = byName ? all.filter(r => JSON.stringify([r.name, r.code]).toLowerCase().includes(s.trim().toLowerCase())) : all
+  const del = useAction(async (r: Row) => d.onDelete ? d.onDelete(r) : remove(d.table!, r.id), { done: (x) => say.ok(typeof x === 'string' && x === 'archived' ? 'It has history, so it was archived instead of deleted' : 'Deleted'), failed: say.bad })
+  const hasForm = !!d.fields && manage
+  const canDel = manage && d.onDelete !== false && (!!d.table || !!d.onDelete)
+  const cols: Col[] = [...d.cols, ...(d.rowActions || hasForm || canDel ? [{ key: '_a', label: '', num: true, sort: false as const, render: (r: Row) => <span className="inline-flex gap-1 items-center">{d.rowActions?.(r)}
+    {hasForm && (!d.canEdit || d.canEdit(r)) && <Button small kind="quiet" aria-label={`Edit ${r.name ?? r.title ?? r.number ?? d.single}`} onClick={() => setEdit(r)}><Pencil size={15} /></Button>}
+    {canDel && (!d.canDelete || d.canDelete(r)) && <Button small kind="quiet" aria-label={`Delete ${r.name ?? r.title ?? r.number ?? d.single}`} onClick={async () => { if (await say.ask({ title: `Delete this ${d.single}?`, text: r.name ?? r.title ?? r.number ?? r.code, yes: 'Delete', danger: true })) del.mutate(r) }}><Trash2 size={15} /></Button>}</span> }] : [])]
+  const exportCsv = async () => { setExporting(true); try { const data = await listAll(d.view, args); download(`${d.title.toLowerCase().replace(/\W+/g, '-')}.csv`, toCsv(data.map(r => Object.fromEntries(d.cols.map(c => [c.key, c.csv ? c.csv(r) : r[c.key]]))), d.cols)) } catch (e) { say.bad(e) } finally { setExporting(false) } }
+  return <Page title={d.title} sub={d.sub} actions={<>{d.actions}<Button onClick={exportCsv} busy={exporting}><Download size={16} />Export</Button>{hasForm && !d.noAdd && <Button kind="main" onClick={() => setEdit({ ...d.defaults })}><Plus size={16} />{d.addLabel ?? `Add ${d.single}`}</Button>}</>}>
+    {d.top}
+    <Card pad={false}>
+      {(d.search || d.tabs || d.pickers || d.dateKey) && <div className="flex flex-wrap items-center gap-2 p-3 border-b border-line">
+        {d.tabs && <Tabs value={tab} onChange={v => { setTab(v); setPage(0) }} tabs={d.tabs.items} />}<span className="mr-auto" />
+        {d.dateKey && <span className="flex items-center gap-1"><input type="date" aria-label="From date" className="field w-36" value={range.f} onChange={e => { setRange({ ...range, f: e.target.value }); setPage(0) }} /><span className="text-dim">to</span><input type="date" aria-label="To date" className="field w-36" value={range.t} onChange={e => { setRange({ ...range, t: e.target.value }); setPage(0) }} /></span>}
+        {d.pickers?.map(p => p.from ? <Pick key={p.key} className="w-44!" label={p.label} from={p.from} text={p.text} args={p.args} empty={p.label} value={pick[p.key]} onChange={v => { setPick({ ...pick, [p.key]: v }); setPage(0) }} /> : <Select key={p.key} className="w-44!" label={p.label} empty={p.label} value={pick[p.key]} options={(p.options ?? []).map(([value, label]) => ({ value, label }))} onChange={v => { setPick({ ...pick, [p.key]: v }); setPage(0) }} />)}
+        {d.search && <SearchBox value={q} onChange={v => { setQ(v); setPage(0) }} placeholder={`Search ${d.title.toLowerCase()}`} />}
+      </div>}
+      {res.isPending ? <Spinner /> : res.error ? <div className="p-4"><ErrorBox error={res.error} /></div> : rows.length === 0 ? <Empty>{s || Object.values(pick).some(Boolean) || range.f || range.t ? 'Nothing matches your search.' : d.empty ?? `No ${d.title.toLowerCase()} yet.`}</Empty>
+        : <div className={cx(res.isPlaceholderData && 'opacity-60')}><Table cols={cols} rows={rows} onRow={d.onRow} order={sort.k} asc={sort.asc} onSort={k => { setSort(o => ({ k, asc: o.k === k ? !o.asc : true })); setPage(0) }} /></div>}
+      {!byName && res.data && <Pager page={page} size={15} count={res.data.count} onPage={setPage} />}
+    </Card>
+    {edit && d.fields && <FormModal key={edit.id ?? 'new'} title={edit.id ? `Edit ${d.single}` : d.addLabel ?? `Add ${d.single}`} fields={d.fields} initial={edit} isNew={!edit.id} onClose={() => setEdit(null)}
+      onSave={v => { const x = { ...(edit.id ? {} : d.fixed), ...v }; return d.onSave ? d.onSave(x, edit.id) : save(d.table!, x, edit.id) }} />}
+  </Page>
+}

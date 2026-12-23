@@ -1,0 +1,98 @@
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { supabase } from './supabase'
+
+export type Row = Record<string, any>
+export type Filter = [col: string, op: 'eq' | 'neq' | 'gte' | 'lte' | 'gt' | 'lt' | 'in' | 'is' | 'contains' | 'notnull', value: any]
+export interface ListArgs { search?: string; filters?: Filter[]; order?: string; asc?: boolean; page?: number; size?: number; columns?: string }
+
+/** Turns a database error into something a shop worker can act on. */
+export function explain(e: any): string {
+  const m: string = e?.message ?? String(e)
+  if (e?.code === '23505') {
+    const f = /Key \(([^)]+)\)/.exec(e.details ?? '')?.[1]
+    return f && !f.includes('(') ? `Another record already uses this ${f.replace(/_/g, ' ')}.` : 'A record like this already exists.'
+  }
+  if (e?.code === '23503') return m.includes('delete') || m.includes('update or delete') ? 'This is used by other records, so it cannot be deleted. Switch it off instead.' : 'A linked record no longer exists.'
+  if (e?.code === '23502') return `Please fill in ${/column "([^"]+)"/.exec(m)?.[1]?.replace(/_id$/, '').replace(/_/g, ' ') ?? 'the required fields'}.`
+  if (e?.code === '23514') return 'One of the values is not allowed. Please check the form.'
+  if (e?.code === '42501' && !m.startsWith('You')) return 'You do not have permission to do this.'
+  if (/fetch|network/i.test(m)) return 'Could not reach the server. Check your internet connection and try again.'
+  return m
+}
+const fail = (e: any): never => { throw Object.assign(new Error(explain(e)), { code: e?.code }) }
+
+export async function list(view: string, a: ListArgs = {}): Promise<{ rows: Row[]; count: number }> {
+  const size = a.size ?? 15, page = a.page ?? 0
+  let q = supabase.from(view).select(a.columns ?? '*', { count: 'exact' })
+  if (a.search?.trim()) q = q.ilike('search', `%${a.search.trim().toLowerCase().replace(/[%_\\]/g, '\\$&')}%`)
+  for (const [c, op, v] of a.filters ?? []) {
+    if (op === 'in') q = q.in(c, v)
+    else if (op === 'is') q = q.is(c, v)
+    else if (op === 'notnull') q = q.not(c, 'is', null)
+    else if (op === 'contains') q = q.contains(c, v)
+    else q = (q as any)[op](c, v)
+  }
+  if (a.order) q = q.order(a.order, { ascending: a.asc ?? true, nullsFirst: false })
+  const { data, error, count } = await q.range(page * size, page * size + size - 1)
+  if (error) { if (error.code === 'PGRST103') return { rows: [], count: count ?? 0 }; fail(error) }
+  return { rows: (data ?? []) as unknown as Row[], count: count ?? 0 }
+}
+/** Reads every matching row, in steps, for exports and pickers. */
+export async function listAll(view: string, a: ListArgs = {}): Promise<Row[]> {
+  const out: Row[] = []
+  for (let page = 0; page < 50; page++) {
+    const r = await list(view, { ...a, page, size: 1000 })
+    out.push(...r.rows)
+    if (r.rows.length < 1000) break
+  }
+  return out
+}
+export async function one(view: string, id: string, columns?: string): Promise<Row> {
+  const { rows } = await list(view, { filters: [['id', 'eq', id]], size: 1, columns })
+  if (!rows[0]) throw new Error('This record no longer exists, or you do not have access to it.')
+  return rows[0]
+}
+export async function rpc<T = any>(fn: string, args: Row = {}): Promise<T> {
+  const { data, error } = await supabase.rpc(fn, args)
+  if (error) fail(error)
+  return data as T
+}
+export async function save(table: string, values: Row, id?: string): Promise<void> {
+  const { error, count } = id
+    ? await supabase.from(table).update(values, { count: 'exact' }).eq('id', id)
+    : await supabase.from(table).insert(values, { count: 'exact' })
+  if (error) fail(error)
+  if (id && count === 0) throw new Error('Nothing was changed. You may not have permission, or the record is gone.')
+}
+export async function remove(table: string, id: string): Promise<void> {
+  const { error, count } = await supabase.from(table).delete({ count: 'exact' }).eq('id', id)
+  if (error) fail(error)
+  if (count === 0) throw new Error('Nothing was deleted. You may not have permission, or the record is gone.')
+}
+
+export const useList = (view: string, a: ListArgs = {}, enabled = true) =>
+  useQuery({ queryKey: [view, 'list', a], queryFn: () => list(view, a), placeholderData: keepPreviousData, enabled })
+export const useAll = (view: string, a: ListArgs = {}, enabled = true) =>
+  useQuery({ queryKey: [view, 'all', a], queryFn: () => listAll(view, a), enabled })
+export const useOne = (view: string, id?: string, columns?: string) =>
+  useQuery({ queryKey: [view, 'one', id], queryFn: () => one(view, id!, columns), enabled: !!id })
+export const useRpc = <T = any>(fn: string, args: Row = {}, enabled = true) =>
+  useQuery({ queryKey: ['rpc', fn, args], queryFn: () => rpc<T>(fn, args), enabled })
+
+/** Runs a change, then refreshes everything on screen: one sale touches stock, dues, accounts and reports. */
+export function useAction<A = void, R = any>(fn: (a: A) => Promise<R>, opts: { done?: (r: R, a: A) => void; failed?: (e: Error) => void } = {}) {
+  const qc = useQueryClient()
+  return useMutation<R, Error, A>({
+    mutationFn: fn,
+    onSuccess: (r, a) => { opts.done?.(r, a); void qc.invalidateQueries() },
+    onError: (e) => opts.failed?.(e),
+  })
+}
+export async function uploadImage(file: File): Promise<string> {
+  if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) throw new Error('Use a JPG, PNG or WebP picture.')
+  if (file.size > 5 * 1024 * 1024) throw new Error('The picture is larger than 5 MB.')
+  const path = `${crypto.randomUUID()}.${file.type.split('/')[1].replace('jpeg', 'jpg')}`
+  const { error } = await supabase.storage.from('product-images').upload(path, file, { contentType: file.type, cacheControl: '31536000' })
+  if (error) fail(error)
+  return supabase.storage.from('product-images').getPublicUrl(path).data.publicUrl
+}
