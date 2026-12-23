@@ -1,0 +1,40 @@
+
+## /pos/scan
+  NOTHING "Add"
+
+## /units
+  . "Add unit" says: Please fill in name.
+
+## /refunds/requests
+  NOTHING "All"
+
+## /purchases/new
+
+## /finance/profit-loss
+
+## /hr/leaves
+  . "Add request" says: Please fill in employee.
+  NOTHING "All"
+
+## /apps/mail
+  . "New mail" says: Choose who gets this.
+  CONSOLE in "New mail": error: Choose who gets this.
+    at de$1.Oe$1 (http://localhost:4173/assets/worker-YMYwcXnB.js:1:22097)
+    at de$1.et$1 (http://localhost:4173/assets/worker-YMYwcXnB.js:1:19221)
+    at de$1.parse (http://localhost:4173/assets/worker-YMYwcXnB.js:1:17607)
+    at e.Ie (http://localhost:4173/assets/wor
+
+## /website/locations
+  . "Add country" says: Please fill in name.
+
+## /currencies
+  . "Add currency" says: Please fill in code.
+
+## /reports/categories
+
+## /reports/expiry
+
+## /settings/invoices
+
+## /site/prices
+  NOTHING "Every month"

@@ -1,0 +1,40 @@
+
+## /products/import
+
+## /stock/transfers
+  NOTHING "All"
+
+## /deliveries
+  NOTHING "All"
+
+## /finance/expense-categories
+  . "Add category" says: Please fill in name.
+
+## /people/billers
+
+## /apps/chat
+
+## /website/pages
+  . "Add page" says: Please fill in title.
+  NOTHING "All"
+
+## /users
+  . "Add user" says: Please fill in name.
+  NOTHING "All"
+  . "Neel New" says: Choose a role first.
+  CONSOLE in "Neel New": error: Choose a role first.
+    at de$1.Oe$1 (http://localhost:4173/assets/worker-YMYwcXnB.js:1:22097)
+    at de$1.et$1 (http://localhost:4173/assets/worker-YMYwcXnB.js:1:19221)
+    at de$1.parse (http://localhost:4173/assets/worker-YMYwcXnB.js:1:17607)
+    at e.Ie (http://localhost:4173/assets/work
+
+## /clients
+
+## /reports/stock_history
+
+## /reports/tax
+
+## /settings/site
+
+## /products/expired?tab=soon
+  NOTHING "Within 30 days"

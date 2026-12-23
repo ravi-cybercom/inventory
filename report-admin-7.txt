@@ -1,0 +1,55 @@
+
+## /products/new
+  CONSOLE after "Save product": error: Enter a product name.
+    at de$1.Oe$1 (http://localhost:4173/assets/worker-YMYwcXnB.js:1:22097)
+    at de$1.et$1 (http://localhost:4173/assets/worker-YMYwcXnB.js:1:19221)
+    at de$1.parse (http://localhost:4173/assets/worker-YMYwcXnB.js:1:17607)
+    at e.Ie (http://localhost:4173/assets/wor
+  ALERT after "Save product": Enter a product name.
+
+## /stock/adjustments
+  . "Adjust stock" says: Choose a product.
+  NOTHING "All"
+
+## /online-orders
+  NOTHING "All"
+
+## /finance/income
+  . "Add income" says: Please fill in category.
+  NOTHING "All"
+
+## /people/suppliers
+  . "Add supplier" says: Please fill in name.
+  NOTHING "All"
+
+## /hr/payroll
+  ALERT after "Make salaries": Everyone with a salary is already on this month.
+  ALERT after "Export": Everyone with a salary is already on this month.
+  ALERT after "Print this list": Everyone with a salary is already on this month.
+  ALERT after "Choose every row": Everyone with a salary is already on this month.
+  ALERT after "Employee ↑": Everyone with a salary is already on this month.
+  ALERT after "Designation": Everyone with a salary is already on this month.
+  ALERT after "Earned": Everyone with a salary is already on this month.
+  ALERT after "Deducted": Everyone with a salary is already on this month.
+  ALERT after "To pay": Everyone with a salary is already on this month.
+  ALERT after "Status": Everyone with a salary is already on this month.
+  ALERT after "Choose PS-00014": Everyone with a salary is already on this month.
+
+## /activity
+
+## /delivery-choices
+  . "Add choice" says: Please fill in name.
+
+## /messages
+  . "Add text" says: Please fill in name.
+  NOTHING "All"
+
+## /reports/inventory
+
+## /reports/income
+
+## /settings/payments
+
+## /people/customers?tab=due
+  . "Add customer" says: Please fill in name.
+  NOTHING "With dues"

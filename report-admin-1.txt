@@ -1,0 +1,39 @@
+
+## /dashboard/admin
+  NOTHING "All"
+  NOTHING "Quotations"
+
+## /categories
+  . "Add category" says: Please fill in name.
+
+## /sales/new
+  . "Add customer" says: Please fill in name.
+
+## /gift-cards
+  . "Sell a gift card" says: Please fill in amount.
+  NOTHING "All"
+
+## /finance/trial-balance
+
+## /hr/designations
+  . "Add designation" says: Please fill in name.
+
+## /apps/projects
+  . "New project" says: Please fill in name.
+  . "Add task" says: Please fill in task.
+
+## /website/reviews
+
+## /warranties/sold
+
+## /clients/payments
+
+## /reports/supplier_due
+
+## /settings/numbers
+
+## /site/shop
+  NOTHING "Everything25"
+
+## /sales?tab=unpaid
+  NOTHING "Unpaid"

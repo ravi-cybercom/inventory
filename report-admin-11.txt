@@ -1,0 +1,52 @@
+
+## /products/tags
+
+## /warehouses
+  . "Add warehouse" says: Please fill in name.
+
+## /coupons
+  . "Add coupon" says: Please fill in name.
+  NOTHING "All"
+
+## /finance/transfers
+  . "Add transfer" says: Please fill in from.
+
+## /hr/employees
+  . "Add employee" says: Please fill in full name.
+  NOTHING "Active"
+
+## /apps/notes
+  . "Add note" says: Please fill in title.
+  NOTHING "All"
+
+## /website/comments
+  NOTHING "Waiting"
+
+## /profile
+  NOTHING "About me"
+
+## /clients/domains
+  . "Add domain" says: Please fill in company.
+  NOTHING "All"
+
+## /reports/customer_due
+
+## /settings/company
+
+## /settings/storage
+
+## /sales/returns?add=1
+  COVERED "New return" [2m      - <div class="no-print fixed inset-0 z-50 bg-black/45 flex items-end sm:items-center justify-center sm:p-4">…</div> intercepts pointer events[22m
+  COVERED "Export" [2m      - <div class="no-print fixed inset-0 z-50 bg-black/45 flex items-end sm:items-center justify-center sm:p-4">…</div> intercepts pointer events[22m
+  COVERED "Print this list" [2m      - <div class="no-print fixed inset-0 z-50 bg-black/45 flex items-end sm:items-center justify-center sm:p-4">…</div> intercepts pointer events[22m
+  COVERED "From date" [2m      - <button class="flex w-full items-center gap-3 py-2.5 text-start hover:bg-soft rounded-lg px-2">…</button> from <div class="no-print fixed inset-0 z-50 bg-black/45 flex items-end sm:items-center justify-center sm:p-4">…</div> subtree intercepts pointer events[22m
+  COVERED "To date" [2m      - <div class="no-print fixed inset-0 z-50 bg-black/45 flex items-end sm:items-center justify-center sm:p-4">…</div> intercepts pointer events[22m
+  COVERED "Number" [2m      - <div class="no-print fixed inset-0 z-50 bg-black/45 flex items-end sm:items-center justify-center sm:p-4">…</div> intercepts pointer events[22m
+  COVERED "Date" [2m      - <div class="px-5 pb-4 overflow-y-auto">…</div> from <div class="no-print fixed inset-0 z-50 bg-black/45 flex items-end sm:items-center justify-center sm:p-4">…</div> subtree intercepts pointer events[22m
+  COVERED "Sale" [2m      - <span class="block text-xs text-dim truncate">Walk-in customer, 23 Dec 2026</span> from <div class="no-print fixed inset-0 z-50 bg-black/45 flex items-end sm:items-center justify-center sm:p-4">…</div> subtree intercepts pointer events[22m
+  COVERED "Customer" [2m      - <button class="flex w-full items-center gap-3 py-2.5 text-start hover:bg-soft rounded-lg px-2">…</button> from <div class="no-print fixed inset-0 z-50 bg-black/45 flex items-end sm:items-center justify-center sm:p-4">…</div> subtree intercepts pointer events[22m
+  COVERED "Value" [2m      - <div class="no-print fixed inset-0 z-50 bg-black/45 flex items-end sm:items-center justify-center sm:p-4">…</div> intercepts pointer events[22m
+  COVERED "Refunded" [2m      - <div class="no-print fixed inset-0 z-50 bg-black/45 flex items-end sm:items-center justify-center sm:p-4">…</div> intercepts pointer events[22m
+  COVERED "By" [2m      - <div class="no-print fixed inset-0 z-50 bg-black/45 flex items-end sm:items-center justify-center sm:p-4">…</div> intercepts pointer events[22m
+  COVERED "SR-00003" [2m      - <div class="no-print fixed inset-0 z-50 bg-black/45 flex items-end sm:items-center justify-center sm:p-4">…</div> intercepts pointer events[22m
+  . "Return from INV-00314" says: Enter how many are coming back.

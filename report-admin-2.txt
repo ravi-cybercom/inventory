@@ -1,0 +1,33 @@
+
+## /dashboard/sales
+  NOTHING "All"
+
+## /sub-categories
+  . "Add sub category" says: Please fill in category.
+
+## /sales/returns
+
+## /purchases
+  NOTHING "All"
+
+## /finance/cash-flow
+
+## /hr/shifts
+  . "Add shift" says: Please fill in name.
+
+## /apps/feed
+  NOTHING "Everyone"
+
+## /website/testimonials
+  . "Add testimonial" says: Please fill in name.
+
+## /discount-plans
+  . "Add plan" says: Please fill in name.
+
+## /reports/sales
+
+## /reports/staff
+
+## /settings/features
+
+## /site/blog

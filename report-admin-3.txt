@@ -1,0 +1,36 @@
+
+## /pos
+  NOTHING "All"
+  DIALOG "Banana chips" cut: Update
+  DIALOG PHONE "Banana chips" cut: Update
+
+## /brands
+  . "Add brand" says: Please fill in name.
+
+## /refunds
+  NOTHING "Money given back"
+
+## /purchase-orders
+  NOTHING "All"
+
+## /finance/statement
+
+## /hr/attendance
+  NOTHING "One day"
+  . "Dinesh Delivery, 23 Dec 2026" says: Please fill in in at.
+
+## /apps/contacts
+  . "Add contact" says: Please fill in name.
+  NOTHING "Everyone17"
+
+## /website/faq
+
+## /targets
+
+## /reports/products
+
+## /reports/attendance
+
+## /settings/counter
+
+## /site/faq

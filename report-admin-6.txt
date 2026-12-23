@@ -1,0 +1,38 @@
+
+## /products
+  NOTHING "All"
+
+## /stock
+  . "Adjust stock" says: Choose a product.
+  . "Adjust stock" says: Enter the quantity.
+
+## /quotations/new
+  . "Add customer" says: Please fill in name.
+
+## /finance/expenses
+  . "Add expense" says: Please fill in category.
+  NOTHING "All"
+
+## /people/customers
+  . "Add customer" says: Please fill in name.
+  NOTHING "All"
+
+## /hr/holidays
+  . "Add holiday" says: Please fill in name.
+
+## /search
+
+## /website/cities
+  . "Add city" says: Please fill in state.
+
+## /blocked-addresses
+  . "Add address" says: Please fill in internet (ip) address.
+
+## /reports/purchases
+
+## /reports/expense
+
+## /settings/loyalty
+
+## /sales?tab=late
+  NOTHING "Overdue"

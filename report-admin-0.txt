@@ -1,0 +1,40 @@
+
+## /
+  NOTHING "All"
+
+## /barcodes
+
+## /sales
+  NOTHING "All"
+
+## /discounts
+  . "Add discount" says: Please fill in name.
+  NOTHING "All"
+
+## /finance/balance-sheet
+
+## /hr/departments
+  . "Add department" says: Please fill in name.
+
+## /apps/files
+  . "New folder" says: Please fill in name.
+  NOTHING "All files"
+  NOTHING "All"
+
+## /website/blog-tags
+
+## /warranties
+  . "Add warranty" says: Please fill in name.
+
+## /clients/subscriptions
+  . "Add subscription" says: Please fill in company.
+  NOTHING "All"
+
+## /reports/suppliers
+
+## /settings/region
+
+## /site
+
+## /apps/chat?with=all
+  NOTHING "EEveryone11:33 PMThe stock count starts at 6 PM on Friday."

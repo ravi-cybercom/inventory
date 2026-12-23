@@ -1,0 +1,30 @@
+
+## /pos/orders
+
+## /attributes
+  . "Add option" says: Please fill in name.
+
+## /quotations
+  NOTHING "All"
+
+## /purchase-returns
+
+## /finance/annual
+
+## /hr/leave-types
+  . "Add leave type" says: Please fill in name.
+
+## /apps/calls
+
+## /website/states
+
+## /custom-fields
+  NOTHING "All"
+
+## /reports/payments
+
+## /reports/low_stock
+
+## /settings/receipts
+
+## /site/cart

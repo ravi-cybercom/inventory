@@ -1,0 +1,36 @@
+
+## /products/expired
+  NOTHING "Already expired"
+
+## /stock/history
+
+## /taxes
+  . "Add tax" says: Please fill in name.
+
+## /finance/accounts
+  . "Add account" says: Please fill in name.
+  . "Opening balance of Cash" says: Please fill in money in it when you started.
+
+## /my-attendance
+  . "Ask for leave" says: Please fill in leave type.
+
+## /apps/todo
+  NOTHING "Add"
+  NOTHING "Open"
+
+## /website/blog-categories
+  . "Add category" says: Please fill in name.
+
+## /delete-requests
+  NOTHING "All"
+
+## /clients/packages
+  . "Add package" says: Please fill in name.
+
+## /reports/customers
+
+## /reports/performance
+
+## /settings/maintenance
+
+## /purchases/new?low=1
