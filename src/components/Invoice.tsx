@@ -5,14 +5,14 @@ import { Barcode } from '../pages/Products'
 import { UpiCode } from './Upi'
 import { cx } from './ui'
 
-const sums = (s: Row): [string, any][] => ([['Subtotal', s.gross], ['Item discounts', -s.item_discount], ['Extra discount', -s.order_discount], [`Coupon ${s.coupon_code ?? ''}`, -s.coupon_discount], ['Tax', s.tax], ['Rounding', s.round_off]] as [string, any][]).filter(([k, v]) => k === 'Subtotal' || Number(v))
+const sums = (s: Row): [string, any][] => ([['Subtotal', s.gross], ['Item discounts', -s.item_discount], ['Extra discount', -s.order_discount], [`Coupon ${s.coupon_code ?? ''}`, -s.coupon_discount], ['Tax', s.tax], ['Rounding', s.round_off], ['Delivery', s.shipping]] as [string, any][]).filter(([k, v]) => k === 'Subtotal' || Number(v))
 const Row$ = ({ k, v, strong }: { k: string; v: string; strong?: boolean }) => <div className={cx('flex justify-between gap-6', strong && 'font-semibold')}><dt className={strong ? '' : 'text-dim'}>{k}</dt><dd className="tabular-nums">{v}</dd></div>
 const canUpi = (s: Row, set: Row) => set.show_payment_qr && set.upi_id && set.currency_code === 'INR' && s.status !== 'void' && Number(s.due) > 0
 
 /** The full-page invoice, in the design chosen in Settings */
 export function InvoicePaper({ sale: s, items, customer: c }: { sale: Row; items: Row[]; customer?: Row }) {
   const { settings: set } = useAuth(); const kind: string = set.invoice_template ?? 'classic', modern = kind === 'modern', small = kind === 'compact', open = s.status !== 'void'; const other = useAll('currencies', { filters: [['id', 'eq', set.second_currency]], order: 'code' }, !!set.second_currency).data?.[0]
-  const title = open ? 'Invoice' : 'Invoice (void)'; const tax = set.show_tax !== false; const facts: [string, string][] = [['Date', date(s.sale_date)], ...(s.due_date ? [['Due by', date(s.due_date)] as [string, string]] : [])]
+  const title = open ? 'Invoice' : 'Invoice (void)'; const tax = set.show_tax !== false; const facts: [string, string][] = [['Date', date(s.sale_date)], ...(s.due_date ? [['Due by', date(s.due_date)] as [string, string]] : []), ...(s.tracking_no ? [['Tracking', `${s.courier ? `${s.courier} ` : ''}${s.tracking_no}`] as [string, string]] : [])]
   const shop = <div>{set.logo_url && <img src={set.logo_url} alt="" className={cx('object-contain mb-2 max-w-48', small ? 'max-h-10' : 'max-h-16', modern && 'bg-white rounded-lg p-1.5')} />}<p className={cx('font-semibold', small ? 'text-base' : 'text-xl')}>{set.legal_name || set.company_name}</p><div className={modern ? 'opacity-85' : 'text-dim'}><p className="whitespace-pre-line">{set.address}</p><p>{[set.phone, set.email, set.website].filter(Boolean).join(' · ')}</p>{set.tax_number && <p>{set.tax_label}: {set.tax_number}</p>}</div></div>
   const head = <div className="sm:text-end"><p className={cx('font-semibold', small ? 'text-base' : modern ? 'text-3xl' : 'text-xl')}>{title}</p><p className="font-medium">{s.number}</p>{facts.map(([k, v]) => <p key={k} className={modern ? 'opacity-85' : 'text-dim'}>{k}: {v}</p>)}</div>
   return <section className={cx('card print-area overflow-hidden', small && 'text-[13px]')} data-template={kind}>

@@ -96,5 +96,11 @@ export async function uploadImage(file: File): Promise<string> {
   if (error) fail(error)
   return supabase.storage.from('product-images').getPublicUrl(path).data.publicUrl
 }
+/** The bill behind an expense. Only people who may see the accounts can open it. */
+export async function uploadReceipt(f: File): Promise<string> {
+  if (!['image/jpeg', 'image/png', 'image/webp', 'application/pdf'].includes(f.type)) throw new Error('Use a picture or a PDF.'); if (f.size > 5 * 1048576) throw new Error('The file is larger than 5 MB.')
+  const path = `${crypto.randomUUID()}.${f.type.split('/')[1]}`; const { error } = await supabase.storage.from('receipts').upload(path, f, { contentType: f.type }); if (error) fail(error); return path
+}
+export async function openReceipt(path: string) { const w = window.open('', '_blank'); const { data, error } = await supabase.storage.from('receipts').createSignedUrl(path, 120); if (error || !data) { w?.close(); throw new Error('The receipt could not be opened.') } if (w) w.location.href = data.signedUrl; else location.href = data.signedUrl }
 /** A picture that belongs to one person: their profile photo, or a photo in the team feed */
 export async function uploadMine(f: File) { if (!['image/jpeg', 'image/png', 'image/webp'].includes(f.type)) throw new Error('Use a JPG, PNG or WebP picture.'); if (f.size > 2 * 1048576) throw new Error('The picture is larger than 2 MB.'); const uid = (await supabase.auth.getSession()).data.session!.user.id, path = `${uid}/${crypto.randomUUID()}`; const { error } = await supabase.storage.from('avatars').upload(path, f, { contentType: f.type }); if (error) fail(error); return supabase.storage.from('avatars').getPublicUrl(path).data.publicUrl }

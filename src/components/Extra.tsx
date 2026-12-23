@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
-import { ImagePlus, X } from 'lucide-react'
-import { uploadImage, useAll, type ListArgs, type Row } from '../lib/api'
+import { FileText, ImagePlus, X } from 'lucide-react'
+import { openReceipt, uploadImage, uploadReceipt, useAll, type ListArgs, type Row } from '../lib/api'
 import { date } from '../lib/format'
 import { Button, Field, Select, cx, useSay } from './ui'
 
@@ -19,6 +19,23 @@ export function ImageField({ id, value, onChange, round, upload = uploadImage }:
     {value ? <img src={value} alt="" className={cx('h-16 border border-line bg-soft', round ? 'w-16 rounded-full object-cover' : 'max-w-40 rounded-lg object-contain p-1')} /> : <span className={cx('size-16 grid place-items-center bg-soft text-dim border border-line', round ? 'rounded-full' : 'rounded-lg')}><ImagePlus size={20} /></span>}
     <Button id={id} small busy={busy} onClick={() => file.current?.click()}>{value ? 'Change picture' : 'Choose a picture'}</Button>{value && <Button small kind="quiet" onClick={() => onChange(null)}>Remove</Button>}</div>
 }
+
+/** Several pictures. The first one is the main picture. */
+export function Gallery({ value, onChange, max = 8 }: { value: string[]; onChange: (v: string[]) => void; max?: number }) {
+  const file = useRef<HTMLInputElement>(null), say = useSay(); const [busy, set] = useState(false), [over, setOver] = useState(false)
+  const go = async (fs: FileList | File[]) => { const list = [...fs].slice(0, max - value.length); if (!list.length) return; set(true); const got: string[] = []; try { for (const f of list) got.push(await uploadImage(f)) } catch (e) { say.bad(e) } finally { set(false); if (got.length) onChange([...value, ...got]) } }
+  return <div onDragOver={e => { e.preventDefault(); setOver(true) }} onDragLeave={() => setOver(false)} onDrop={e => { e.preventDefault(); setOver(false); void go(e.dataTransfer.files) }}><input ref={file} type="file" multiple accept="image/jpeg,image/png,image/webp" className="hidden" aria-label="Product picture" onChange={e => { void go(e.target.files ?? []); e.target.value = '' }} />
+    {value[0] && <div className="relative mb-2"><img src={value[0]} alt="" className="w-full rounded-lg aspect-square object-cover bg-soft" /><span className="absolute top-2 start-2 rounded-md bg-card px-2 py-0.5 text-xs font-medium">Main picture</span><Button small className="absolute top-2 end-2" aria-label="Remove picture" onClick={() => onChange(value.slice(1))}><X size={16} /></Button></div>}
+    <ul className="grid grid-cols-3 gap-2">{value.slice(1).map((u, i) => <li key={u} className="relative group"><button type="button" title="Make this the main picture" aria-label={`Make picture ${i + 2} the main one`} className="block w-full" onClick={() => onChange([u, ...value.filter(x => x !== u)])}><img src={u} alt="" className="w-full rounded-lg aspect-square object-cover bg-soft" /></button><button type="button" aria-label={`Remove picture ${i + 2}`} className="absolute top-1 end-1 size-6 rounded-md bg-card grid place-items-center" onClick={() => onChange(value.filter(x => x !== u))}><X size={13} /></button></li>)}
+      {value.length < max && <li className={value.length ? '' : 'col-span-3'}><button type="button" disabled={busy} onClick={() => file.current?.click()} className={cx('w-full aspect-square rounded-lg border-2 border-dashed grid place-items-center text-dim', over ? 'border-brand bg-brand-soft' : 'border-line hover:border-brand')}><span className="grid justify-items-center gap-2 p-1 text-center"><ImagePlus size={20} />{busy ? 'Uploading...' : value.length ? 'Add' : 'Drop pictures or tap to choose'}</span></button></li>}</ul></div>
+}
+/** The bill or receipt of an expense: a picture or a PDF */
+export function ReceiptField({ id, value, onChange }: { id?: string; value?: string | null; onChange: (path: string | null) => void }) {
+  const file = useRef<HTMLInputElement>(null), say = useSay(); const [busy, set] = useState(false); const go = async (f?: File) => { if (!f) return; set(true); try { onChange(await uploadReceipt(f)) } catch (e) { say.bad(e) } finally { set(false) } }
+  return <div className="flex flex-wrap items-center gap-2"><input ref={file} type="file" className="hidden" accept="image/jpeg,image/png,image/webp,application/pdf" onChange={e => { void go(e.target.files?.[0]); e.target.value = '' }} />{value && <Button small onClick={() => openReceipt(value).catch(say.bad)}><FileText size={14} />Open</Button>}<Button id={id} small busy={busy} onClick={() => file.current?.click()}>{value ? 'Change file' : 'Choose a file'}</Button>{value && <Button small kind="quiet" onClick={() => onChange(null)}>Remove</Button>}</div>
+}
+export const WEEK = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
+export const DaysField = ({ id, value, onChange }: { id?: string; value: number[]; onChange: (v: number[]) => void }) => <div id={id} role="group" className="flex flex-wrap gap-1.5">{WEEK.map((d, i) => { const on = value.includes(i + 1); return <label key={d} className={cx('px-3 h-9 inline-flex items-center rounded-lg border cursor-pointer', on ? 'border-brand bg-brand-soft text-brand font-medium' : 'border-line')}><input type="checkbox" className="sr-only" aria-label={d} checked={on} onChange={() => onChange(on ? value.filter(x => x !== i + 1) : [...value, i + 1].sort())} />{d.slice(0, 3)}</label> })}</div>
 
 // ---------- extra fields the shop adds itself ----------
 export type Module = 'product' | 'customer' | 'supplier' | 'sale'

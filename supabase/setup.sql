@@ -2607,6 +2607,8 @@ create view public.v_sales with (security_invoker = on) as
     case when s.status = 'void' then 'void' when s.returned >= s.total and s.total > 0 then 'returned' when s.total - s.returned - s.paid <= 0 then 'paid' when s.paid > 0 then 'partial' else 'unpaid' end as payment_status,
     lower(s.number || ' ' || coalesce(c.name,'walk-in') || ' ' || coalesce(c.phone,'')) as search
   from public.sales s left join public.customers c on c.id = s.customer_id join public.warehouses w on w.id = s.warehouse_id left join public.profiles u on u.id = s.created_by left join public.profiles d on d.id = s.delivery_staff_id left join public.stores st on st.id = s.store_id;
+create view public.v_sale_lines with (security_invoker = on) as
+  select i.id, i.product_id, i.sale_id, i.qty, i.returned_qty, i.total, s.number, s.sale_date, s.customer_name, s.created_at from public.sale_items i join public.v_sales s on s.id = i.sale_id where s.status <> 'void';
 drop view public.v_accounts;
 create view public.v_accounts with (security_invoker = on) as
   select a.*, coalesce((select sum(l.debit - l.credit) from public.journal_lines l where l.account_id = a.id),0) as balance from public.accounts a;
@@ -2946,7 +2948,7 @@ begin
     execute format('alter table public.%I enable row level security', t); execute format('revoke all on public.%I from anon, authenticated', t);
     execute format('grant select, insert, update, delete on public.%I to authenticated', t); execute format('grant all on public.%I to service_role', t);
   end loop;
-  foreach t in array array['v_products','v_stock','v_product_reviews','v_categories','v_brands','v_stores','v_warehouses','v_departments','v_shifts','v_employees','v_sales','v_accounts','v_entries','v_locations','v_online_orders','v_project_tasks','v_feed','v_task_comments','v_customer_notes','v_delivery_events','v_refund_requests'] loop
+  foreach t in array array['v_products','v_stock','v_product_reviews','v_categories','v_brands','v_stores','v_warehouses','v_departments','v_shifts','v_employees','v_sales','v_sale_lines','v_accounts','v_entries','v_locations','v_online_orders','v_project_tasks','v_feed','v_task_comments','v_customer_notes','v_delivery_events','v_refund_requests'] loop
     execute format('revoke all on public.%I from anon, authenticated', t); execute format('grant select on public.%I to authenticated, service_role', t);
   end loop;
 end $$;

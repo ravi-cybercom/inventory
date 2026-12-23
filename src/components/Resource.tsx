@@ -6,11 +6,11 @@ import { listAll, remove, save, useAction, useList, useRpc, type Filter, type Li
 import { download, toCsv } from '../lib/csv'
 import { useAuth } from '../lib/auth'
 import { t, useLang } from '../lib/i18n'
-import { cleanCustom, CustomFields, ImageField, MultiPick, type Module } from './Extra'
+import { cleanCustom, CustomFields, DaysField, ImageField, ReceiptField, MultiPick, type Module } from './Extra'
 import { Button, Card, Empty, ErrorBox, Field, Modal, Page, Pager, Pick, SearchBox, Select, Spinner, Stat, Table, Tabs, cx, useDebounced, useSay, type Col } from './ui'
 
 export interface FieldDef {
-  key: string; label: string; type?: 'text' | 'textarea' | 'number' | 'date' | 'month' | 'time' | 'email' | 'tel' | 'switch' | 'select' | 'pick' | 'tags' | 'products' | 'many' | 'image' | 'custom'
+  key: string; label: string; type?: 'text' | 'textarea' | 'number' | 'date' | 'month' | 'time' | 'email' | 'tel' | 'switch' | 'select' | 'pick' | 'tags' | 'products' | 'many' | 'image' | 'receipt' | 'days' | 'custom'
   options?: [string, string][]; from?: string; text?: (r: Row) => string; args?: ListArgs; empty?: string
   required?: boolean; hint?: string; wide?: boolean; show?: (v: Row, isNew: boolean) => boolean; min?: number; max?: number; step?: string; upper?: boolean; fallback?: any; module?: Module
 }
@@ -21,7 +21,7 @@ export function clean(fields: FieldDef[], v: Row, isNew: boolean): Row {
     const shown = !f.show || f.show(v, isNew)
     let x = shown ? v[f.key] : null
     if (f.type === 'tags') x = (Array.isArray(x) ? x : String(x ?? '').split(',')).map((s: string) => s.trim()).filter(Boolean)
-    else if (f.type === 'products' || f.type === 'many') x = x ?? []
+    else if (f.type === 'products' || f.type === 'many' || f.type === 'days') x = x ?? []
     else if (f.type === 'custom') x = cleanCustom(f.module!, x)
     else if (f.type === 'switch') x = !!x
     else { if (typeof x === 'string') x = f.upper ? x.trim().toUpperCase() : x.trim(); if (x === '' || x === undefined) x = f.fallback ?? null; if (f.type === 'number' && x !== null) x = Number(x) }
@@ -41,6 +41,7 @@ export function FormFields({ fields, v, set, isNew }: { fields: FieldDef[]; v: R
         : f.type === 'select' ? <Select id={id} value={v[f.key]} onChange={on} empty={f.empty} options={(f.options ?? []).map(([value, label]) => ({ value, label }))} />
           : f.type === 'pick' ? <Pick id={id} from={f.from!} text={f.text} args={f.args} empty={f.empty} value={v[f.key]} onChange={on} />
             : f.type === 'image' ? <ImageField id={id} value={v[f.key]} onChange={on} /> : f.type === 'many' ? <MultiPick id={id} from={f.from!} text={f.text} args={f.args} value={v[f.key] ?? []} onChange={on} />
+            : f.type === 'receipt' ? <ReceiptField id={id} value={v[f.key]} onChange={on} /> : f.type === 'days' ? <DaysField id={id} value={v[f.key] ?? []} onChange={on} />
             : f.type === 'products' ? <MultiProducts id={id} value={v[f.key] ?? []} onChange={on} />
               : <input id={id} className="field" type={f.type === 'tags' ? 'text' : f.type ?? 'text'} min={f.min} max={f.max} step={f.type === 'number' ? f.step ?? 'any' : undefined} inputMode={f.type === 'number' ? 'decimal' : undefined}
                 value={f.type === 'tags' && Array.isArray(v[f.key]) ? v[f.key].join(', ') : v[f.key] ?? ''} onChange={e => on(e.target.value)} />}</Field>
@@ -64,8 +65,9 @@ export function FormModal({ title, fields, initial, isNew, onSave, onClose, extr
 
 /** Four figures above a list. The database works them out from the same rows the person may see. */
 const TINTS = ['bg-brand-soft text-brand', 'bg-good-soft text-good', 'bg-warn-soft text-warn', 'bg-bad-soft text-bad'], ICONS: Record<string, any[]> = { sales: [ShoppingCart, TrendingUp, Receipt, HandCoins], purchases: [PackageCheck, ClipboardList, HandCoins, Receipt], orders: [ClipboardList, Clock, Wallet, AlertTriangle], users: [Users, UserCheck, Clock, Ban], deliveries: [Package, PackageCheck, Truck, Check], stock: [Boxes, Wallet, AlertTriangle, Ban] }
-function PageStats({ page }: { page: string }) {
-  const q = useRpc<Row[]>('page_stats', { p_page: page }); const I = ICONS[page] ?? [ClipboardList, Check, Wallet, Clock]
+const MORE = ['warehouses', 'stores', 'departments', 'shifts', 'refunds', 'transfers', 'accounts', 'money_transfers', 'payroll', 'country', 'state', 'city', 'discounts', 'adjustments']
+export function PageStats({ page }: { page: string }) {
+  const q = useRpc<Row[]>(MORE.includes(page) ? 'page_stats_more' : 'page_stats', { p_page: page }); const I = ICONS[page] ?? [ClipboardList, Check, Wallet, Clock]
   return <div className="no-print grid grid-cols-2 xl:grid-cols-4 gap-3 mb-4">{(q.data ?? Array.from({ length: 4 }, () => ({ label: '\u00a0' }) as Row)).map((s, i) => { const c = Number(s.was) > 0 ? (Number(s.value) / Number(s.was) - 1) * 100 : null; return <Stat key={i} icon={I[i]} tint={TINTS[i]} label={s.label} value={s.value === undefined ? '\u00a0' : s.kind === 'money' ? money(s.value) : qty(s.value)} note={c === null ? undefined : `${c >= 0 ? '+' : ''}${c.toFixed(0)}% ${s.label === 'Sold today' ? 'on yesterday' : 'on this point last month'}`} /> })}</div>
 }
 export interface ResourceDef {
@@ -73,7 +75,7 @@ export interface ResourceDef {
   search?: boolean | string; order?: string; asc?: boolean; filters?: Filter[]; defaults?: Row
   tabs?: { key: string; items: [string, string][] }; pickers?: { key: string; label: string; from?: string; options?: [string, string][]; text?: (r: Row) => string; args?: ListArgs }[]; dateKey?: string
   onSave?: (v: Row, id?: string) => Promise<any>; onDelete?: ((r: Row) => Promise<any>) | false; canEdit?: (r: Row) => boolean; canDelete?: (r: Row) => boolean
-  rowActions?: (r: Row) => ReactNode; actions?: ReactNode; onRow?: (r: Row) => void; top?: ReactNode; stats?: string; addLabel?: string; noAdd?: boolean; empty?: string; fixed?: Row
+  rowActions?: (r: Row) => ReactNode; actions?: ReactNode; onRow?: (r: Row) => void; top?: ReactNode; stats?: string; toForm?: (r: Row) => Row; addLabel?: string; noAdd?: boolean; empty?: string; fixed?: Row
 }
 export function Resource(d: ResourceDef) {
   const { can } = useAuth(); const lang = useLang(); const say = useSay(); const [params] = useSearchParams(); const start = params.get('q') ?? ''
@@ -98,7 +100,7 @@ export function Resource(d: ResourceDef) {
   const delMany = useAction(async (rs: Row[]) => { let bad = 0, why = ''; for (const r of rs) try { await (d.onDelete ? d.onDelete(r) : remove(d.table!, r.id)) } catch (e) { bad++; why = (e as Error).message } return { bad, why, n: rs.length } }, { done: x => { setPicked(new Set()); x.bad ? say.bad(`${x.n - x.bad} deleted, ${x.bad} not. ${x.why}`) : say.ok(`${x.n} deleted`) }, failed: say.bad })
   const flip = (ids: string[], on: boolean) => setPicked(o => { const n = new Set(o); ids.forEach(i => on ? n.add(i) : n.delete(i)); return n })
   const cols: Col[] = [...(free.length ? [{ key: '_s', label: '', sort: false as const, head: <input type="checkbox" className="size-4 accent-[var(--brand)]" aria-label="Choose every row" checked={chosen.length === free.length} onChange={e => flip(free.map(r => r.id), e.target.checked)} />, render: (r: Row) => free.includes(r) ? <input type="checkbox" className="size-4 accent-[var(--brand)]" aria-label={`Choose ${r.name ?? r.title ?? r.number ?? d.single}`} checked={picked.has(r.id)} onChange={e => flip([r.id], e.target.checked)} /> : null }] : []), ...d.cols, ...(d.rowActions || hasForm || canDel ? [{ key: '_a', label: '', num: true, sort: false as const, render: (r: Row) => <span className="inline-flex gap-1 items-center">{d.rowActions?.(r)}
-    {hasForm && (!d.canEdit || d.canEdit(r)) && <Button small kind="quiet" aria-label={`Edit ${r.name ?? r.title ?? r.number ?? d.single}`} onClick={() => setEdit(r)}><Pencil size={15} /></Button>}
+    {hasForm && (!d.canEdit || d.canEdit(r)) && <Button small kind="quiet" aria-label={`Edit ${r.name ?? r.title ?? r.number ?? d.single}`} onClick={() => setEdit(d.toForm ? d.toForm(r) : r)}><Pencil size={15} /></Button>}
     {canDel && (!d.canDelete || d.canDelete(r)) && <Button small kind="quiet" aria-label={`Delete ${r.name ?? r.title ?? r.number ?? d.single}`} onClick={async () => { if (await say.ask({ title: `Delete this ${d.single}?`, text: r.name ?? r.title ?? r.number ?? r.code, yes: 'Delete', danger: true })) del.mutate(r) }}><Trash2 size={15} /></Button>}</span> }] : [])]
   const exportCsv = async () => { setExporting(true); try { const data = await listAll(d.view, args); download(`${d.title.toLowerCase().replace(/\W+/g, '-')}.csv`, toCsv(data.map(r => Object.fromEntries(d.cols.map(c => [c.key, c.csv ? c.csv(r) : r[c.key]]))), d.cols)) } catch (e) { say.bad(e) } finally { setExporting(false) } }
   return <Page title={d.title} sub={d.sub} actions={<>{d.actions}<Button onClick={exportCsv} busy={exporting}><Download size={16} />Export</Button><Button aria-label="Print this list" title="Print this list" className="px-3!" onClick={() => window.print()}><Printer size={16} /></Button>{hasForm && !d.noAdd && <Button kind="main" onClick={() => setEdit({ ...d.defaults })}><Plus size={16} />{lang === 'en' ? d.addLabel ?? `Add ${d.single}` : t('Add')}</Button>}</>}>
