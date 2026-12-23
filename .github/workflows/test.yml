@@ -32,6 +32,8 @@ jobs:
         run: bash scripts/build-setup.sh && git diff --exit-code supabase/setup.sql
   real-supabase:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write # only to replace the pictures on the "screens" branch
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
@@ -52,3 +54,12 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: screens, path: screens, retention-days: 7, if-no-files-found: ignore }
+      - name: Keep the latest pictures on the screens branch
+        if: always() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        run: |
+          test -d screens || exit 0
+          cd screens
+          git init -q -b screens
+          git add .
+          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "Screens from ${GITHUB_SHA}"
+          git -c http.extraheader="AUTHORIZATION: basic $(printf 'x-access-token:%s' "${{ github.token }}" | base64 -w0)" push -qf "https://github.com/${GITHUB_REPOSITORY}.git" screens
