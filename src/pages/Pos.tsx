@@ -6,7 +6,7 @@ import { useAuth } from '../lib/auth'
 import { useLook } from '../lib/look'
 import { date, money, moneyIn, qty as q3, stamp, today } from '../lib/format'
 import { t as tt } from '../lib/i18n'
-import { priceCart, r2, taxRows, type CartLine } from '../lib/pricing'
+import { priceCart, r2, r3, taxRows, type CartLine } from '../lib/pricing'
 import { Button, Card, Empty, ErrorBox, Field, Modal, Pick, SearchBox, Spinner, Thumb, cx, useDebounced, useSay } from '../components/ui'
 import { PayModal, usePoints } from '../components/Payment'
 import { beep } from '../components/Extra'
@@ -56,7 +56,7 @@ export default function Pos() {
     if (!settings.allow_negative_stock && has + 1 > Number(p.stock)) { if (settings.pos_sound) beep(false); return say.bad(Number(p.stock) <= 0 ? `${p.name} is out of stock.` : `Only ${q3(p.stock)} of ${p.name} in stock.`) }
     if (late(p) && !has && !await say.ask({ title: `${p.name} has expired`, text: `It was good until ${date(p.expiry_date)}. Sell it anyway?`, yes: 'Sell anyway', danger: true })) return
     if (settings.pos_sound) beep()
-    setD(o => ({ ...o, lines: o.lines.some(l => l.product_id === p.id) ? o.lines.map(l => l.product_id === p.id ? { ...l, qty: r2(l.qty + 1) } : l) : [...o.lines, toLine(p)] }))
+    setD(o => ({ ...o, lines: o.lines.some(l => l.product_id === p.id) ? o.lines.map(l => l.product_id === p.id ? { ...l, qty: r3(l.qty + 1) } : l) : [...o.lines, toLine(p)] }))
   }
   const setLine = (i: number, x: Partial<CartLine>) => setD(o => ({ ...o, lines: o.lines.map((l, j) => j === i ? { ...l, ...x } : l) }))
   const scan = (text: string) => { const k = text.trim().toLowerCase(); if (!k) return false; const p = products.find(x => x.barcode?.toLowerCase() === k || x.sku.toLowerCase() === k); if (p) { void add(p); setFind(''); return true } return false }
@@ -97,7 +97,7 @@ export default function Pos() {
         <CustomerPick id="pos-customer" value={d.customer} onChange={customer => setD(o => ({ ...o, customer }))} /></div>
       <ul aria-label="Order items" className="flex-1 lg:overflow-y-auto min-h-24 divide-y divide-line">{!d.lines.length && <li className="p-6 text-center text-dim">Tap a product to add it.</li>}
         {d.lines.map((l, i) => <li key={l.product_id} className="flex items-center gap-2 px-4 py-2.5"><Thumb src={l.image_url} name={l.name} /><button className="min-w-0 flex-1 text-start" onClick={() => setEditing(i)} aria-label={`Edit ${l.name}`}><span className="block truncate font-medium">{l.name}</span><span className="text-dim text-xs">{money(l.unit_price)}{l.discount_pct > 0 && ` · ${q3(l.discount_pct)}% off`}</span></button>
-          <div className="flex items-center gap-1"><Button small className="w-8 px-0!" aria-label={`Less ${l.name}`} onClick={() => l.qty <= 1 ? setD(o => ({ ...o, lines: o.lines.filter((_, j) => j !== i) })) : setLine(i, { qty: r2(l.qty - 1) })}><Minus size={14} /></Button><span className="w-9 text-center tabular-nums">{q3(l.qty)}</span><Button small className="w-8 px-0!" aria-label={`More ${l.name}`} disabled={!settings.allow_negative_stock && l.stock !== undefined && l.qty + 1 > l.stock} onClick={() => setLine(i, { qty: r2(l.qty + 1) })}><Plus size={14} /></Button></div>
+          <div className="flex items-center gap-1"><Button small className="w-8 px-0!" aria-label={`Less ${l.name}`} onClick={() => l.qty <= 1 ? setD(o => ({ ...o, lines: o.lines.filter((_, j) => j !== i) })) : setLine(i, { qty: r3(l.qty - 1) })}><Minus size={14} /></Button><span className="w-9 text-center tabular-nums">{q3(l.qty)}</span><Button small className="w-8 px-0!" aria-label={`More ${l.name}`} disabled={!settings.allow_negative_stock && l.stock !== undefined && l.qty + 1 > l.stock} onClick={() => setLine(i, { qty: r3(l.qty + 1) })}><Plus size={14} /></Button></div>
           <span className="w-20 text-end tabular-nums font-medium">{money(r2(r2(l.qty * l.unit_price) * (1 - l.discount_pct / 100)))}</span></li>)}</ul>
       <div className="p-4 border-t border-line space-y-3">
         <form className="flex gap-2" onSubmit={e => { e.preventDefault(); setD(o => ({ ...o, coupon: code.trim().toUpperCase() })) }}><input aria-label="Coupon code" className="field uppercase" placeholder="Coupon code" value={code} onChange={e => setCode(e.target.value)} />{d.coupon ? <Button onClick={() => { setCode(''); setD(o => ({ ...o, coupon: '' })) }}>Remove</Button> : <Button type="submit" disabled={!code.trim()}><Tag size={14} />Apply</Button>}</form>

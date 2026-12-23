@@ -4,6 +4,7 @@ import { AlertTriangle, Check, CheckCircle2, ChevronDown, ChevronLeft, ChevronRi
 import { Link } from 'react-router'
 import { words } from '../lib/format'
 import { t, tr } from '../lib/i18n'
+import { useAuth } from '../lib/auth'
 import { useAll, type ListArgs, type Row } from '../lib/api'
 
 export const cx = (...a: (string | false | null | undefined)[]) => a.filter(Boolean).join(' ')
@@ -14,7 +15,10 @@ export const btn = (kind: BtnProps['kind'] = 'plain', small = false) => cx('inli
 export function Button({ kind, busy, small, children, className, disabled, type = 'button', ...p }: BtnProps) {
   return <button type={type} {...p} disabled={disabled || busy} className={cx(btn(kind, small), className)}>{busy && <Loader2 size={16} className="animate-spin" />}{tr(children)}</button>
 }
-export const LinkButton = ({ to, kind, small, children, label }: { to: string; kind?: BtnProps['kind']; small?: boolean; children: ReactNode; label?: string }) => <Link to={to} aria-label={label} title={label} className={btn(kind, small)}>{tr(children)}</Link>
+/** Not shown to someone who cannot open the page it leads to */
+export const LinkButton = ({ to, kind, small, children, label }: { to: string; kind?: BtnProps['kind']; small?: boolean; children: ReactNode; label?: string }) => useAuth()?.opens(to) === false ? null : <Link to={to} aria-label={label} title={label} className={btn(kind, small)}>{tr(children)}</Link>
+/** A link in a text or a list. Someone who cannot open the page sees the words only, or nothing when `gone` is set. */
+export const Go = ({ to, children, className, gone, title }: { to: string; children: ReactNode; className?: string; gone?: boolean; title?: string }) => useAuth()?.opens(to) !== false ? <Link to={to} title={title} className={className}>{tr(children)}</Link> : gone ? null : <span title={title} className={cx(className, 'no-underline! text-inherit!')}>{tr(children)}</span>
 
 export function Page({ title, sub, actions, children, back }: { title: string; sub?: ReactNode; actions?: ReactNode; children: ReactNode; back?: string }) {
   useEffect(() => { document.title = t(title) }, [title])

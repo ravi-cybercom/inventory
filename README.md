@@ -8,6 +8,7 @@ Until a Supabase project is connected, the site opens as a **test shop**: the wh
 
 | Role | Email | Password |
 | --- | --- | --- |
+| Super admin | superadmin@example.com | demo1234 |
 | Admin | admin@example.com | demo1234 |
 | Manager | manager@example.com | demo1234 |
 | Cashier | cashier@example.com | demo1234 |
@@ -31,12 +32,21 @@ The bar on top lets you work as someone else or start again with fresh data. Eve
    npm run dev
    ```
 
-6. **Create your account on the site right away.** Whoever signs up first becomes the admin, so do this before you share the address. Everyone after that waits until an admin approves them and gives them a role.
+6. **Create your account on the site right away.** Whoever signs up first becomes the super admin, so do this before you share the address. Everyone after that waits until an admin approves them and gives them a role.
 7. **Optional: sample data.** To look around with made-up products and sales, run [`supabase/sample-data.sql`](supabase/sample-data.sql) in the SQL Editor after step 6. Do this on a trial project, because the made-up records are not easy to take out again.
 
-Installed before 23 December 2026? Run [`supabase/migrations/008_extras.sql`](supabase/migrations/008_extras.sql) once in the SQL Editor.
+Installed earlier? In the SQL Editor, run the files from [`supabase/migrations/`](supabase/migrations) that are newer than your installation, once each and in order. [`010_menus.sql`](supabase/migrations/010_menus.sql) adds the super admin: the admin account that was made first becomes it.
 
 Then open Settings and fill in the shop's name, address, tax number and logo.
+
+## Who sees which menu
+
+The **super admin** sees everything and decides what the others see, admins included. Under Users and settings, Menu access:
+
+- **By role:** tick the menus that everyone with a role gets. A menu with a lock needs more access than the role has; tick it and the role gets that access too, after you confirm.
+- **By person:** add or take away menus for one person, on top of their role.
+
+A menu that is switched off is gone from the menu, the search and the shortcuts, and its page does not open. What a role may read and change in the database is set apart from that, under Roles and permissions, so take the permission away as well when someone must not reach the data at all. Give a second person the Super admin role on the Users page if you want a stand-in; the last one cannot be removed.
 
 ## Put it online
 

@@ -22,7 +22,7 @@ export const VERSION = hash([...all, more, sample, people, JSON.stringify(pictur
 export async function fill(db: Db) {
   // Pictures stay in the browser as data, so the test shop also accepts those as picture addresses
   const sql = all.map(x => x.replaceAll("'^https?://[^ \"<>]+$'", () => "'^(https?://[^ \"<>]+|data:image/[a-z+]+;base64,[A-Za-z0-9+/=]+)$'"))
-  await db.exec(['begin', ...sql, more, sample, people, ...Object.entries(pictures).map(([n, p]) => `update public.products set image_url = '${p[0]}', images = '{${p.slice(1).map(x => `"${x}"`).join(',')}}' where name = '${n}'`), `comment on schema public is '${VERSION}'`, FILES, 'commit'].join(';\n'))
+  await db.exec(['begin', ...sql, more, sample, ...Object.entries(pictures).map(([n, p]) => `update public.products set image_url = '${p[0]}', images = '{${p.slice(1).map(x => `"${x}"`).join(',')}}' where name = '${n}'`), people, `comment on schema public is '${VERSION}'`, FILES, 'commit'].join(';\n'))
 }
 export async function ready(db: Db) {
   const r = await db.query<{ v: string | null }>("select obj_description('public'::regnamespace) v")

@@ -3,6 +3,8 @@ export interface CartLine { product_id: string; name: string; sku?: string; qty:
 export interface Totals { gross: number; item_discount: number; discount: number; coupon_discount: number; tax: number; round_off: number; total: number; lines: { net: number; tax: number; total: number }[] }
 
 export const r2 = (x: number) => { const s = Math.sign(x), a = Math.abs(x); return (s * Math.round(Number((a * 100).toPrecision(14)))) / 100 }
+/** Quantities have three decimals (0.125 kg), money has two */
+export const r3 = (x: number) => { const s = Math.sign(x), a = Math.abs(x); return (s * Math.round(Number((a * 1000).toPrecision(14)))) / 1000 }
 export function priceCart(lines: Pick<CartLine, 'qty' | 'unit_price' | 'discount_pct' | 'tax_rate' | 'tax_inclusive'>[], discount = 0, roundTo = 0): Totals {
   let gross = 0, item = 0
   const after = lines.map(l => { const g = r2(l.qty * l.unit_price), d = r2(g * l.discount_pct / 100); gross = r2(gross + g); item = r2(item + d); return r2(g - d) })
