@@ -61,3 +61,9 @@ select t.login(null); set role anon; select t.s('x', null) where false;
 do $$ declare p uuid; begin select (public.shop_catalog()->0->>'id')::uuid into p; perform public.add_review(p, 'Web Visitor', 5, 'Good'); if jsonb_array_length(public.shop_reviews(p)) <> 0 then raise exception 'FAILED: unread review shown'; end if; end $$;
 select t.fails('select * from public.product_reviews', 'permission denied', 'visitors only see approved reviews'); select t.fails('select * from public.companies', 'permission denied', 'or clients'); select t.ok(public.public_packages() = '[]', 'prices are hidden until switched on');
 reset role; update public.product_reviews set status = 'approved'; set role anon; select t.ok((public.shop_reviews()->0->>'reviews')::int = 1, 'approved reviews show'); reset role; select t.books();
+
+-- the figures above the lists
+do $$ begin perform set_config('request.jwt.claim.sub', (select u.id::text from public.profiles u join public.roles r on r.id = u.role_id where r.permissions @> array['*'] and u.status = 'active' limit 1), false); end $$; set role authenticated;
+do $$ declare n text; j jsonb; begin foreach n in array array['sales','purchases','orders','quotations','users','suppliers','deliveries','online','sale_returns','purchase_returns','coupons','gift_cards','stock','leaves','warranties','expense','income'] loop j := public.page_stats(n); if jsonb_array_length(j) <> 4 or exists (select 1 from jsonb_array_elements(j) x where x->>'value' is null) then raise exception 'FAILED: figures for %', n; end if; end loop; end $$;
+select t.ok((public.page_stats('sales')->1->>'value')::numeric = (select sum(total - returned) from public.sales where status <> 'void' and sale_date >= date_trunc('month', app.today())::date), 'the month figure matches the sales');
+select t.ok(jsonb_array_length(public.sales_by_day(14)) = 14, 'fourteen days'); reset role;

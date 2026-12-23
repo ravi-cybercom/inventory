@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Laptop, ShieldCheck, Smartphone } from 'lucide-react'
-import { explain, rpc, useAction, useList, useRpc, type Row } from '../lib/api'
+import { rpc, uploadMine, useAction, useList, useRpc, type Row } from '../lib/api'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { date, money, qty, stamp } from '../lib/format'
@@ -10,7 +10,6 @@ import { ImageField } from '../components/Extra'
 import { FormModal } from '../components/Resource'
 
 export const EVENTS: [string, string, string, string[]?][] = [['low_stock', 'Low stock', 'A product reaches its alert level', ['products.view', 'stock.view']], ['expiry', 'Expiry dates', 'A product has expired or will within 30 days', ['products.view', 'stock.view']], ['due', 'Unpaid invoices', 'An invoice is past its due date', ['sales.view']], ['online', 'Online orders', 'Someone orders on your website', ['sales.manage']], ['users', 'New people', 'Someone asks for an account', ['users.manage']], ['leave', 'Leave requests', 'Someone asks for leave', ['hr.manage']], ['chat', 'Chat', 'Someone writes to you'], ['mail', 'Mail', 'You get mail from the team']]
-async function uploadFace(f: File) { if (!['image/jpeg', 'image/png', 'image/webp'].includes(f.type)) throw new Error('Use a JPG, PNG or WebP picture.'); if (f.size > 2 * 1048576) throw new Error('The picture is larger than 2 MB.'); const uid = (await supabase.auth.getSession()).data.session!.user.id, path = `${uid}/${crypto.randomUUID()}`; const { error } = await supabase.storage.from('avatars').upload(path, f, { contentType: f.type }); if (error) throw new Error(explain(error)); return supabase.storage.from('avatars').getPublicUrl(path).data.publicUrl }
 const device = (ua?: string) => { const a = ua ?? ''; const b = /Edg\//.test(a) ? 'Edge' : /OPR\//.test(a) ? 'Opera' : /Chrome\//.test(a) ? 'Chrome' : /Firefox\//.test(a) ? 'Firefox' : /Safari\//.test(a) ? 'Safari' : 'A browser', o = /Android/.test(a) ? 'Android' : /iPhone|iPad/.test(a) ? 'iPhone or iPad' : /Windows/.test(a) ? 'Windows' : /Mac OS/.test(a) ? 'Mac' : /Linux/.test(a) ? 'Linux' : ''; return o ? `${b} on ${o}` : b }
 
 export default function Profile() {
@@ -25,7 +24,7 @@ export default function Profile() {
 function About() {
   const { me, reload } = useAuth(); const say = useSay(); const [n, setN] = useState({ name: me?.full_name ?? '', phone: me?.phone ?? '' })
   const put = useAction(() => rpc('update_my_profile', { p_name: n.name, p_phone: n.phone }), { done: () => { reload(); say.ok('Profile saved') } }), face = useAction((url: string | null) => rpc('set_my_picture', { p_url: url }), { done: () => say.ok('Picture saved'), failed: say.bad })
-  return <Card><form className="space-y-4" onSubmit={e => { e.preventDefault(); put.mutate() }}><ErrorBox error={put.error} /><Field label="Picture" hint="JPG, PNG or WebP, up to 2 MB.">{id => <ImageField id={id} round value={me?.avatar_url} upload={uploadFace} onChange={u => face.mutate(u)} />}</Field><Field label="Name" required>{id => <input id={id} className="field" value={n.name} onChange={e => setN({ ...n, name: e.target.value })} />}</Field><Field label="Phone">{id => <input id={id} type="tel" className="field" value={n.phone} onChange={e => setN({ ...n, phone: e.target.value })} />}</Field><div className="flex justify-end"><Button kind="main" type="submit" busy={put.isPending}>Save</Button></div></form></Card>
+  return <Card><form className="space-y-4" onSubmit={e => { e.preventDefault(); put.mutate() }}><ErrorBox error={put.error} /><Field label="Picture" hint="JPG, PNG or WebP, up to 2 MB.">{id => <ImageField id={id} round value={me?.avatar_url} upload={uploadMine} onChange={u => face.mutate(u)} />}</Field><Field label="Name" required>{id => <input id={id} className="field" value={n.name} onChange={e => setN({ ...n, name: e.target.value })} />}</Field><Field label="Phone">{id => <input id={id} type="tel" className="field" value={n.phone} onChange={e => setN({ ...n, phone: e.target.value })} />}</Field><div className="flex justify-end"><Button kind="main" type="submit" busy={put.isPending}>Save</Button></div></form></Card>
 }
 function Notify() {
   const { me, can } = useAuth(); const say = useSay(); const [p, set] = useState<Row>({ quiet_from: '21:00', quiet_to: '08:00', ...me?.prefs }); const off: string[] = p.off ?? []; const act = useAction(() => rpc('save_my_prefs', { p }), { done: () => say.ok('Saved') })

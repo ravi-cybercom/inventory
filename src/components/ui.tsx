@@ -27,8 +27,8 @@ export function Page({ title, sub, actions, children, back }: { title: string; s
 }
 export const Card = ({ title, actions, children, className, pad = true }: { title?: ReactNode; actions?: ReactNode; children: ReactNode; className?: string; pad?: boolean }) =>
   <section className={cx('card', className)}>{title && <header className="flex flex-wrap items-center justify-between gap-2 px-4 pt-3.5 pb-1"><h2 className="font-semibold text-base">{tr(title)}</h2>{actions}</header>}<div className={pad ? 'p-4' : ''}>{children}</div></section>
-export const Stat = ({ label, value, note, tone }: { label: string; value: ReactNode; note?: ReactNode; tone?: 'good' | 'bad' }) =>
-  <div className="card p-4"><p className="text-dim">{t(label)}</p><p className="text-2xl font-semibold mt-1">{value}</p>{note && <p className={cx('mt-1 text-xs', tone === 'good' ? 'text-good' : tone === 'bad' ? 'text-bad' : 'text-dim')}>{note}</p>}</div>
+export const Stat = ({ label, value, note, tone, icon: I, tint = 'bg-brand-soft text-brand' }: { label: string; value: ReactNode; note?: ReactNode; tone?: 'good' | 'bad'; icon?: any; tint?: string }) =>
+  <div className="card p-4 flex items-center gap-3.5">{I && <span className={cx('size-11 rounded-2xl grid place-items-center shrink-0', tint)}><I size={20} /></span>}<div className="min-w-0"><p className="text-dim truncate">{t(label)}</p><p className="text-xl font-semibold mt-0.5 truncate">{value}</p>{note && <p className={cx('mt-1 text-xs', tone === 'good' ? 'text-good' : tone === 'bad' ? 'text-bad' : 'text-dim')}>{note}</p>}</div></div>
 
 const TONE: Record<string, string> = {}
 for (const s of 'active completed paid received delivered approved present accepted converted yes done'.split(' ')) TONE[s] = 'bg-good-soft text-good'

@@ -1,12 +1,13 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router'
-import { Download, Pencil, Plus, Printer, Trash2 } from 'lucide-react'
-import { listAll, remove, save, useAction, useList, type Filter, type ListArgs, type Row } from '../lib/api'
+import { AlertTriangle, Ban, Boxes, Check, ClipboardList, Clock, Download, HandCoins, Package, PackageCheck, Pencil, Plus, Printer, Receipt, ShoppingCart, Trash2, TrendingUp, Truck, UserCheck, Users, Wallet } from 'lucide-react'
+import { money, qty } from '../lib/format'
+import { listAll, remove, save, useAction, useList, useRpc, type Filter, type ListArgs, type Row } from '../lib/api'
 import { download, toCsv } from '../lib/csv'
 import { useAuth } from '../lib/auth'
 import { t, useLang } from '../lib/i18n'
 import { cleanCustom, CustomFields, ImageField, MultiPick, type Module } from './Extra'
-import { Button, Card, Empty, ErrorBox, Field, Modal, Page, Pager, Pick, SearchBox, Select, Spinner, Table, Tabs, cx, useDebounced, useSay, type Col } from './ui'
+import { Button, Card, Empty, ErrorBox, Field, Modal, Page, Pager, Pick, SearchBox, Select, Spinner, Stat, Table, Tabs, cx, useDebounced, useSay, type Col } from './ui'
 
 export interface FieldDef {
   key: string; label: string; type?: 'text' | 'textarea' | 'number' | 'date' | 'month' | 'time' | 'email' | 'tel' | 'switch' | 'select' | 'pick' | 'tags' | 'products' | 'many' | 'image' | 'custom'
@@ -61,12 +62,18 @@ export function FormModal({ title, fields, initial, isNew, onSave, onClose, extr
     <form id="resource-form" noValidate onSubmit={e => { e.preventDefault(); act.mutate() }} className="space-y-3"><ErrorBox error={act.error} /><FormFields fields={fields} v={v} set={set} isNew={isNew} />{extra}</form></Modal>
 }
 
+/** Four figures above a list. The database works them out from the same rows the person may see. */
+const TINTS = ['bg-brand-soft text-brand', 'bg-good-soft text-good', 'bg-warn-soft text-warn', 'bg-bad-soft text-bad'], ICONS: Record<string, any[]> = { sales: [ShoppingCart, TrendingUp, Receipt, HandCoins], purchases: [PackageCheck, ClipboardList, HandCoins, Receipt], orders: [ClipboardList, Clock, Wallet, AlertTriangle], users: [Users, UserCheck, Clock, Ban], deliveries: [Package, PackageCheck, Truck, Check], stock: [Boxes, Wallet, AlertTriangle, Ban] }
+function PageStats({ page }: { page: string }) {
+  const q = useRpc<Row[]>('page_stats', { p_page: page }); const I = ICONS[page] ?? [ClipboardList, Check, Wallet, Clock]
+  return <div className="no-print grid grid-cols-2 xl:grid-cols-4 gap-3 mb-4">{(q.data ?? Array.from({ length: 4 }, () => ({ label: '\u00a0' }) as Row)).map((s, i) => { const c = Number(s.was) > 0 ? (Number(s.value) / Number(s.was) - 1) * 100 : null; return <Stat key={i} icon={I[i]} tint={TINTS[i]} label={s.label} value={s.value === undefined ? '\u00a0' : s.kind === 'money' ? money(s.value) : qty(s.value)} note={c === null ? undefined : `${c >= 0 ? '+' : ''}${c.toFixed(0)}% ${s.label === 'Sold today' ? 'on yesterday' : 'on this point last month'}`} /> })}</div>
+}
 export interface ResourceDef {
   title: string; sub?: string; single: string; view: string; table?: string; cols: Col[]; fields?: FieldDef[]; perm?: string | string[]
   search?: boolean | string; order?: string; asc?: boolean; filters?: Filter[]; defaults?: Row
   tabs?: { key: string; items: [string, string][] }; pickers?: { key: string; label: string; from?: string; options?: [string, string][]; text?: (r: Row) => string; args?: ListArgs }[]; dateKey?: string
   onSave?: (v: Row, id?: string) => Promise<any>; onDelete?: ((r: Row) => Promise<any>) | false; canEdit?: (r: Row) => boolean; canDelete?: (r: Row) => boolean
-  rowActions?: (r: Row) => ReactNode; actions?: ReactNode; onRow?: (r: Row) => void; top?: ReactNode; addLabel?: string; noAdd?: boolean; empty?: string; fixed?: Row
+  rowActions?: (r: Row) => ReactNode; actions?: ReactNode; onRow?: (r: Row) => void; top?: ReactNode; stats?: string; addLabel?: string; noAdd?: boolean; empty?: string; fixed?: Row
 }
 export function Resource(d: ResourceDef) {
   const { can } = useAuth(); const lang = useLang(); const say = useSay(); const [params] = useSearchParams(); const start = params.get('q') ?? ''
@@ -95,7 +102,7 @@ export function Resource(d: ResourceDef) {
     {canDel && (!d.canDelete || d.canDelete(r)) && <Button small kind="quiet" aria-label={`Delete ${r.name ?? r.title ?? r.number ?? d.single}`} onClick={async () => { if (await say.ask({ title: `Delete this ${d.single}?`, text: r.name ?? r.title ?? r.number ?? r.code, yes: 'Delete', danger: true })) del.mutate(r) }}><Trash2 size={15} /></Button>}</span> }] : [])]
   const exportCsv = async () => { setExporting(true); try { const data = await listAll(d.view, args); download(`${d.title.toLowerCase().replace(/\W+/g, '-')}.csv`, toCsv(data.map(r => Object.fromEntries(d.cols.map(c => [c.key, c.csv ? c.csv(r) : r[c.key]]))), d.cols)) } catch (e) { say.bad(e) } finally { setExporting(false) } }
   return <Page title={d.title} sub={d.sub} actions={<>{d.actions}<Button onClick={exportCsv} busy={exporting}><Download size={16} />Export</Button><Button aria-label="Print this list" title="Print this list" className="px-3!" onClick={() => window.print()}><Printer size={16} /></Button>{hasForm && !d.noAdd && <Button kind="main" onClick={() => setEdit({ ...d.defaults })}><Plus size={16} />{lang === 'en' ? d.addLabel ?? `Add ${d.single}` : t('Add')}</Button>}</>}>
-    {d.top}
+    {d.stats && <PageStats page={d.stats} />}{d.top}
     <Card pad={false} className="print-area">
       {(d.search || d.tabs || d.pickers || d.dateKey) && <div className="no-print flex flex-wrap items-center gap-2 p-3 border-b border-line">
         {d.tabs && <Tabs value={tab} onChange={v => { setTab(v); setPage(0) }} tabs={d.tabs.items} />}<span className="me-auto" />

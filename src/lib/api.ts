@@ -96,3 +96,5 @@ export async function uploadImage(file: File): Promise<string> {
   if (error) fail(error)
   return supabase.storage.from('product-images').getPublicUrl(path).data.publicUrl
 }
+/** A picture that belongs to one person: their profile photo, or a photo in the team feed */
+export async function uploadMine(f: File) { if (!['image/jpeg', 'image/png', 'image/webp'].includes(f.type)) throw new Error('Use a JPG, PNG or WebP picture.'); if (f.size > 2 * 1048576) throw new Error('The picture is larger than 2 MB.'); const uid = (await supabase.auth.getSession()).data.session!.user.id, path = `${uid}/${crypto.randomUUID()}`; const { error } = await supabase.storage.from('avatars').upload(path, f, { contentType: f.type }); if (error) fail(error); return supabase.storage.from('avatars').getPublicUrl(path).data.publicUrl }

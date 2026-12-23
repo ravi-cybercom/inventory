@@ -603,7 +603,7 @@ create table public.payroll (
 );
 
 -- ---------- team tools ----------
-create table public.todos (id uuid primary key default gen_random_uuid(), user_id uuid not null default auth.uid() references public.profiles(id) on delete cascade, title text not null, due_date date, priority text not null default 'normal' check (priority in ('low','normal','high')), done boolean not null default false, created_at timestamptz not null default now());
+create table public.todos (id uuid primary key default gen_random_uuid(), user_id uuid not null default auth.uid() references public.profiles(id) on delete cascade, title text not null, due_date date, priority text not null default 'normal' check (priority in ('low','normal','high')), tag text not null default 'Work', trashed boolean not null default false, done boolean not null default false, created_at timestamptz not null default now());
 create table public.notes (id uuid primary key default gen_random_uuid(), user_id uuid not null default auth.uid() references public.profiles(id) on delete cascade, title text not null, body text, category text not null default 'Personal', colour text not null default 'blue', pinned boolean not null default false, starred boolean not null default false, created_at timestamptz not null default now(), updated_at timestamptz not null default now());
 create table public.calendar_events (id uuid primary key default gen_random_uuid(), title text not null, starts_on date not null, ends_on date not null, colour text not null default 'blue', note text, created_by uuid not null default auth.uid() references public.profiles(id) on delete cascade, created_at timestamptz not null default now(), check (ends_on >= starts_on));
 create table public.chat_messages (id bigint generated always as identity primary key, sender_id uuid not null default auth.uid() references public.profiles(id) on delete cascade, recipient_id uuid references public.profiles(id) on delete cascade, body text not null check (btrim(body) <> '' and length(body) <= 4000), created_at timestamptz not null default now());
@@ -2028,7 +2028,7 @@ end $$;
 create table public.projects (id uuid primary key default gen_random_uuid(), name text not null, description text, status text not null default 'active' check (status in ('active','done')), created_by uuid default auth.uid() references public.profiles(id) on delete set null, created_at timestamptz not null default now());
 create table public.project_tasks (id uuid primary key default gen_random_uuid(), project_id uuid not null references public.projects(id) on delete cascade, title text not null check (btrim(title) <> ''), tag text, stage text not null default 'todo' check (stage in ('todo','doing','review','done')), progress int not null default 0 check (progress between 0 and 100), due_date date, assignees uuid[] not null default '{}', position numeric not null default extract(epoch from now()), created_at timestamptz not null default now());
 create table public.contacts (id uuid primary key default gen_random_uuid(), name text not null, company text, phone text, email text, label text not null default 'Other', notes text, favourite boolean not null default false, created_at timestamptz not null default now());
-create table public.feed_posts (id uuid primary key default gen_random_uuid(), author_id uuid not null default auth.uid() references public.profiles(id) on delete cascade, body text not null check (btrim(body) <> '' and length(body) <= 5000), created_at timestamptz not null default now());
+create table public.feed_posts (id uuid primary key default gen_random_uuid(), author_id uuid not null default auth.uid() references public.profiles(id) on delete cascade, body text not null check (btrim(body) <> '' and length(body) <= 5000), photo_url text check (photo_url ~ '^https?://[^ "<>]+$'), feeling text check (length(feeling) <= 40), place text check (length(place) <= 80), created_at timestamptz not null default now());
 create table public.feed_likes (post_id uuid references public.feed_posts(id) on delete cascade, user_id uuid default auth.uid() references public.profiles(id) on delete cascade, primary key (post_id, user_id));
 create table public.feed_comments (id uuid primary key default gen_random_uuid(), post_id uuid not null references public.feed_posts(id) on delete cascade, author_id uuid not null default auth.uid() references public.profiles(id) on delete cascade, body text not null check (btrim(body) <> '' and length(body) <= 2000), created_at timestamptz not null default now());
 create table public.files (id uuid primary key default gen_random_uuid(), name text not null check (btrim(name) <> ''), folder_id uuid references public.files(id) on delete restrict, is_folder boolean not null default false, path text unique, size bigint not null default 0, mime text, starred boolean not null default false, owner_id uuid default auth.uid() references public.profiles(id) on delete set null, created_at timestamptz not null default now(), check (is_folder or path is not null));
@@ -2370,6 +2370,90 @@ begin
     'cashiers', (select coalesce(jsonb_agg(x), '[]') from (select u.full_name as name, st.name as store, count(*) orders, sum(s.total - s.returned) total from public.sales s join public.profiles u on u.id = s.created_by left join public.stores st on st.id = u.store_id where s.status <> 'void' and s.sale_date >= m group by u.id, st.name order by 4 desc limit 5) x));
 end $$;
 
+-- ---------- the figures above each list; reads the same views as the lists, so people only see their own share ----------
+create function public.page_stats(p_page text) returns jsonb language plpgsql stable set search_path = '' as $$
+declare d date := app.today(); m date := date_trunc('month', app.today())::date; pm date := (date_trunc('month', app.today()) - interval '1 month')::date; pd date := (app.today() - interval '1 month')::date;
+begin
+  return case p_page
+    when 'sales' then jsonb_build_array(jsonb_build_object('label','Sold today','kind','money','value',(select coalesce(sum(final_total),0) from public.v_sales where status <> 'void' and sale_date = d),'was',(select coalesce(sum(final_total),0) from public.v_sales where status <> 'void' and sale_date = d - 1)),
+      jsonb_build_object('label','Sold this month','kind','money','value',(select coalesce(sum(final_total),0) from public.v_sales where status <> 'void' and sale_date >= m),'was',(select coalesce(sum(final_total),0) from public.v_sales where status <> 'void' and sale_date >= pm and sale_date <= pd)),
+      jsonb_build_object('label','Sales this month','kind','n','value',(select count(*) from public.v_sales where status <> 'void' and sale_date >= m),'was',(select count(*) from public.v_sales where status <> 'void' and sale_date >= pm and sale_date <= pd)),
+      jsonb_build_object('label','Customers owe you','kind','money','value',(select coalesce(sum(due),0) from public.v_sales where status <> 'void' and due > 0),'was',(null)))
+    when 'purchases' then jsonb_build_array(jsonb_build_object('label','Received this month','kind','n','value',(select count(*) from public.v_purchases where status = 'received' and received_date >= m),'was',(select count(*) from public.v_purchases where status = 'received' and received_date between pm and pd)),
+      jsonb_build_object('label','Bought this month','kind','money','value',(select coalesce(sum(total - returned),0) from public.v_purchases where status = 'received' and received_date >= m),'was',(select coalesce(sum(total - returned),0) from public.v_purchases where status = 'received' and received_date between pm and pd)),
+      jsonb_build_object('label','You owe suppliers','kind','money','value',(select coalesce(sum(due),0) from public.v_purchases where status = 'received' and due > 0),'was',(null)),
+      jsonb_build_object('label','Bills to pay','kind','n','value',(select count(*) from public.v_purchases where status = 'received' and due > 0),'was',(null)))
+    when 'orders' then jsonb_build_array(jsonb_build_object('label','Open orders','kind','n','value',(select count(*) from public.v_purchases where status in ('draft','sent','approved')),'was',(null)),
+      jsonb_build_object('label','Waiting for approval','kind','n','value',(select count(*) from public.v_purchases where status = 'sent'),'was',(null)),
+      jsonb_build_object('label','Open order value','kind','money','value',(select coalesce(sum(total),0) from public.v_purchases where status in ('draft','sent','approved')),'was',(null)),
+      jsonb_build_object('label','Late','kind','n','value',(select count(*) from public.v_purchases where status in ('sent','approved') and expected_date < d),'was',(null)))
+    when 'quotations' then jsonb_build_array(jsonb_build_object('label','Waiting for an answer','kind','n','value',(select count(*) from public.v_quotations where status = 'sent'),'was',(null)),
+      jsonb_build_object('label','Worth','kind','money','value',(select coalesce(sum(total),0) from public.v_quotations where status in ('sent','accepted')),'was',(null)),
+      jsonb_build_object('label','Turned into sales','kind','n','value',(select count(*) from public.v_quotations where status = 'converted'),'was',(null)),
+      jsonb_build_object('label','Out of date','kind','n','value',(select count(*) from public.v_quotations where status in ('draft','sent') and valid_until < d),'was',(null)))
+    when 'users' then jsonb_build_array(jsonb_build_object('label','Users','kind','n','value',(select count(*) from public.v_profiles),'was',(null)),
+      jsonb_build_object('label','Active','kind','n','value',(select count(*) from public.v_profiles where status = 'active'),'was',(null)),
+      jsonb_build_object('label','Waiting','kind','n','value',(select count(*) from public.v_profiles where status = 'pending'),'was',(null)),
+      jsonb_build_object('label','Blocked','kind','n','value',(select count(*) from public.v_profiles where status = 'blocked'),'was',(null)))
+    when 'suppliers' then jsonb_build_array(jsonb_build_object('label','Suppliers','kind','n','value',(select count(*) from public.v_suppliers),'was',(null)),
+      jsonb_build_object('label','Active','kind','n','value',(select count(*) from public.v_suppliers where active),'was',(null)),
+      jsonb_build_object('label','Bought in total','kind','money','value',(select coalesce(sum(bought),0) from public.v_suppliers),'was',(null)),
+      jsonb_build_object('label','You owe','kind','money','value',(select coalesce(sum(due),0) from public.v_suppliers where due > 0),'was',(null)))
+    when 'deliveries' then jsonb_build_array(jsonb_build_object('label','To pack','kind','n','value',(select count(*) from public.v_sales where status <> 'void' and delivery_status = 'pending'),'was',(null)),
+      jsonb_build_object('label','Packed','kind','n','value',(select count(*) from public.v_sales where status <> 'void' and delivery_status = 'packed'),'was',(null)),
+      jsonb_build_object('label','On the way','kind','n','value',(select count(*) from public.v_sales where status <> 'void' and delivery_status = 'shipped'),'was',(null)),
+      jsonb_build_object('label','Delivered in 30 days','kind','n','value',(select count(*) from public.v_sales where status <> 'void' and delivery_status = 'delivered' and sale_date >= d - 30),'was',(null)))
+    when 'online' then jsonb_build_array(jsonb_build_object('label','New','kind','n','value',(select count(*) from public.v_online_orders where status = 'new'),'was',(null)),
+      jsonb_build_object('label','Accepted this month','kind','n','value',(select count(*) from public.v_online_orders where status = 'accepted' and created_at >= m),'was',(null)),
+      jsonb_build_object('label','Worth this month','kind','money','value',(select coalesce(sum(total),0) from public.v_online_orders where status = 'accepted' and created_at >= m),'was',(null)),
+      jsonb_build_object('label','Rejected','kind','n','value',(select count(*) from public.v_online_orders where status = 'rejected'),'was',(null)))
+    when 'sale_returns' then jsonb_build_array(jsonb_build_object('label','Returns this month','kind','n','value',(select count(*) from public.v_sale_returns where return_date >= m),'was',(select count(*) from public.v_sale_returns where return_date between pm and pd)),
+      jsonb_build_object('label','Worth this month','kind','money','value',(select coalesce(sum(total),0) from public.v_sale_returns where return_date >= m),'was',(select coalesce(sum(total),0) from public.v_sale_returns where return_date between pm and pd)),
+      jsonb_build_object('label','Refunded this month','kind','money','value',(select coalesce(sum(refunded),0) from public.v_sale_returns where return_date >= m),'was',(null)),
+      jsonb_build_object('label','Returns in all','kind','n','value',(select count(*) from public.v_sale_returns),'was',(null)))
+    when 'purchase_returns' then jsonb_build_array(jsonb_build_object('label','Returns this month','kind','n','value',(select count(*) from public.v_purchase_returns where return_date >= m),'was',(null)),
+      jsonb_build_object('label','Worth this month','kind','money','value',(select coalesce(sum(total),0) from public.v_purchase_returns where return_date >= m),'was',(null)),
+      jsonb_build_object('label','Got back this month','kind','money','value',(select coalesce(sum(refunded),0) from public.v_purchase_returns where return_date >= m),'was',(null)),
+      jsonb_build_object('label','Returns in all','kind','n','value',(select count(*) from public.v_purchase_returns),'was',(null)))
+    when 'coupons' then jsonb_build_array(jsonb_build_object('label','Active','kind','n','value',(select count(*) from public.v_coupons where state = 'active'),'was',(null)),
+      jsonb_build_object('label','Times used','kind','n','value',(select coalesce(sum(used),0) from public.v_coupons),'was',(null)),
+      jsonb_build_object('label','Expired','kind','n','value',(select count(*) from public.v_coupons where state = 'expired'),'was',(null)),
+      jsonb_build_object('label','Coupons','kind','n','value',(select count(*) from public.v_coupons),'was',(null)))
+    when 'gift_cards' then jsonb_build_array(jsonb_build_object('label','Active','kind','n','value',(select count(*) from public.v_gift_cards where state = 'active'),'was',(null)),
+      jsonb_build_object('label','Sold for','kind','money','value',(select coalesce(sum(amount),0) from public.v_gift_cards),'was',(null)),
+      jsonb_build_object('label','Still to spend','kind','money','value',(select coalesce(sum(balance),0) from public.v_gift_cards where state = 'active'),'was',(null)),
+      jsonb_build_object('label','Used up','kind','n','value',(select count(*) from public.v_gift_cards where state = 'used'),'was',(null)))
+    when 'stock' then jsonb_build_array(jsonb_build_object('label','Quantity in stock','kind','n','value',(select coalesce(sum(qty),0) from public.v_stock),'was',(null)),
+      jsonb_build_object('label','Worth at cost','kind','money','value',(select coalesce(sum(value),0) from public.v_stock),'was',(null)),
+      jsonb_build_object('label','Low','kind','n','value',(select count(*) from public.v_stock where qty > 0 and qty <= min_qty),'was',(null)),
+      jsonb_build_object('label','Out of stock','kind','n','value',(select count(*) from public.v_stock where qty <= 0),'was',(null)))
+    when 'leaves' then jsonb_build_array(jsonb_build_object('label','Waiting','kind','n','value',(select count(*) from public.v_leaves where status = 'pending'),'was',(null)),
+      jsonb_build_object('label','Away today','kind','n','value',(select count(*) from public.v_leaves where status = 'approved' and d between from_date and to_date),'was',(null)),
+      jsonb_build_object('label','Approved this month','kind','n','value',(select count(*) from public.v_leaves where status = 'approved' and from_date >= m and from_date < m + interval '1 month'),'was',(null)),
+      jsonb_build_object('label','Rejected','kind','n','value',(select count(*) from public.v_leaves where status = 'rejected'),'was',(null)))
+    when 'warranties' then jsonb_build_array(jsonb_build_object('label','Covered','kind','n','value',(select count(*) from public.v_warranty_items where state = 'active'),'was',(null)),
+      jsonb_build_object('label','Ends within 30 days','kind','n','value',(select count(*) from public.v_warranty_items where warranty_until between d and d + 30),'was',(null)),
+      jsonb_build_object('label','Ended','kind','n','value',(select count(*) from public.v_warranty_items where state = 'expired'),'was',(null)),
+      jsonb_build_object('label','Items in all','kind','n','value',(select count(*) from public.v_warranty_items),'was',(null)))
+    when 'expense' then jsonb_build_array(jsonb_build_object('label','This month','kind','money','value',(select coalesce(sum(amount),0) from public.v_entries where kind = p_page and entry_date >= m),'was',(select coalesce(sum(amount),0) from public.v_entries where kind = p_page and entry_date between pm and pd)),
+      jsonb_build_object('label','Last month','kind','money','value',(select coalesce(sum(amount),0) from public.v_entries where kind = p_page and entry_date >= pm and entry_date < m),'was',(null)),
+      jsonb_build_object('label','This year','kind','money','value',(select coalesce(sum(amount),0) from public.v_entries where kind = p_page and entry_date >= date_trunc('year', d)::date),'was',(null)),
+      jsonb_build_object('label','Entries this month','kind','n','value',(select count(*) from public.v_entries where kind = p_page and entry_date >= m),'was',(null)))
+    when 'income' then jsonb_build_array(jsonb_build_object('label','This month','kind','money','value',(select coalesce(sum(amount),0) from public.v_entries where kind = p_page and entry_date >= m),'was',(select coalesce(sum(amount),0) from public.v_entries where kind = p_page and entry_date between pm and pd)),
+      jsonb_build_object('label','Last month','kind','money','value',(select coalesce(sum(amount),0) from public.v_entries where kind = p_page and entry_date >= pm and entry_date < m),'was',(null)),
+      jsonb_build_object('label','This year','kind','money','value',(select coalesce(sum(amount),0) from public.v_entries where kind = p_page and entry_date >= date_trunc('year', d)::date),'was',(null)),
+      jsonb_build_object('label','Entries this month','kind','n','value',(select count(*) from public.v_entries where kind = p_page and entry_date >= m),'was',(null)))
+    else '[]'::jsonb end;
+end $$;
+create function public.sales_by_day(p_days int default 14) returns jsonb language sql stable set search_path = '' as $$
+  select coalesce(jsonb_agg(jsonb_build_object('day', g::date, 'total', coalesce(t, 0), 'n', coalesce(n, 0)) order by g), '[]') from generate_series(app.today() - least(greatest(p_days, 1), 62) + 1, app.today(), interval '1 day') g left join (select sale_date, sum(final_total) t, count(*) n from public.v_sales where status <> 'void' group by 1) x on x.sale_date = g::date;
+$$;
+create function public.last_logins() returns jsonb language plpgsql stable security definer set search_path = '' as $$
+begin
+  perform app.need('users.manage');
+  return coalesce((select jsonb_object_agg(id, last_sign_in_at) from auth.users where last_sign_in_at is not null), '{}');
+end $$;
+
 -- ---------- my account ----------
 create function public.save_my_prefs(p jsonb) returns void language plpgsql security definer set search_path = '' as $$
 begin
@@ -2427,7 +2511,7 @@ create policy "logo add" on storage.objects for insert to authenticated with che
 revoke execute on all functions in schema app from public, anon;
 do $$ declare f text; begin
   foreach f in array array['add_review(uuid,text,int,text)','shop_reviews(uuid)','public_packages()'] loop execute format('revoke all on function public.%s from public', f); execute format('grant execute on function public.%s to anon, authenticated', f); end loop;
-  foreach f in array array['save_mail(jsonb)','start_call(uuid,text)','set_call(uuid,text)','take_client_payment(jsonb)','renew_subscription(uuid)','client_dashboard()','sales_board()','save_my_prefs(jsonb)','set_my_picture(text)','my_sessions()','end_my_session(uuid)','storage_used()'] loop execute format('revoke all on function public.%s from public, anon', f); execute format('grant execute on function public.%s to authenticated', f); end loop;
+  foreach f in array array['save_mail(jsonb)','start_call(uuid,text)','set_call(uuid,text)','take_client_payment(jsonb)','renew_subscription(uuid)','client_dashboard()','sales_board()','save_my_prefs(jsonb)','set_my_picture(text)','my_sessions()','end_my_session(uuid)','storage_used()','page_stats(text)','sales_by_day(int)','last_logins()'] loop execute format('revoke all on function public.%s from public, anon', f); execute format('grant execute on function public.%s to authenticated', f); end loop;
   if exists (select 1 from pg_publication where pubname = 'supabase_realtime') then alter publication supabase_realtime add table public.calls; alter publication supabase_realtime add table public.mail_boxes; end if;
 end $$;
 commit;
