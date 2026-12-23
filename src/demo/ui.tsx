@@ -6,7 +6,7 @@ import { useAuth } from '../lib/auth'
 import { demo, supabase } from '../lib/supabase'
 import { Button, ErrorBox, Select, Thumb, useSay } from '../components/ui'
 import { PASSWORD, PEOPLE } from './people'
-import { resetDemo } from './client'
+import { keptDemo, resetDemo } from './client'
 
 /** Waits until the test shop is made. That happens once in each browser. */
 export function DemoGate({ children }: { children: ReactNode }) {
@@ -27,7 +27,7 @@ export function TestUsers() {
 /** Reminds people that this is a test, lets them become someone else, and starts again */
 export function DemoBar() {
   const { me } = useAuth(), go = useSwitch(), say = useSay(), [busy, set] = useState(false); if (!demo) return null
-  const again = async () => { if (!await say.ask({ title: 'Start again with fresh test data?', text: 'Everything you added or changed in the test shop is removed.', yes: 'Start again', danger: true })) return; set(true); try { await resetDemo(); await supabase.auth.signInWithPassword({ email: 'admin@example.com', password: PASSWORD }); location.hash = '#/'; location.reload() } catch (e) { say.bad(e); set(false) } }
+  const again = async () => { if (!await say.ask({ title: 'Start again with fresh test data?', text: 'Everything you added or changed in the test shop is removed.', yes: 'Start again', danger: true })) return; set(true); try { await resetDemo(); await supabase.auth.signInWithPassword({ email: 'admin@example.com', password: PASSWORD }); await keptDemo(); location.hash = '#/'; location.reload() } catch (e) { say.bad(e); set(false) } }
   return <div role="region" aria-label="Test shop" className="no-print flex flex-wrap items-center gap-x-3 gap-y-1.5 px-4 md:px-6 py-1.5 bg-brand-soft text-ink"><FlaskConical size={16} className="text-brand" /><span className="me-auto"><b className="font-semibold">Test shop.</b> <span className="hidden sm:inline">Your changes stay in this browser only.</span></span>
     {me && <Select className="w-44! h-8!" label="Work as" value={PEOPLE.find(p => p[2] === me.email)?.[2]} empty="Work as" onChange={e => e && void go(e)} options={PEOPLE.map(p => ({ value: p[2], label: p[0] }))} />}<Button small busy={busy} onClick={() => void again()}>Fresh data</Button><Link className="text-brand font-medium" to="/connect">Connect Supabase</Link></div>
 }

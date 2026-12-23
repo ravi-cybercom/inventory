@@ -120,3 +120,5 @@ export const store = {
 }
 export const listen = async (f: (m: { table: string; new: Row }) => void) => { const off = await alone(d => d.listen('shop', x => f(JSON.parse(x)))); return () => alone(() => off()) }
 export async function reset() { const { fill, wipe } = await import('./shop'); await alone(async d => { await wipe(d as any); await fill(d as any) }) }
+/** Waits until everything is kept in the browser, for just before a reload */
+export const kept = () => new Promise<void>(ok => { const air = new BroadcastChannel('test-shop-keep'), end = () => { clearTimeout(late); air.close(); ok() }, late = setTimeout(end, 8000); air.onmessage = e => { if (e.data === 'kept') end() }; air.postMessage('keep') })

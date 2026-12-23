@@ -29,3 +29,4 @@ export function demoClient() {
   return c
 }
 export const resetDemo = async () => (await server()).reset()
+export const keptDemo = async () => (await server()).kept()
