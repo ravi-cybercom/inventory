@@ -116,7 +116,7 @@ grant select, insert, update, delete on all tables in schema public to authentic
 grant usage on all sequences in schema public to authenticated;
 -- what an item cost the shop is only shown inside reports
 revoke select on public.sale_items from authenticated;
-grant select (id, sale_id, product_id, name, sku, qty, unit_price, discount_pct, discount, tax_rate, net, tax, total, returned_qty) on public.sale_items to authenticated;
+grant select (id, sale_id, product_id, name, sku, qty, unit_price, discount_pct, discount, tax_rate, net, tax, total, returned_qty, warranty_until) on public.sale_items to authenticated;
 grant execute on all functions in schema public to authenticated;
 revoke execute on function public.pos_catalog(uuid, uuid) from public;
 grant execute on function app.has_perm(text), app.is_active(), app.can_see_sale(uuid), app.my_employee(), app.today() to authenticated;

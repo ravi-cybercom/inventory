@@ -31,6 +31,11 @@ create view public.v_sales with (security_invoker = on) as
     case when s.status = 'void' then 'void' when s.returned >= s.total and s.total > 0 then 'returned' when s.total - s.returned - s.paid <= 0 then 'paid' when s.paid > 0 then 'partial' else 'unpaid' end as payment_status,
     lower(s.number || ' ' || coalesce(c.name,'walk-in') || ' ' || coalesce(c.phone,'')) as search
   from public.sales s left join public.customers c on c.id = s.customer_id join public.warehouses w on w.id = s.warehouse_id left join public.profiles u on u.id = s.created_by left join public.profiles d on d.id = s.delivery_staff_id;
+create view public.v_sales_targets with (security_invoker = on) as
+  select t.*, st.name as store_name, x.sold, round(100 * x.sold / t.amount, 1) as pct from public.sales_targets t join public.stores st on st.id = t.store_id cross join lateral (select coalesce(sum(s.total - s.returned), 0) as sold from public.sales s where s.store_id = t.store_id and s.status <> 'void' and s.sale_date >= t.month and s.sale_date < (t.month + interval '1 month')::date) x;
+create view public.v_warranty_items with (security_invoker = on) as
+  select i.id, i.sale_id, i.product_id, i.name, i.sku, i.qty - i.returned_qty as qty, i.warranty_until, s.number, s.sale_date, coalesce(c.name,'Walk-in customer') as customer_name, c.phone as customer_phone, case when i.warranty_until < app.today() then 'expired' else 'active' end as state, lower(concat_ws(' ', s.number, i.name, i.sku, c.name, c.phone)) as search
+  from public.sale_items i join public.sales s on s.id = i.sale_id left join public.customers c on c.id = s.customer_id where i.warranty_until is not null and s.status <> 'void' and i.qty > i.returned_qty;
 create view public.v_sale_returns with (security_invoker = on) as
   select r.*, s.number as sale_number, coalesce(c.name,'Walk-in customer') as customer_name, u.full_name as user_name, lower(r.number || ' ' || s.number || ' ' || coalesce(c.name,'')) as search
   from public.sale_returns r join public.sales s on s.id = r.sale_id left join public.customers c on c.id = s.customer_id left join public.profiles u on u.id = r.created_by;

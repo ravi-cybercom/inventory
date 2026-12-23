@@ -1,9 +1,9 @@
 /** Same sums as app.price_cart in the database, so the counter can show totals at once. The database has the last word. */
 export interface CartLine { product_id: string; name: string; sku?: string; qty: number; unit_price: number; discount_pct: number; tax_rate: number; tax_inclusive: boolean; stock?: number; unit?: string; allow_decimal?: boolean; image_url?: string; auto_discount?: number; list_price?: number }
-export interface Totals { gross: number; item_discount: number; discount: number; coupon_discount: number; tax: number; total: number; lines: { net: number; tax: number; total: number }[] }
+export interface Totals { gross: number; item_discount: number; discount: number; coupon_discount: number; tax: number; round_off: number; total: number; lines: { net: number; tax: number; total: number }[] }
 
 export const r2 = (x: number) => { const s = Math.sign(x), a = Math.abs(x); return (s * Math.round(Number((a * 100).toPrecision(14)))) / 100 }
-export function priceCart(lines: Pick<CartLine, 'qty' | 'unit_price' | 'discount_pct' | 'tax_rate' | 'tax_inclusive'>[], discount = 0): Totals {
+export function priceCart(lines: Pick<CartLine, 'qty' | 'unit_price' | 'discount_pct' | 'tax_rate' | 'tax_inclusive'>[], discount = 0, roundTo = 0): Totals {
   let gross = 0, item = 0
   const after = lines.map(l => { const g = r2(l.qty * l.unit_price), d = r2(g * l.discount_pct / 100); gross = r2(gross + g); item = r2(item + d); return r2(g - d) })
   const sum = r2(after.reduce((a, b) => a + b, 0)), man = Math.min(Math.max(discount || 0, 0), sum)
@@ -17,5 +17,6 @@ export function priceCart(lines: Pick<CartLine, 'qty' | 'unit_price' | 'discount
     tax = r2(tax + t); total = r2(total + tot)
     return { net: r2(tot - t), tax: t, total: tot }
   })
-  return { gross, item_discount: item, discount: man, coupon_discount: 0, tax, total, lines: out }
+  const full = roundTo > 0 ? r2(Math.round(Number((total / roundTo).toPrecision(14))) * roundTo) : total
+  return { gross, item_discount: item, discount: man, coupon_discount: 0, tax, round_off: r2(full - total), total: full, lines: out }
 }

@@ -22,7 +22,7 @@ export function Columns({ data, series, x, format, full, label, height = 240 }: 
             <text x={L + step * (i + 0.5)} y={H - 8} textAnchor="middle" fontSize="11" fill="var(--dim)">{x(r)}</text></g> })}
       </svg>
       {on !== null && data[on] && <div className="pointer-events-none absolute top-1 card shadow-lg px-3 py-2 z-10 whitespace-nowrap" style={{ left: `${((L + step * (on + 0.5)) / W) * 100}%`, transform: on > data.length / 2 ? 'translateX(-105%)' : 'translateX(5%)' }}>
-        <p className="font-semibold mb-1">{x(data[on])}</p>{series.map(s => <p key={s.key} className="flex items-center gap-1.5"><span className="size-2 rounded-sm" style={{ background: s.color }} /><span className="text-dim">{s.label}</span><span className="ml-auto pl-3 tabular-nums">{full(Number(data[on][s.key]) || 0)}</span></p>)}</div>}
+        <p className="font-semibold mb-1">{x(data[on])}</p>{series.map(s => <p key={s.key} className="flex items-center gap-1.5"><span className="size-2 rounded-sm" style={{ background: s.color }} /><span className="text-dim">{s.label}</span><span className="ms-auto ps-3 tabular-nums">{full(Number(data[on][s.key]) || 0)}</span></p>)}</div>}
     </div>
     <details className="no-print mt-1 text-dim"><summary>Show as a table</summary><div className="overflow-x-auto"><table className="tbl mt-1"><thead><tr><th>Period</th>{series.map(s => <th key={s.key} className="num">{s.label}</th>)}</tr></thead><tbody>{data.map((r, i) => <tr key={i}><td>{x(r)}</td>{series.map(s => <td key={s.key} className="num">{full(Number(r[s.key]) || 0)}</td>)}</tr>)}</tbody></table></div></details>
   </figure>
@@ -31,5 +31,5 @@ export function Columns({ data, series, x, format, full, label, height = 240 }: 
 export function Bars({ rows, format, empty = 'Nothing to show yet.' }: { rows: { name: string; value: number; note?: string }[]; format: (v: number) => string; empty?: string }) {
   const max = Math.max(1, ...rows.map(r => r.value))
   if (!rows.length) return <p className="text-dim py-4">{empty}</p>
-  return <ul className="space-y-3">{rows.map((r, i) => <li key={i} title={`${r.name}: ${format(r.value)}`}><div className="flex justify-between gap-3 mb-1"><span className="truncate">{r.name}{r.note && <span className="text-dim"> · {r.note}</span>}</span><span className="tabular-nums font-medium">{format(r.value)}</span></div><div className="h-2"><div className={cx('h-2 rounded-r')} style={{ width: `${Math.max((r.value / max) * 100, 0.5)}%`, background: 'var(--s1)' }} /></div></li>)}</ul>
+  return <ul className="space-y-3">{rows.map((r, i) => <li key={i} title={`${r.name}: ${format(r.value)}`}><div className="flex justify-between gap-3 mb-1"><span className="truncate">{r.name}{r.note && <span className="text-dim"> · {r.note}</span>}</span><span className="tabular-nums font-medium">{format(r.value)}</span></div><div className="h-2"><div className={cx('h-2 rounded-e')} style={{ width: `${Math.max((r.value / max) * 100, 0.5)}%`, background: 'var(--s1)' }} /></div></li>)}</ul>
 }

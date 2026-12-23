@@ -1,5 +1,7 @@
-let currency = 'INR', locale = 'en-IN', tz = 'Asia/Kolkata'
-export function setFormats(c?: string, zone?: string) {
+let currency = 'INR', locale = 'en-IN', tz = 'Asia/Kolkata', shape = 'D MMM YYYY', h24 = false
+export function setFormats(c?: string, zone?: string, dates?: string, clock?: string) {
+  if (dates) shape = dates
+  if (clock) h24 = clock === '24'
   if (c) { currency = c; locale = c === 'INR' ? 'en-IN' : navigator.language || 'en-US' }
   if (zone) tz = zone
 }
@@ -11,9 +13,15 @@ export const shortMoney = (v: any) => {
   try { return new Intl.NumberFormat(locale, { style: 'currency', currency, notation: 'compact', maximumFractionDigits: 1 }).format(n(v)) } catch { return String(n(v)) }
 }
 export const qty = (v: any) => new Intl.NumberFormat(locale, { maximumFractionDigits: 3 }).format(n(v))
-export const date = (v?: string | null) => v ? new Intl.DateTimeFormat('en-GB', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(v.slice(0, 10) + 'T00:00:00Z')) : '-'
-export const time = (v?: string | null) => v ? new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', timeZone: tz }).format(new Date(v)) : '-'
-export const stamp = (v?: string | null) => v ? new Intl.DateTimeFormat('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true, timeZone: tz }).format(new Date(v)) : '-'
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+export const DATE_SHAPES = ['D MMM YYYY', 'DD/MM/YYYY', 'MM/DD/YYYY', 'YYYY-MM-DD', 'D MMMM YYYY']
+export const shapeDate = (iso: string, as = shape) => { const [y, m, d] = iso.slice(0, 10).split('-'); return as === 'DD/MM/YYYY' ? `${d}/${m}/${y}` : as === 'MM/DD/YYYY' ? `${m}/${d}/${y}` : as === 'YYYY-MM-DD' ? `${y}-${m}-${d}` : `${Number(d)} ${(as === 'D MMMM YYYY' ? MONTHS : MON)[Number(m) - 1]} ${y}` }
+export const date = (v?: string | null) => v ? shapeDate(v) : '-'
+export const time = (v?: string | null) => v ? new Intl.DateTimeFormat(h24 ? 'en-GB' : 'en-US', { hour: h24 ? '2-digit' : 'numeric', minute: '2-digit', timeZone: tz, ...(h24 ? { hourCycle: 'h23' as const } : {}) }).format(new Date(v)) : '-'
+export const dayOf = (v: string) => new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(v))
+export const stamp = (v?: string | null) => v ? `${shapeDate(dayOf(v))}, ${time(v)}` : '-'
+/** An amount in another currency at the rate the shop typed in */
+export const moneyIn = (v: any, code: string) => { try { return new Intl.NumberFormat(code === 'INR' ? 'en-IN' : 'en-US', { style: 'currency', currency: code }).format(n(v)) } catch { return `${code} ${n(v).toFixed(2)}` } }
 export const month = (v: string) => new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(v.slice(0, 7) + '-01T00:00:00Z'))
 export const minutes = (m?: number | null) => m == null ? '-' : `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, '0')}m`
 export const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date())

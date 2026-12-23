@@ -37,7 +37,12 @@ begin
     pid := public.save_purchase(jsonb_build_object('supplier_id', sup[1 + i % 3], 'warehouse_id', wh, 'items', its, 'status', case when i = 9 then 'sent' when i = 8 then 'approved' else 'received' end, 'order_date', current_date - (100 - i * 10), 'expected_date', case when i > 7 then current_date + 5 end, 'supplier_ref', 'BILL-' || (400 + i)));
     if i <= 7 and i <> 6 then perform public.add_payment(jsonb_build_object('purchase_id', pid, 'account_id', bank, 'settle', true)); end if;
   end loop;
-  perform setseed(0.42);
+  -- the goods came in over the past months, not all today
+  update public.purchases set received_date = order_date + 2 where status = 'received';
+  update public.payments x set paid_on = b.received_date + 5 from public.purchases b where b.id = x.purchase_id;
+  update public.journal_entries j set entry_date = b.received_date from public.purchases b where j.ref_type = 'purchase' and j.ref_id = b.id;
+  update public.products set warranty_id = (select id from public.warranties where name = '1 year') where id = any(ids[1:7]); update public.products set warranty_id = (select id from public.warranties where name = '6 months') where id = ids[8];
+  insert into public.stores(name, phone, address, warehouse_id) values ('Market Road branch', '9000000041', '14 Market Road', wh2);
   for i in 0..150 loop
     d := current_date - ((150 - i) * 1.2)::int; its := '[]'; n := 1 + floor(random() * 3)::int;
     for k in 1..n loop
@@ -49,6 +54,12 @@ begin
     pay := case when who is not null and random() < 0.12 then '[]'::jsonb else jsonb_build_array(jsonb_build_object('account_id', (array[cash, upi, upi, card])[1 + floor(random() * 4)::int], 'settle', true)) end;
     s := public.create_sale(jsonb_build_object('warehouse_id', wh, 'customer_id', who, 'items', its, 'payments', pay, 'sale_date', d, 'source', case when random() < 0.2 then 'invoice' else 'pos' end, 'due_date', case when pay = '[]' then (d + 15)::text end, 'delivery', random() < 0.08));
     update public.sales set created_at = least(d + make_interval(hours => 4 + floor(random() * 10)::int, mins => floor(random() * 60)::int), now()) where id = (s->>'id')::uuid;
+  end loop;
+  -- a busy yesterday and today, for the sales dashboard
+  for i in 1..16 loop
+    d := current_date - (i % 2); select p.id into r from public.products p join public.stock_levels l on l.product_id = p.id and l.warehouse_id = wh where l.qty > 6 order by md5(p.id::text || i) limit 1; continue when not found;
+    s := public.create_sale(jsonb_build_object('warehouse_id', wh, 'items', jsonb_build_array(jsonb_build_object('product_id', r.id, 'qty', 1 + i % 2)), 'payments', jsonb_build_array(jsonb_build_object('account_id', case when i % 3 = 0 then cash else upi end, 'settle', true)), 'sale_date', d, 'source', case when i % 5 = 0 then 'invoice' else 'pos' end));
+    update public.sales set created_at = (d + make_interval(hours => 9 + (i * 5) % 11, mins => i * 3)) at time zone 'Asia/Kolkata', store_id = case when i % 4 = 0 then (select id from public.stores where name = 'Market Road branch') else store_id end where id = (s->>'id')::uuid;
   end loop;
   for r in select id, sale_id from public.sale_items where qty = 1 order by id limit 3 loop perform public.return_sale(jsonb_build_object('sale_id', r.sale_id, 'account_id', cash, 'reason', 'Changed mind', 'items', jsonb_build_array(jsonb_build_object('sale_item_id', r.id, 'qty', 1)))); end loop;
   for i in 0..4 loop
@@ -76,4 +87,15 @@ begin
   insert into public.blog_categories(name) values ('News'); insert into public.blog_posts(title, slug, category_id, status, published_on, excerpt, body) select 'We are open on Sundays','open-on-sundays', id, 'published', current_date, 'New opening hours.', E'From this month the shop is open every Sunday.\n\nCome and say hello.' from public.blog_categories;
   insert into public.projects(name) values ('Shop floor refresh'); insert into public.project_tasks(project_id, title, tag, stage, progress, due_date, assignees) select id, t, g, st, p, current_date + 7, array[adm] from public.projects, (values ('Repaint the counter','Design','doing',40), ('Count the back shelves','Stock','todo',0), ('New price labels','Stock','review',90)) v(t,g,st,p);
   insert into public.contacts(name, company, phone, label) values ('Jignesh Soni','City Electricals','9000000031','Service');
+  insert into public.sales_targets(store_id, month, amount) select id, date_trunc('month', current_date)::date, case when name = 'Market Road branch' then 20000 else 60000 end from public.stores;
+  insert into public.discount_plans(name, percent, customer_ids) values ('Regulars', 5, cust[2:3]);
+  insert into public.currencies(code, name, rate) values ('USD', 'US dollar', 90) on conflict (code) do nothing;
+  insert into public.product_reviews(product_id, name, rating, body, status) values (ids[1], 'Nisha', 5, 'Clear sound and the battery lasts for days.', 'approved'), (ids[1], 'Rohan', 4, 'Good for calls.', 'approved'), (ids[4], 'Tara', 5, 'Quiet keys, fits my small desk.', 'approved'), (ids[18], 'Dev', 4, 'Keeps tea hot until evening.', 'approved'), (ids[6], 'Jaya', 3, 'Works, but a bit slow.', 'pending');
+  insert into public.packages(name, price_month, price_year, user_limit, product_limit, store_limit, features, popular) values ('Starter', 499, 4990, 2, 500, 1, '{Sales counter,Stock,Basic reports}', false), ('Growth', 999, 9990, 10, 5000, 3, '{Everything in Starter,Purchases and accounts,Staff and payroll}', true), ('Business', 1999, 19990, null, null, null, '{Everything in Growth,Online shop,Help by phone}', false);
+  insert into public.companies(name, contact_name, email, phone) values ('Greenleaf Stores', 'Ms Patil', 'greenleaf@example.com', '9000000051'), ('Metro Hardware', 'Mr Khan', 'metro@example.com', '9000000052'), ('Little Bookshop', 'Ms Roy', 'books@example.com', '9000000053');
+  insert into public.subscriptions(company_id, package_id, cycle, amount, starts_on, ends_on) select c.id, p.id, 'year', p.price_year, current_date - v.ago, current_date - v.ago + 364 from (values ('Greenleaf Stores', 'Growth', 120), ('Metro Hardware', 'Business', 350), ('Little Bookshop', 'Starter', 40)) v(co, pk, ago) join public.companies c on c.name = v.co join public.packages p on p.name = v.pk;
+  perform public.take_client_payment(jsonb_build_object('subscription_id', x.id, 'amount', case when y.name = 'Metro Hardware' then 10000 else x.amount end, 'paid_on', x.starts_on + 2)) from public.subscriptions x join public.companies y on y.id = x.company_id;
+  insert into public.client_domains(company_id, domain, status, expires_on) select id, 'shop.greenleaf.example', 'approved', current_date + 200 from public.companies where name = 'Greenleaf Stores';
+  perform public.save_mail(jsonb_build_object('to_ids', jsonb_build_array(adm), 'subject', 'Stock count on Friday', 'body', E'Please close the back shelves by 6 PM.\n\nThe count starts right after.', 'send', true));
+  perform public.save_mail(jsonb_build_object('to_ids', '[]'::jsonb, 'subject', 'New price list', 'body', 'Draft'));
 end $$;

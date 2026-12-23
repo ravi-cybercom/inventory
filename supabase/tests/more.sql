@@ -23,6 +23,10 @@ select t.fails($$update public.settings set prefixes = '{"INV":"sal-1"}'$$, 'pre
 select t.fails($$update public.settings set prefixes = '{"EXP":"INC"}'$$, 'different prefixes', 'two kinds in one list cannot share a prefix');
 select t.fails($$update public.settings set shop_enabled = true, shop_cod = false$$, 'one way to pay', 'the shop needs a way to pay');
 update public.settings set round_to = 0, loyalty_spend = 0, prefixes = '{}', number_length = 5, number_separator = '-', shop_enabled = true;
+-- warranty
+select t.ok((select count(*) from public.warranties) = 2, 'warranties exist'); select public.save_product((select to_jsonb(p) - 'custom' || jsonb_build_object('warranty_id', (select id from public.warranties where name = '1 year')) from public.products p where id = t.g('p1')));
+select t.s('w1', (public.create_sale(jsonb_build_object('warehouse_id',t.g('wh'),'items',jsonb_build_array(jsonb_build_object('product_id',t.g('p1'),'qty',1)),'payments',jsonb_build_array(jsonb_build_object('account_id',t.g('cash'),'settle',true))))->>'id')::uuid);
+select t.ok((select warranty_until = (app.today() + interval '1 year')::date and state = 'active' from public.v_warranty_items where sale_id = t.g('w1')), 'a sold item carries its warranty');
 -- mail
 select t.s('m1', public.save_mail(jsonb_build_object('subject','Draft','body','x'))); select t.ok((select count(*) from public.v_mail where place = 'draft') = 1, 'a draft is saved');
 select t.fails(format('select public.save_mail(%L)', jsonb_build_object('id',t.g('m1'),'send',true)), 'Choose who', 'mail needs someone to go to');

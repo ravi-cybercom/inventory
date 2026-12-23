@@ -4,10 +4,11 @@ import { Minus, PauseCircle, Plus, ScanBarcode, Tag, Trash2, UserPlus, Inbox } f
 import { rpc, save, useAction, useAll, useRpc, type Row } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import { useLook } from '../lib/look'
-import { money, qty as q3, stamp } from '../lib/format'
+import { money, moneyIn, qty as q3, stamp } from '../lib/format'
 import { priceCart, r2, type CartLine } from '../lib/pricing'
 import { Button, Card, Empty, ErrorBox, Field, Modal, Pick, SearchBox, Spinner, Thumb, cx, useDebounced, useSay } from '../components/ui'
-import { PayModal } from '../components/Payment'
+import { PayModal, usePoints } from '../components/Payment'
+import { beep } from '../components/Extra'
 import { FormModal } from '../components/Resource'
 import { customerFields } from './defs'
 
@@ -25,18 +26,18 @@ interface Draft { lines: CartLine[]; customer: string; discount: string; coupon:
 const blank: Draft = { lines: [], customer: '', discount: '', coupon: '', note: '' }
 
 export default function Pos() {
-  const { me, can, settings } = useAuth(); const look = useLook(); const say = useSay(); const nav = useNavigate(); const [params, setParams] = useSearchParams()
+  const { me, can, settings } = useAuth(); const look = useLook(); const lay = look.pos === 'shop' ? settings.pos_layout ?? 'grid' : look.pos; const fresh0 = { ...blank, customer: settings.pos_customer_id ?? '' }; const say = useSay(); const nav = useNavigate(); const [params, setParams] = useSearchParams()
   const storeKey = `pos-draft-${me?.id}`
-  const [d, setD] = useState<Draft>(() => { try { return { ...blank, ...JSON.parse(sessionStorage.getItem(storeKey) ?? '{}') } } catch { return blank } })
+  const [d, setD] = useState<Draft>(() => { try { return { ...fresh0, ...JSON.parse(sessionStorage.getItem(storeKey) ?? '{}') } } catch { return fresh0 } })
   const [wh, setWh] = useState(me?.warehouse_id ?? ''); const cat = useRpc<Row[]>('pos_catalog', { p_warehouse: wh, p_customer: d.customer || null }, !!wh, true)
   useEffect(() => { try { sessionStorage.setItem(storeKey, JSON.stringify(d)) } catch { /* private window */ } }, [d, storeKey])
   const [group, setGroup] = useState(''), [find, setFind] = useState(''), [paying, setPaying] = useState(false), [showHeld, setShowHeld] = useState(false), [code, setCode] = useState(d.coupon), [editing, setEditing] = useState<number | null>(null)
   const clientId = useRef(crypto.randomUUID()); const held = useAll('held_orders', { order: 'created_at', asc: false })
-  const discount = Number(d.discount) || 0; const local = useMemo(() => priceCart(d.lines, discount), [d.lines, discount])
+  const discount = Number(d.discount) || 0; const local = useMemo(() => priceCart(d.lines, discount, Number(settings.round_to) || 0), [d.lines, discount, settings.round_to]); const points = usePoints(d.customer); const other = useAll('currencies', { filters: [['id', 'eq', settings.second_currency]], order: 'code' }, !!settings.second_currency).data?.[0]
   const cartArgs = { items: d.lines.map(lineOut), discount, customer_id: d.customer, coupon_code: d.coupon }
   const slow = useDebounced(JSON.stringify(cartArgs), 200)
   const quote = useRpc('quote_cart', { p: JSON.parse(slow) }, !!d.coupon && d.lines.length > 0)
-  const fresh = slow === JSON.stringify(cartArgs); const t: { gross: number; item_discount: number; tax: number; total: number; coupon_discount: number } = d.coupon && fresh && quote.data ? quote.data : local
+  const fresh = slow === JSON.stringify(cartArgs); const t: { gross: number; item_discount: number; tax: number; total: number; coupon_discount: number; round_off: number } = d.coupon && fresh && quote.data ? quote.data : local
   const products = cat.data ?? []
   const groups = useMemo(() => [...new Map(products.filter(p => p.category_id).map(p => [p.category_id as string, p.category as string])).entries()].sort((a, b) => a[1].localeCompare(b[1])), [products])
   const seen = products.filter(p => (!group || p.category_id === group) && (!find.trim() || `${p.name} ${p.sku} ${p.barcode ?? ''}`.toLowerCase().includes(find.trim().toLowerCase())))
@@ -46,7 +47,8 @@ export default function Pos() {
 
   const add = (p: Row) => {
     const has = d.lines.find(l => l.product_id === p.id)?.qty ?? 0
-    if (!settings.allow_negative_stock && has + 1 > Number(p.stock)) return say.bad(Number(p.stock) <= 0 ? `${p.name} is out of stock.` : `Only ${q3(p.stock)} of ${p.name} in stock.`)
+    if (!settings.allow_negative_stock && has + 1 > Number(p.stock)) { if (settings.pos_sound) beep(false); return say.bad(Number(p.stock) <= 0 ? `${p.name} is out of stock.` : `Only ${q3(p.stock)} of ${p.name} in stock.`) }
+    if (settings.pos_sound) beep()
     setD(o => ({ ...o, lines: o.lines.some(l => l.product_id === p.id) ? o.lines.map(l => l.product_id === p.id ? { ...l, qty: r2(l.qty + 1) } : l) : [...o.lines, toLine(p)] }))
   }
   const setLine = (i: number, x: Partial<CartLine>) => setD(o => ({ ...o, lines: o.lines.map((l, j) => j === i ? { ...l, ...x } : l) }))
@@ -54,57 +56,66 @@ export default function Pos() {
   // A code read by the camera page arrives in the address
   const scanned = params.get('scan')
   useEffect(() => { if (scanned && cat.data) { if (!scan(scanned)) say.bad(`No product has the code ${scanned}.`); setParams({}, { replace: true }) } /* eslint-disable-next-line */ }, [scanned, cat.data])
-  const reset = () => { setD(blank); setCode(''); clientId.current = crypto.randomUUID() }
-  const sell = useAction((payments: Row[]) => rpc('create_sale', { p: { ...cartArgs, client_id: clientId.current, warehouse_id: wh, note: d.note, held_id: d.held, payments } }), { done: r => { setPaying(false); reset(); say.ok(`Sale ${r.number} is saved`); nav(`/sales/${r.id}?receipt=1`) } })
-  const hold = useAction(async () => { if (d.held) await rpcDropHeld(d.held); await save('held_orders', { label: `${d.lines.length} ${d.lines.length === 1 ? 'item' : 'items'}, ${money(t.total)}`, cart: { ...d, held: undefined } }) }, { done: () => { reset(); say.ok('Order is on hold') }, failed: say.bad })
-  const ready = d.lines.length > 0 && d.lines.every(l => l.qty > 0) && (!d.coupon || (fresh && !!quote.data))
+  const reset = () => { setD(fresh0); setCode(''); clientId.current = crypto.randomUUID() }
+  const sell = useAction((payments: Row[]) => rpc('create_sale', { p: { ...cartArgs, client_id: clientId.current, warehouse_id: wh, note: d.note, held_id: d.held, payments } }), { done: r => { setPaying(false); reset(); say.ok(`Sale ${r.number} is saved`); if (settings.pos_after !== 'stay') nav(`/sales/${r.id}?receipt=1${settings.pos_after === 'print' ? '&print=1' : ''}`) } })
+  const hold = useAction(async () => { if (!d.held && (held.data?.length ?? 0) >= Number(settings.hold_limit ?? 100)) throw new Error(`You can hold ${settings.hold_limit} orders at a time. Finish one first.`); if (d.held) await rpcDropHeld(d.held); await save('held_orders', { label: `${d.lines.length} ${d.lines.length === 1 ? 'item' : 'items'}, ${money(t.total)}`, cart: { ...d, held: undefined } }) }, { done: () => { reset(); say.ok('Order is on hold') }, failed: say.bad })
+  const ready = d.lines.length > 0 && d.lines.every(l => l.qty > 0) && (!d.coupon || (fresh && !!quote.data)); const goPay = () => { if (!ready) return; sell.reset(); t.total === 0 ? sell.mutate([]) : setPaying(true) }
+  // F keys, so a cashier can work without the mouse
+  const keys = useRef<Record<string, () => void>>({}); keys.current = { F1: () => document.querySelector<HTMLInputElement>('#pos-find input')?.focus(), F2: () => document.getElementById('pos-customer')?.focus(), F4: () => { if (d.lines.length && !hold.isPending) hold.mutate() }, F6: () => document.getElementById('pos-disc')?.focus(), F9: goPay }
+  useEffect(() => { if (settings.pos_shortcuts === false) return; const k = (e: KeyboardEvent) => { const f = keys.current[e.key]; if (f && !document.querySelector('[role=dialog]')) { e.preventDefault(); f() } }; addEventListener('keydown', k); return () => removeEventListener('keydown', k) }, [settings.pos_shortcuts])
+  const left$ = (p: Row, out: boolean) => out ? 'Out of stock' : settings.pos_show_stock === false ? '' : `${q3(p.stock)} ${p.unit ?? ''}`; const quick = lay === 'quick', shown = quick && !find.trim() && !group ? [] : seen
 
-  return <div className={cx('p-3 md:p-4 grid gap-4 items-start', look.pos === 'left' ? 'lg:grid-cols-[380px_1fr]' : 'lg:grid-cols-[1fr_380px]')}>
+  return <div className={cx('p-3 md:p-4 grid gap-4 items-start', quick ? 'lg:grid-cols-[1fr_1.3fr]' : lay === 'left' ? 'lg:grid-cols-[380px_1fr]' : 'lg:grid-cols-[1fr_380px]')}>
     <section aria-label="Products" className="space-y-3 min-w-0">
-      <div className="flex flex-wrap items-center gap-2"><h1 className="text-xl font-semibold mr-auto">Point of sale</h1>
+      <div className="flex flex-wrap items-center gap-2"><h1 className="text-xl font-semibold me-auto">Point of sale</h1>
         <Pick className="w-44!" label="Warehouse" from="warehouses" args={{ filters: [['active', 'eq', true]], order: 'name' }} empty="Warehouse" value={wh} onChange={v => { if (v !== wh) { setWh(v); if (d.lines.length) { reset(); say.ok('The order was cleared because the warehouse changed') } } }} />
         <Button onClick={() => nav('/pos/scan')}><ScanBarcode size={16} />Camera scan</Button>
         <Button onClick={() => setShowHeld(true)}><Inbox size={16} />Held orders ({held.data?.length ?? 0})</Button></div>
-      <form onSubmit={e => { e.preventDefault(); if (!scan(find)) { if (seen.length === 1) { add(seen[0]); setFind('') } else if (!seen.length) say.bad('No product found.') } }}><div className="[&>div]:w-full!"><SearchBox autoFocus value={find} onChange={setFind} placeholder="Scan a barcode or search products" /></div></form>
+      <form onSubmit={e => { e.preventDefault(); if (!scan(find)) { if (seen.length === 1) { add(seen[0]); setFind('') } else if (!seen.length) say.bad('No product found.') } }}><div id="pos-find" className="[&>div]:w-full!"><SearchBox autoFocus value={find} onChange={setFind} placeholder="Scan a barcode or search products" /></div></form>
       <div className="flex gap-2 overflow-x-auto pb-1" role="group" aria-label="Product categories">{[['', 'All'], ...groups].map(([id, name]) => <button key={id} aria-pressed={group === id} onClick={() => setGroup(id)} className={cx('h-10 px-4 rounded-lg border whitespace-nowrap font-medium', group === id ? 'bg-brand text-brand-ink border-brand' : 'bg-card border-line hover:bg-soft')}>{name}</button>)}</div>
       {!wh ? <Card><Empty>Choose a warehouse to start selling.</Empty></Card> : cat.isPending ? <Spinner /> : cat.error ? <ErrorBox error={cat.error} /> : !seen.length ? <Card><Empty>{products.length ? 'No product matches.' : 'Add products first, then they show here.'}</Empty></Card>
-        : look.pos === 'list' ? <ul className="card divide-y divide-line">{seen.slice(0, 200).map(p => { const out = Number(p.stock) <= 0 && !settings.allow_negative_stock; return <li key={p.id}><button onClick={() => add(p)} aria-label={`Add ${p.name}, ${money(p.sell_price)}`} className={cx('flex w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-soft', out && 'opacity-55')}><Thumb src={p.image_url} name={p.name} /><span className="mr-auto min-w-0"><span className="block font-medium truncate">{p.name}</span><span className="text-xs text-dim">{p.sku}</span></span><span className={cx('text-xs', out ? 'text-bad' : 'text-dim')}>{out ? 'Out of stock' : `${q3(p.stock)} ${p.unit ?? ''}`}</span><span className="font-semibold w-24 text-right">{money(p.sell_price)}</span></button></li> })}</ul>
+        : quick && !shown.length ? <Card><Empty>Scan a barcode, or type a name to find a product.</Empty></Card>
+        : lay === 'tiles' ? <ul className="grid gap-3 grid-cols-2 sm:grid-cols-3 xl:grid-cols-4">{shown.slice(0, 200).map(p => { const out = Number(p.stock) <= 0 && !settings.allow_negative_stock; const n = d.lines.find(l => l.product_id === p.id)?.qty; return <li key={p.id}><button onClick={() => add(p)} aria-label={`Add ${p.name}, ${money(p.sell_price)}`} className={cx('relative w-full h-28 rounded-2xl p-4 text-start flex flex-col justify-between border', tint(p.category_id ?? p.id), out && 'opacity-55')}><span className="font-semibold line-clamp-2">{p.name}</span><span className="flex justify-between items-baseline"><span className="text-base font-semibold">{money(p.sell_price)}</span><span className="text-xs opacity-80">{left$(p, out)}</span></span>{n ? <span className="absolute top-2 end-2 min-w-7 h-7 px-2 rounded-full bg-brand text-brand-ink grid place-items-center font-semibold">{q3(n)}</span> : null}</button></li> })}</ul>
+        : lay === 'list' || quick ? <ul className="card divide-y divide-line">{shown.slice(0, 200).map(p => { const out = Number(p.stock) <= 0 && !settings.allow_negative_stock; return <li key={p.id}><button onClick={() => add(p)} aria-label={`Add ${p.name}, ${money(p.sell_price)}`} className={cx('flex w-full items-center gap-3 px-4 py-2.5 text-start hover:bg-soft', out && 'opacity-55')}><Thumb src={p.image_url} name={p.name} /><span className="me-auto min-w-0"><span className="block font-medium truncate">{p.name}</span><span className="text-xs text-dim">{p.sku}</span></span><span className={cx('text-xs', out ? 'text-bad' : 'text-dim')}>{left$(p, out)}</span><span className="font-semibold w-24 text-end">{money(p.sell_price)}</span></button></li> })}</ul>
         : <ul className="grid gap-3 grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">{seen.slice(0, 200).map(p => { const out = Number(p.stock) <= 0 && !settings.allow_negative_stock; const n = d.lines.find(l => l.product_id === p.id)?.qty
-          return <li key={p.id}><button onClick={() => add(p)} aria-label={`Add ${p.name}, ${money(p.sell_price)}`} className={cx('card w-full h-full text-left overflow-hidden relative hover:border-brand', out && 'opacity-55')}>
+          return <li key={p.id}><button onClick={() => add(p)} aria-label={`Add ${p.name}, ${money(p.sell_price)}`} className={cx('card w-full h-full text-start overflow-hidden relative hover:border-brand', out && 'opacity-55')}>
             <div className="aspect-[4/3] bg-soft grid place-items-center">{p.image_url ? <img src={p.image_url} alt="" loading="lazy" className="w-full h-full object-cover" /> : <span className="text-4xl font-semibold text-brand/50 uppercase">{p.name.slice(0, 1)}</span>}</div>
-            {n ? <span className="absolute top-2 right-2 min-w-7 h-7 px-2 rounded-full bg-brand text-brand-ink grid place-items-center font-semibold">{q3(n)}</span> : null}
-            <div className="p-3"><p className="font-medium line-clamp-2">{p.name}</p><div className="flex justify-between items-baseline gap-2 mt-1"><span className="font-semibold">{money(p.sell_price)}</span><span className={cx('text-xs', out ? 'text-bad' : 'text-dim')}>{out ? 'Out of stock' : `${q3(p.stock)} ${p.unit ?? ''}`}</span></div>{Number(p.auto_discount) > 0 && <p className="text-xs text-good mt-0.5">{q3(p.auto_discount)}% off</p>}</div></button></li> })}</ul>}
+            {n ? <span className="absolute top-2 end-2 min-w-7 h-7 px-2 rounded-full bg-brand text-brand-ink grid place-items-center font-semibold">{q3(n)}</span> : null}
+            <div className="p-3"><p className="font-medium line-clamp-2">{p.name}</p><div className="flex justify-between items-baseline gap-2 mt-1"><span className="font-semibold">{money(p.sell_price)}</span><span className={cx('text-xs', out ? 'text-bad' : 'text-dim')}>{left$(p, out)}</span></div>{Number(p.auto_discount) > 0 && <p className="text-xs text-good mt-0.5">{q3(p.auto_discount)}% off</p>}</div></button></li> })}</ul>}
       {seen.length > 200 && <p className="text-dim text-center">Showing the first 200. Search to narrow it down.</p>}
     </section>
 
-    <aside aria-label="Order" className={cx(look.pos === 'left' && 'lg:order-first', 'card lg:sticky lg:top-20 flex flex-col lg:max-h-[calc(100vh-6rem)]')}>
+    <aside aria-label="Order" className={cx(lay === 'left' && 'lg:order-first', 'card lg:sticky lg:top-20 flex flex-col lg:max-h-[calc(100vh-6rem)]')}>
       <div className="p-4 space-y-3 border-b border-line"><div className="flex items-center justify-between"><h2 className="font-semibold text-base">Order</h2>{d.lines.length > 0 && <Button small kind="quiet" onClick={async () => { if (await say.ask({ title: 'Clear this order?', text: 'All items will be removed.', yes: 'Clear', danger: true })) reset() }}><Trash2 size={14} />Clear</Button>}</div>
-        <CustomerPick value={d.customer} onChange={customer => setD(o => ({ ...o, customer }))} /></div>
+        <CustomerPick id="pos-customer" value={d.customer} onChange={customer => setD(o => ({ ...o, customer }))} /></div>
       <ul aria-label="Order items" className="flex-1 overflow-y-auto min-h-24 divide-y divide-line">{!d.lines.length && <li className="p-6 text-center text-dim">Tap a product to add it.</li>}
-        {d.lines.map((l, i) => <li key={l.product_id} className="flex items-center gap-2 px-4 py-2.5"><Thumb src={l.image_url} name={l.name} /><button className="min-w-0 flex-1 text-left" onClick={() => setEditing(i)} aria-label={`Edit ${l.name}`}><span className="block truncate font-medium">{l.name}</span><span className="text-dim text-xs">{money(l.unit_price)}{l.discount_pct > 0 && ` · ${q3(l.discount_pct)}% off`}</span></button>
+        {d.lines.map((l, i) => <li key={l.product_id} className="flex items-center gap-2 px-4 py-2.5"><Thumb src={l.image_url} name={l.name} /><button className="min-w-0 flex-1 text-start" onClick={() => setEditing(i)} aria-label={`Edit ${l.name}`}><span className="block truncate font-medium">{l.name}</span><span className="text-dim text-xs">{money(l.unit_price)}{l.discount_pct > 0 && ` · ${q3(l.discount_pct)}% off`}</span></button>
           <div className="flex items-center gap-1"><Button small className="w-8 px-0!" aria-label={`Less ${l.name}`} onClick={() => l.qty <= 1 ? setD(o => ({ ...o, lines: o.lines.filter((_, j) => j !== i) })) : setLine(i, { qty: r2(l.qty - 1) })}><Minus size={14} /></Button><span className="w-9 text-center tabular-nums">{q3(l.qty)}</span><Button small className="w-8 px-0!" aria-label={`More ${l.name}`} disabled={!settings.allow_negative_stock && l.stock !== undefined && l.qty + 1 > l.stock} onClick={() => setLine(i, { qty: r2(l.qty + 1) })}><Plus size={14} /></Button></div>
-          <span className="w-20 text-right tabular-nums font-medium">{money(r2(r2(l.qty * l.unit_price) * (1 - l.discount_pct / 100)))}</span></li>)}</ul>
+          <span className="w-20 text-end tabular-nums font-medium">{money(r2(r2(l.qty * l.unit_price) * (1 - l.discount_pct / 100)))}</span></li>)}</ul>
       <div className="p-4 border-t border-line space-y-3">
         <form className="flex gap-2" onSubmit={e => { e.preventDefault(); setD(o => ({ ...o, coupon: code.trim().toUpperCase() })) }}><input aria-label="Coupon code" className="field uppercase" placeholder="Coupon code" value={code} onChange={e => setCode(e.target.value)} />{d.coupon ? <Button onClick={() => { setCode(''); setD(o => ({ ...o, coupon: '' })) }}>Remove</Button> : <Button type="submit" disabled={!code.trim()}><Tag size={14} />Apply</Button>}</form>
         {d.coupon && quote.error && <ErrorBox error={quote.error} />}
-        {can('sales.discount') && <div className="flex items-center justify-between gap-3"><label htmlFor="pos-disc" className="text-dim">Extra discount</label><input id="pos-disc" type="number" min={0} step="0.01" className="field w-28! text-right" placeholder="0" value={d.discount} onChange={e => setD(o => ({ ...o, discount: e.target.value }))} /></div>}
-        <dl className="space-y-1">{([['Subtotal', t.gross], ['Item discounts', -t.item_discount], ['Extra discount', -local.discount], ['Coupon', -t.coupon_discount], ['Tax', t.tax]] as [string, number][]).filter(([k, v]) => k === 'Subtotal' || v).map(([k, v]) => <div key={k} className="flex justify-between text-dim"><dt>{k}</dt><dd className="tabular-nums">{money(v)}</dd></div>)}<div className="flex justify-between text-lg font-semibold pt-1"><dt>Total</dt><dd className="tabular-nums" data-testid="pos-total">{money(t.total)}</dd></div></dl>
-        <div className="grid grid-cols-[auto_1fr] gap-2"><Button disabled={!d.lines.length} busy={hold.isPending} onClick={() => hold.mutate()}><PauseCircle size={16} />Hold</Button><Button kind="main" disabled={!ready} onClick={() => { sell.reset(); t.total === 0 ? sell.mutate([]) : setPaying(true) }}>Take payment</Button></div>
+        {can('sales.discount') && <div className="flex items-center justify-between gap-3"><label htmlFor="pos-disc" className="text-dim">Extra discount</label><input id="pos-disc" type="number" min={0} step="0.01" className="field w-28! text-end" placeholder="0" value={d.discount} onChange={e => setD(o => ({ ...o, discount: e.target.value }))} /></div>}
+        <dl className="space-y-1">{([['Subtotal', t.gross], ['Item discounts', -t.item_discount], ['Extra discount', -local.discount], ['Coupon', -t.coupon_discount], ['Tax', t.tax], ['Rounding', t.round_off]] as [string, number][]).filter(([k, v]) => k === 'Subtotal' || v).map(([k, v]) => <div key={k} className="flex justify-between text-dim"><dt>{k}</dt><dd className="tabular-nums">{money(v)}</dd></div>)}<div className="flex justify-between text-lg font-semibold pt-1"><dt>Total</dt><dd className="tabular-nums" data-testid="pos-total">{money(t.total)}</dd></div>{other && t.total > 0 && <div className="flex justify-between text-dim"><dt>In {other.name}</dt><dd className="tabular-nums">{moneyIn(t.total / Number(other.rate), other.code)}</dd></div>}{points && <div className="flex justify-between text-dim"><dt>Points</dt><dd>{points.have}</dd></div>}</dl>
+        <div className="grid grid-cols-[auto_1fr] gap-2"><Button disabled={!d.lines.length} busy={hold.isPending} onClick={() => hold.mutate()}><PauseCircle size={16} />Hold</Button><Button kind="main" disabled={!ready} onClick={goPay}>Take payment</Button></div>
+        {settings.pos_shortcuts !== false && <p className="hidden lg:block text-xs text-dim text-center">F1 search, F2 customer, F4 hold, F6 discount, F9 pay</p>}
       </div>
     </aside>
 
-    {paying && <PayModal title="Payment" total={t.total} allowDue={!!d.customer} busy={sell.isPending} error={sell.error} onClose={() => setPaying(false)} onPay={p => sell.mutate(p)} />}
+    {paying && <PayModal points={points} title="Payment" total={t.total} allowDue={!!d.customer} busy={sell.isPending} error={sell.error} onClose={() => setPaying(false)} onPay={p => sell.mutate(p)} />}
     {editing !== null && d.lines[editing] && <EditLine line={d.lines[editing]} full={can('sales.discount')} onClose={() => setEditing(null)} onSave={x => { setLine(editing, x); setEditing(null) }} onRemove={() => { setD(o => ({ ...o, lines: o.lines.filter((_, j) => j !== editing) })); setEditing(null) }} />}
-    {showHeld && <Modal title="Held orders" onClose={() => setShowHeld(false)}>{!held.data?.length ? <Empty>No orders on hold.</Empty> : <ul className="divide-y divide-line">{held.data.map(h => <li key={h.id} className="flex items-center gap-2 py-3"><div className="mr-auto"><p className="font-medium">{h.label}</p><p className="text-xs text-dim">{stamp(h.created_at)}</p></div>
+    {showHeld && <Modal title="Held orders" onClose={() => setShowHeld(false)}>{!held.data?.length ? <Empty>No orders on hold.</Empty> : <ul className="divide-y divide-line">{held.data.map(h => <li key={h.id} className="flex items-center gap-2 py-3"><div className="me-auto"><p className="font-medium">{h.label}</p><p className="text-xs text-dim">{stamp(h.created_at)}</p></div>
       <Button small kind="danger" onClick={async () => { try { await rpcDropHeld(h.id); await held.refetch() } catch (e) { say.bad(e) } }}>Delete</Button><Button small kind="main" onClick={() => { if (d.lines.length) return say.bad('Finish, hold or clear the current order first.'); const c = h.cart as Draft; setD({ ...blank, ...c, lines: c.lines.filter(l => products.some(p => p.id === l.product_id)).map(l => ({ ...l, stock: Number(products.find(p => p.id === l.product_id)!.stock) })), held: h.id }); setCode(c.coupon ?? ''); setShowHeld(false) }}>Open</Button></li>)}</ul>}</Modal>}
   </div>
 }
+const TINTS = ['bg-brand-soft text-brand border-brand/20', 'bg-good-soft text-good border-good/20', 'bg-warn-soft text-warn border-warn/20', 'bg-bad-soft text-bad border-bad/20', 'bg-soft text-ink border-line']
+export const tint = (k: string) => TINTS[[...k].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7) % TINTS.length]
 async function rpcDropHeld(id: string) { const { remove } = await import('../lib/api'); await remove('held_orders', id) }
 
 export function EditLine({ line, full, onClose, onSave, onRemove }: { line: CartLine; full: boolean; onClose: () => void; onSave: (x: Partial<CartLine>) => void; onRemove: () => void }) {
   const [q, setQ] = useState(String(line.qty)), [p, setP] = useState(String(line.unit_price)), [d, setD] = useState(String(line.discount_pct)), [bad, setBad] = useState('')
   const ok = () => { const n = Number(q); if (!(n > 0)) return setBad('Enter a quantity.'); if (!line.allow_decimal && !Number.isInteger(n)) return setBad('This is sold in whole units.'); if (!(Number(p) >= 0) || !(Number(d) >= 0 && Number(d) <= 100)) return setBad('Check the price and discount.'); onSave({ qty: n, unit_price: r2(Number(p)), discount_pct: r2(Number(d)) }) }
-  return <Modal title={line.name} onClose={onClose} footer={<><Button className="mr-auto" onClick={onRemove}><Trash2 size={15} />Remove</Button><Button kind="main" onClick={ok}>Update</Button></>}><form className="space-y-3" onSubmit={e => { e.preventDefault(); ok() }}><ErrorBox error={bad} />
+  return <Modal title={line.name} onClose={onClose} footer={<><Button className="me-auto" onClick={onRemove}><Trash2 size={15} />Remove</Button><Button kind="main" onClick={ok}>Update</Button></>}><form className="space-y-3" onSubmit={e => { e.preventDefault(); ok() }}><ErrorBox error={bad} />
     <Field label={`Quantity${line.unit ? ` (${line.unit})` : ''}`}>{id => <input id={id} type="number" step={line.allow_decimal ? '0.001' : '1'} className="field" value={q} onChange={e => setQ(e.target.value)} />}</Field>
     {full && <div className="grid grid-cols-2 gap-3"><Field label="Price">{id => <input id={id} type="number" step="0.01" className="field" value={p} onChange={e => setP(e.target.value)} />}</Field><Field label="Discount %">{id => <input id={id} type="number" step="0.01" className="field" value={d} onChange={e => setD(e.target.value)} />}</Field></div>}<button type="submit" className="sr-only">Update</button></form></Modal>
 }

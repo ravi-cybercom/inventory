@@ -2,34 +2,51 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from '
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { Session } from '@supabase/supabase-js'
 import { supabase } from './supabase'
-import { rpc, list, type Row } from './api'
+import { rpc, list, useRpc, type Row } from './api'
 import { setFormats } from './format'
+import { loadLang } from './i18n'
+import { look } from './look'
 
-export interface Me { id: string; full_name: string; email: string; phone?: string; status: string; role?: string; permissions: string[]; store_id?: string; warehouse_id?: string }
-interface Ctx { session: Session | null; loading: boolean; recovering: boolean; endRecovery: () => void; me?: Me; settings: Row; error?: Error | null; can: (...p: string[]) => boolean; signOut: () => Promise<void>; reload: () => void }
+export interface Me { id: string; full_name: string; email: string; phone?: string; status: string; role?: string; permissions: string[]; store_id?: string; warehouse_id?: string; avatar_url?: string; prefs?: Row }
+interface Ctx { session: Session | null; loading: boolean; recovering: boolean; endRecovery: () => void; me?: Me; settings: Row; info: Row; error?: Error | null; can: (...p: string[]) => boolean; signOut: () => Promise<void>; reload: () => void; needCode: boolean; closed: boolean; locked: boolean; lock: (on: boolean) => void }
 const C = createContext<Ctx>(null!)
 export const useAuth = () => useContext(C)
+const kept = () => { try { return sessionStorage.getItem('locked') === '1' } catch { return false } }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null | undefined>(undefined)
-  const [recovering, setRecovering] = useState(false)
+  const [recovering, setRecovering] = useState(false), [locked, setLocked] = useState(kept)
   const qc = useQueryClient()
+  const lock = (on: boolean) => { try { on ? sessionStorage.setItem('locked', '1') : sessionStorage.removeItem('locked') } catch { /* private window */ } setLocked(on) }
   useEffect(() => {
     void supabase.auth.getSession().then(({ data }) => setSession(data.session))
-    const { data } = supabase.auth.onAuthStateChange((ev, s) => { setSession(s); if (ev === 'PASSWORD_RECOVERY') setRecovering(true); if (ev === 'SIGNED_OUT') qc.clear() })
+    const { data } = supabase.auth.onAuthStateChange((ev, s) => { setSession(s); if (ev === 'PASSWORD_RECOVERY') setRecovering(true); if (ev === 'SIGNED_OUT') { qc.clear(); lock(false) } })
     return () => data.subscription.unsubscribe()
   }, [qc])
   const uid = session?.user.id
+  const info = useRpc<Row>('site_info')
+  // Two-step sign-in: the database refuses everything until the code is given, so ask for it first
+  const level = useQuery({ queryKey: ['level', session?.access_token], queryFn: async () => (await supabase.auth.mfa.getAuthenticatorAssuranceLevel()).data ?? null, enabled: !!uid })
+  const needCode = level.data?.nextLevel === 'aal2' && level.data.currentLevel !== 'aal2'
   const me = useQuery({ queryKey: ['me', uid], queryFn: () => rpc<Me | null>('my_access'), enabled: !!uid })
-  const active = me.data?.status === 'active'
-  const st = useQuery({ queryKey: ['settings', 'app', uid], queryFn: async () => (await list('settings', { size: 1 })).rows[0] ?? {}, enabled: active })
-  setFormats(st.data?.currency_code, st.data?.timezone)
-  const perms = me.data?.permissions ?? []
+  const active = me.data?.status === 'active', perms = me.data?.permissions ?? []
+  const closed = !!info.data?.maintenance && !perms.includes('*')
+  const st = useQuery({ queryKey: ['settings', 'app', uid], queryFn: async () => (await list('settings', { size: 1 })).rows[0] ?? {}, enabled: active && !closed })
+  const s = st.data ?? info.data ?? {}
+  setFormats(s.currency_code, s.timezone, s.date_format, s.time_format)
+  const first = info.data?.language; useEffect(() => { if (first && first !== 'en' && !look().lang) void loadLang(first) }, [first])
+  // Locks the screen after a quiet while, when the shop wants that
+  const quiet = Number(st.data?.idle_minutes ?? 0)
+  useEffect(() => {
+    if (!quiet || !uid || locked) return; let last = Date.now(); const on = () => { last = Date.now() }, ev = ['pointerdown', 'keydown', 'pointermove', 'touchstart'] as const
+    ev.forEach(e => addEventListener(e, on, { passive: true })); const id = setInterval(() => { if (Date.now() - last > quiet * 60000) lock(true) }, 5000)
+    return () => { clearInterval(id); ev.forEach(e => removeEventListener(e, on)) }
+  }, [quiet, uid, locked])
   return <C.Provider value={{
     session: session ?? null, recovering, endRecovery: () => setRecovering(false),
-    loading: session === undefined || (!!uid && me.isPending) || (active && st.isPending),
-    me: me.data ?? undefined, settings: st.data ?? {}, error: me.error ?? st.error,
+    loading: session === undefined || (!!uid && (me.isPending || level.isPending || info.isPending)) || (active && !closed && st.isPending),
+    me: me.data ?? undefined, settings: st.data ?? {}, info: info.data ?? {}, error: me.error ?? st.error, needCode, closed, locked: locked && !!uid, lock,
     can: (...p) => perms.includes('*') || p.some(x => perms.includes(x)),
-    signOut: async () => { await supabase.auth.signOut(); qc.clear() }, reload: () => void me.refetch(),
+    signOut: async () => { await supabase.auth.signOut(); qc.clear() }, reload: () => { void qc.invalidateQueries() },
   }}>{children}</C.Provider>
 }

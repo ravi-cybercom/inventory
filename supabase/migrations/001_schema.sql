@@ -60,7 +60,7 @@ create table public.settings (
   time_format text not null default '12' check (time_format in ('12','24')),
   week_start int not null default 1 check (week_start in (0,1,6)),
   language text not null default 'en', language_switch boolean not null default true,
-  second_currency text,
+  second_currency uuid,
   -- document numbers, for example {"INV":"SAL"}
   prefixes jsonb not null default '{}', number_length int not null default 5 check (number_length between 3 and 8), number_separator text not null default '-' check (number_separator in ('-','/','')),
   -- parts of the menu that are switched off, for example {"hr":false}
@@ -371,6 +371,7 @@ create table public.sale_items (
   tax numeric(14,2) not null default 0,
   total numeric(14,2) not null,
   cost_price numeric(14,4) not null default 0,
+  warranty_until date,
   returned_qty numeric(14,3) not null default 0
 );
 create index sale_items_sale_idx on public.sale_items(sale_id);
@@ -641,7 +642,8 @@ create table public.custom_fields (
   check (type <> 'select' or cardinality(options) > 0)
 );
 create table public.currencies (
-  code text primary key check (code ~ '^[A-Z]{3}$'),
+  id uuid primary key default gen_random_uuid(),
+  code text not null unique check (code ~ '^[A-Z]{3}$'),
   name text not null,
   rate numeric(18,6) not null check (rate > 0),
   active boolean not null default true,

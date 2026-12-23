@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useId, useMemo, useR
 import { AlertTriangle, CheckCircle2, ChevronLeft, ChevronRight, Loader2, Search, X } from 'lucide-react'
 import { Link } from 'react-router'
 import { words } from '../lib/format'
+import { t, tr } from '../lib/i18n'
 import { useAll, type ListArgs, type Row } from '../lib/api'
 
 export const cx = (...a: (string | false | null | undefined)[]) => a.filter(Boolean).join(' ')
@@ -10,42 +11,42 @@ type BtnProps = ButtonHTMLAttributes<HTMLButtonElement> & { kind?: 'main' | 'pla
 export const btn = (kind: BtnProps['kind'] = 'plain', small = false) => cx('inline-flex items-center justify-center gap-2 rounded-lg font-medium whitespace-nowrap transition-colors disabled:opacity-50 disabled:cursor-not-allowed', small ? 'h-8 px-2.5 text-xs' : 'h-10 px-4',
   kind === 'main' && 'bg-brand text-brand-ink hover:opacity-90', kind === 'plain' && 'border border-line bg-card hover:bg-soft', kind === 'quiet' && 'hover:bg-soft text-dim hover:text-ink', kind === 'danger' && 'bg-bad text-card hover:opacity-90')
 export function Button({ kind, busy, small, children, className, disabled, type = 'button', ...p }: BtnProps) {
-  return <button type={type} {...p} disabled={disabled || busy} className={cx(btn(kind, small), className)}>{busy && <Loader2 size={16} className="animate-spin" />}{children}</button>
+  return <button type={type} {...p} disabled={disabled || busy} className={cx(btn(kind, small), className)}>{busy && <Loader2 size={16} className="animate-spin" />}{tr(children)}</button>
 }
-export const LinkButton = ({ to, kind, small, children }: { to: string; kind?: BtnProps['kind']; small?: boolean; children: ReactNode }) => <Link to={to} className={btn(kind, small)}>{children}</Link>
+export const LinkButton = ({ to, kind, small, children }: { to: string; kind?: BtnProps['kind']; small?: boolean; children: ReactNode }) => <Link to={to} className={btn(kind, small)}>{tr(children)}</Link>
 
 export function Page({ title, sub, actions, children, back }: { title: string; sub?: ReactNode; actions?: ReactNode; children: ReactNode; back?: string }) {
-  useEffect(() => { document.title = title }, [title])
+  useEffect(() => { document.title = t(title) }, [title])
   return <div className="print-area p-4 md:p-6 max-w-[1500px] mx-auto">
     <div className="no-print flex flex-wrap items-center gap-3 mb-4">
       {back && <Link to={back} aria-label="Back" className={btn('plain')}><ChevronLeft size={18} /></Link>}
-      <div className="mr-auto"><h1 className="text-xl font-semibold">{title}</h1>{sub && <p className="text-dim">{sub}</p>}</div>
+      <div className="me-auto"><h1 className="text-xl font-semibold tracking-tight">{t(title)}</h1>{sub && <div className="text-dim">{tr(sub)}</div>}</div>
       {actions}
     </div>{children}
   </div>
 }
 export const Card = ({ title, actions, children, className, pad = true }: { title?: ReactNode; actions?: ReactNode; children: ReactNode; className?: string; pad?: boolean }) =>
-  <section className={cx('card', className)}>{title && <header className="flex flex-wrap items-center justify-between gap-2 px-4 pt-3.5 pb-1"><h2 className="font-semibold text-base">{title}</h2>{actions}</header>}<div className={pad ? 'p-4' : ''}>{children}</div></section>
+  <section className={cx('card', className)}>{title && <header className="flex flex-wrap items-center justify-between gap-2 px-4 pt-3.5 pb-1"><h2 className="font-semibold text-base">{tr(title)}</h2>{actions}</header>}<div className={pad ? 'p-4' : ''}>{children}</div></section>
 export const Stat = ({ label, value, note, tone }: { label: string; value: ReactNode; note?: ReactNode; tone?: 'good' | 'bad' }) =>
-  <div className="card p-4"><p className="text-dim">{label}</p><p className="text-2xl font-semibold mt-1">{value}</p>{note && <p className={cx('mt-1 text-xs', tone === 'good' ? 'text-good' : tone === 'bad' ? 'text-bad' : 'text-dim')}>{note}</p>}</div>
+  <div className="card p-4"><p className="text-dim">{t(label)}</p><p className="text-2xl font-semibold mt-1">{value}</p>{note && <p className={cx('mt-1 text-xs', tone === 'good' ? 'text-good' : tone === 'bad' ? 'text-bad' : 'text-dim')}>{note}</p>}</div>
 
 const TONE: Record<string, string> = {}
 for (const s of 'active completed paid received delivered approved present accepted converted yes done'.split(' ')) TONE[s] = 'bg-good-soft text-good'
 for (const s of 'pending partial draft sent in_transit packed shipped late half_day leave upcoming low'.split(' ')) TONE[s] = 'bg-warn-soft text-warn'
 for (const s of 'unpaid void cancelled expired blocked rejected declined absent returned out'.split(' ')) TONE[s] = 'bg-bad-soft text-bad'
-export const Badge = ({ s }: { s?: string | null }) => s ? <span className={cx('inline-block rounded-md px-2 py-0.5 text-xs font-medium whitespace-nowrap', TONE[s] ?? 'bg-soft text-dim')}>{words(s)}</span> : <>-</>
+export const Badge = ({ s }: { s?: string | null }) => s ? <span className={cx('inline-block rounded-md px-2 py-0.5 text-xs font-medium whitespace-nowrap', TONE[s] ?? 'bg-soft text-dim')}>{t(words(s))}</span> : <>-</>
 
 export const Spinner = () => <div role="status" className="flex justify-center p-10 text-dim"><Loader2 className="animate-spin" /><span className="sr-only">Loading</span></div>
-export const Empty = ({ children }: { children: ReactNode }) => <div className="p-10 text-center text-dim">{children}</div>
+export const Empty = ({ children }: { children: ReactNode }) => <div className="p-10 text-center text-dim">{tr(children)}</div>
 export const ErrorBox = ({ error }: { error: unknown }) => error ? <div role="alert" className="flex gap-2 rounded-lg bg-bad-soft text-bad px-3 py-2.5"><AlertTriangle size={18} className="shrink-0" /><span>{error instanceof Error ? error.message : String(error)}</span></div> : null
 
 export function Field({ label, hint, required, children, wide }: { label: string; hint?: string; required?: boolean; children: (id: string) => ReactNode; wide?: boolean }) {
   const id = useId()
-  return <div className={wide ? 'sm:col-span-2' : ''}><label htmlFor={id} className="block mb-1 font-medium">{label}{required && <span className="text-bad"> *</span>}</label>{children(id)}{hint && <p className="mt-1 text-xs text-dim">{hint}</p>}</div>
+  return <div className={wide ? 'sm:col-span-2' : ''}><label htmlFor={id} className="block mb-1 font-medium">{t(label)}{required && <span className="text-bad"> *</span>}</label>{children(id)}{hint && <p className="mt-1 text-xs text-dim">{t(hint)}</p>}</div>
 }
 export const Select = ({ id, value, onChange, options, empty, disabled, label, className }: { id?: string; value: any; onChange: (v: string) => void; options: { value: string; label: string }[]; empty?: string; disabled?: boolean; label?: string; className?: string }) =>
   <select id={id} aria-label={label} className={cx('field', className)} value={value ?? ''} disabled={disabled} onChange={e => onChange(e.target.value)}>
-    {empty !== undefined && <option value="">{empty}</option>}{options.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+    {empty !== undefined && <option value="">{t(empty)}</option>}{options.map(o => <option key={o.value} value={o.value}>{t(o.label)}</option>)}
     {value && !options.some(o => o.value === value) && <option value={value}>Current choice</option>}</select>
 /** A select filled from a table */
 export function Pick({ from, text = r => r.name, args, empty = 'Choose', ...p }: { from: string; text?: (r: Row) => string; args?: ListArgs; empty?: string; id?: string; value: any; onChange: (v: string) => void; disabled?: boolean; label?: string; className?: string }) {
@@ -53,9 +54,9 @@ export function Pick({ from, text = r => r.name, args, empty = 'Choose', ...p }:
   return <Select {...p} empty={q.isPending ? 'Loading...' : empty} options={(q.data ?? []).map(r => ({ value: r.id, label: text(r) }))} />
 }
 export const SearchBox = ({ value, onChange, placeholder = 'Search', autoFocus }: { value: string; onChange: (v: string) => void; placeholder?: string; autoFocus?: boolean }) =>
-  <div className="relative w-full sm:w-64"><Search size={16} className="absolute left-3 top-3 text-dim" /><input type="search" aria-label={placeholder} autoFocus={autoFocus} className="field pl-9" placeholder={placeholder} value={value} onChange={e => onChange(e.target.value)} /></div>
+  <div className="relative w-full sm:w-64"><Search size={16} className="absolute start-3 top-3 text-dim" /><input type="search" aria-label={placeholder} autoFocus={autoFocus} className="field ps-9" placeholder={t(placeholder)} value={value} onChange={e => onChange(e.target.value)} /></div>
 export const Tabs = ({ value, onChange, tabs }: { value: string; onChange: (v: string) => void; tabs: [string, string][] }) =>
-  <div role="tablist" className="flex gap-1 overflow-x-auto">{tabs.map(([v, l]) => <button key={v} role="tab" aria-selected={v === value} onClick={() => onChange(v)} className={cx('h-9 px-3 rounded-lg whitespace-nowrap font-medium', v === value ? 'bg-brand-soft text-brand' : 'text-dim hover:bg-soft')}>{l}</button>)}</div>
+  <div role="tablist" className="flex gap-1 overflow-x-auto">{tabs.map(([v, l]) => <button key={v} role="tab" aria-selected={v === value} onClick={() => onChange(v)} className={cx('h-9 px-3 rounded-lg whitespace-nowrap font-medium', v === value ? 'bg-brand-soft text-brand' : 'text-dim hover:bg-soft')}>{t(l)}</button>)}</div>
 
 export function useDebounced<T>(v: T, ms = 250) { const [d, set] = useState(v); useEffect(() => { const t = setTimeout(() => set(v), ms); return () => clearTimeout(t) }, [v, ms]); return d }
 
@@ -79,7 +80,7 @@ export function Modal({ title, onClose, children, footer, wide }: { title: strin
   }, [])
   return <div className="no-print fixed inset-0 z-50 bg-black/45 flex items-end sm:items-center justify-center sm:p-4" onMouseDown={e => { if (e.target === e.currentTarget) onClose() }}>
     <div ref={box} role="dialog" aria-modal="true" aria-labelledby={id} tabIndex={-1} className={cx('bg-card rounded-t-2xl sm:rounded-2xl w-full max-h-[92vh] flex flex-col shadow-xl outline-none', wide ? 'sm:max-w-3xl' : 'sm:max-w-lg')}>
-      <header className="flex items-center justify-between px-5 pt-4 pb-2"><h2 id={id} className="text-lg font-semibold">{title}</h2><Button kind="quiet" small aria-label="Close" onClick={onClose}><X size={18} /></Button></header>
+      <header className="flex items-center justify-between px-5 pt-4 pb-2"><h2 id={id} className="text-lg font-semibold">{t(title)}</h2><Button kind="quiet" small aria-label="Close" onClick={onClose}><X size={18} /></Button></header>
       <div className="px-5 pb-4 overflow-y-auto">{children}</div>
       {footer && <footer className="flex justify-end gap-2 px-5 py-3 border-t border-line">{footer}</footer>}
     </div></div>
@@ -96,25 +97,28 @@ export function Feedback({ children }: { children: ReactNode }) {
   const answer = (v: boolean) => { q?.done(v); setQ(null) }
   return <T.Provider value={api}>{children}
     {q && <Modal title={q.title} onClose={() => answer(false)} footer={<><Button onClick={() => answer(false)}>Cancel</Button><Button kind={q.danger ? 'danger' : 'main'} onClick={() => answer(true)}>{q.yes ?? 'Yes'}</Button></>}><div className="text-dim">{q.text}</div></Modal>}
-    <div aria-live="polite" className="no-print fixed z-[60] bottom-4 left-1/2 -translate-x-1/2 w-[min(92vw,28rem)] space-y-2">{msgs.map(m => <div key={m.id} role={m.bad ? 'alert' : 'status'} className={cx('flex items-start gap-2 rounded-lg px-4 py-3 shadow-lg border bg-card', m.bad ? 'text-bad' : 'text-ink')}>{m.bad ? <AlertTriangle size={18} className="shrink-0" /> : <CheckCircle2 size={18} className="shrink-0 text-good" />}<span className="mr-auto">{m.t}</span><button aria-label="Dismiss" onClick={() => set(a => a.filter(x => x.id !== m.id))}><X size={16} /></button></div>)}</div>
+    <div aria-live="polite" className="no-print fixed z-[60] bottom-4 left-1/2 -translate-x-1/2 w-[min(92vw,28rem)] space-y-2">{msgs.map(m => <div key={m.id} role={m.bad ? 'alert' : 'status'} className={cx('flex items-start gap-2 rounded-lg px-4 py-3 shadow-lg border bg-card', m.bad ? 'text-bad' : 'text-ink')}>{m.bad ? <AlertTriangle size={18} className="shrink-0" /> : <CheckCircle2 size={18} className="shrink-0 text-good" />}<span className="me-auto">{m.t}</span><button aria-label="Dismiss" onClick={() => set(a => a.filter(x => x.id !== m.id))}><X size={16} /></button></div>)}</div>
   </T.Provider>
 }
+
+export const Switch = ({ on, onChange }: { on: boolean; onChange: (v: boolean) => void }) => <span className={cx('relative inline-block w-11 h-6 rounded-full transition-colors shrink-0', on ? 'bg-brand' : 'bg-line')}><input type="checkbox" role="switch" className="absolute inset-0 opacity-0 cursor-pointer" checked={on} onChange={e => onChange(e.target.checked)} /><span className={cx('absolute top-0.5 size-5 rounded-full bg-white shadow transition-all pointer-events-none', on ? 'start-[22px]' : 'start-0.5')} /></span>
 
 export const Pager = ({ page, size, count, onPage }: { page: number; size: number; count: number; onPage: (p: number) => void }) => count > size || page > 0 ?
   <div className="flex items-center justify-between gap-3 px-3 py-2.5 border-t border-line text-dim"><span>{count ? `${page * size + 1} to ${Math.min((page + 1) * size, count)} of ${count}` : 'No more records'}</span>
     <span className="flex gap-1"><Button small aria-label="Previous page" disabled={page === 0} onClick={() => onPage(page - 1)}><ChevronLeft size={16} /></Button><Button small aria-label="Next page" disabled={(page + 1) * size >= count} onClick={() => onPage(page + 1)}><ChevronRight size={16} /></Button></span></div> : null
 
-export const Thumb = ({ src, name, size = 36 }: { src?: string | null; name: string; size?: number }) => src
-  ? <img src={src} alt="" loading="lazy" style={{ width: size, height: size }} className="rounded-md object-cover bg-soft shrink-0" />
-  : <span aria-hidden style={{ width: size, height: size }} className="rounded-md bg-brand-soft text-brand grid place-items-center font-semibold shrink-0 uppercase">{name.trim().slice(0, 1)}</span>
+export const Thumb = ({ src, name, size = 36, round }: { src?: string | null; name: string; size?: number; round?: boolean }) => src
+  ? <img src={src} alt="" loading="lazy" style={{ width: size, height: size }} className={cx('object-cover bg-soft shrink-0', round ? 'rounded-full' : 'rounded-lg')} />
+  : <span aria-hidden style={{ width: size, height: size, fontSize: Math.max(12, size * 0.4) }} className={cx('grid place-items-center font-semibold shrink-0 uppercase', round ? 'rounded-full' : 'rounded-lg', HUES[[...name].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7) % HUES.length])}>{name.trim().slice(0, 1)}</span>
+const HUES = ['bg-brand-soft text-brand', 'bg-good-soft text-good', 'bg-warn-soft text-warn', 'bg-bad-soft text-bad']
 
-export interface Col { key: string; label: string; num?: boolean; render?: (r: Row) => ReactNode; sort?: string | false; total?: (rows: Row[]) => ReactNode; csv?: (r: Row) => any }
+export interface Col { key: string; label: string; num?: boolean; render?: (r: Row) => ReactNode; sort?: string | false; total?: (rows: Row[]) => ReactNode; head?: ReactNode; csv?: (r: Row) => any }
 export function Table({ cols, rows, onRow, order, asc, onSort, foot }: { cols: Col[]; rows: Row[]; onRow?: (r: Row) => void; order?: string; asc?: boolean; onSort?: (k: string) => void; foot?: boolean }) {
   return <div className="overflow-x-auto"><table className="tbl"><thead><tr>{cols.map(c => {
     const k = c.sort === false ? '' : c.sort ?? c.key
-    return <th key={c.key} scope="col" className={c.num ? 'num' : ''} aria-sort={order === k && k ? (asc ? 'ascending' : 'descending') : undefined}>{onSort && k && c.label ? <button className="hover:text-ink" onClick={() => onSort(k)}>{c.label}{order === k ? (asc ? ' ↑' : ' ↓') : ''}</button> : c.label}</th>
+    return <th key={c.key} scope="col" className={cx(c.num && 'num', c.key === '_s' && 'w-8', (c.key === '_s' || c.key === '_a') && 'no-print')} aria-sort={order === k && k ? (asc ? 'ascending' : 'descending') : undefined}>{onSort && k && c.label ? <button className="hover:text-ink" onClick={() => onSort(k)}>{t(c.label)}{order === k ? (asc ? ' ↑' : ' ↓') : ''}</button> : c.head ?? t(c.label)}</th>
   })}</tr></thead>
-    <tbody>{rows.map((r, i) => <tr key={r.id ?? i} className={onRow ? 'hover:bg-soft cursor-pointer' : ''} onClick={onRow ? e => { if (!(e.target as HTMLElement).closest('button,a,input,select')) onRow(r) } : undefined}>{cols.map((c, j) => <td key={c.key} className={c.num ? 'num' : ''}>{j === 0 && onRow ? <button className="text-left font-medium hover:underline" onClick={() => onRow(r)}>{c.render ? c.render(r) : r[c.key] ?? '-'}</button> : c.render ? c.render(r) : r[c.key] ?? '-'}</td>)}</tr>)}</tbody>
-    {foot && <tfoot><tr className="font-semibold">{cols.map((c, i) => <td key={c.key} className={cx(c.num && 'num', 'border-t border-line')}>{i === 0 ? 'Total' : c.total?.(rows)}</td>)}</tr></tfoot>}
+    <tbody>{rows.map((r, i) => <tr key={r.id ?? i} className={onRow ? 'hover:bg-soft cursor-pointer' : ''} onClick={onRow ? e => { if (!(e.target as HTMLElement).closest('button,a,input,select')) onRow(r) } : undefined}>{cols.map((c, j) => <td key={c.key} className={cx(c.num && 'num', (c.key === '_s' || c.key === '_a') && 'no-print')}>{j === (cols[0].key === '_s' ? 1 : 0) && onRow ? <button className="text-start font-medium hover:underline" onClick={() => onRow(r)}>{c.render ? c.render(r) : r[c.key] ?? '-'}</button> : c.render ? c.render(r) : r[c.key] ?? '-'}</td>)}</tr>)}</tbody>
+    {foot && <tfoot><tr className="font-semibold">{cols.map((c, i) => <td key={c.key} className={cx(c.num && 'num', 'border-t border-line')}>{i === 0 ? t('Total') : c.total?.(rows)}</td>)}</tr></tfoot>}
   </table></div>
 }

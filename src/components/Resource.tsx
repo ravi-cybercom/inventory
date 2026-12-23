@@ -1,15 +1,17 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router'
-import { Download, Pencil, Plus, Trash2 } from 'lucide-react'
+import { Download, Pencil, Plus, Printer, Trash2 } from 'lucide-react'
 import { listAll, remove, save, useAction, useList, type Filter, type ListArgs, type Row } from '../lib/api'
 import { download, toCsv } from '../lib/csv'
 import { useAuth } from '../lib/auth'
+import { t, useLang } from '../lib/i18n'
+import { cleanCustom, CustomFields, ImageField, MultiPick, type Module } from './Extra'
 import { Button, Card, Empty, ErrorBox, Field, Modal, Page, Pager, Pick, SearchBox, Select, Spinner, Table, Tabs, cx, useDebounced, useSay, type Col } from './ui'
 
 export interface FieldDef {
-  key: string; label: string; type?: 'text' | 'textarea' | 'number' | 'date' | 'time' | 'email' | 'tel' | 'switch' | 'select' | 'pick' | 'tags' | 'products'
+  key: string; label: string; type?: 'text' | 'textarea' | 'number' | 'date' | 'month' | 'time' | 'email' | 'tel' | 'switch' | 'select' | 'pick' | 'tags' | 'products' | 'many' | 'image' | 'custom'
   options?: [string, string][]; from?: string; text?: (r: Row) => string; args?: ListArgs; empty?: string
-  required?: boolean; hint?: string; wide?: boolean; show?: (v: Row, isNew: boolean) => boolean; min?: number; max?: number; step?: string; upper?: boolean; fallback?: any
+  required?: boolean; hint?: string; wide?: boolean; show?: (v: Row, isNew: boolean) => boolean; min?: number; max?: number; step?: string; upper?: boolean; fallback?: any; module?: Module
 }
 /** Changes the form's text values into what the database expects */
 export function clean(fields: FieldDef[], v: Row, isNew: boolean): Row {
@@ -18,7 +20,8 @@ export function clean(fields: FieldDef[], v: Row, isNew: boolean): Row {
     const shown = !f.show || f.show(v, isNew)
     let x = shown ? v[f.key] : null
     if (f.type === 'tags') x = (Array.isArray(x) ? x : String(x ?? '').split(',')).map((s: string) => s.trim()).filter(Boolean)
-    else if (f.type === 'products') x = x ?? []
+    else if (f.type === 'products' || f.type === 'many') x = x ?? []
+    else if (f.type === 'custom') x = cleanCustom(f.module!, x)
     else if (f.type === 'switch') x = !!x
     else { if (typeof x === 'string') x = f.upper ? x.trim().toUpperCase() : x.trim(); if (x === '' || x === undefined) x = f.fallback ?? null; if (f.type === 'number' && x !== null) x = Number(x) }
     if (!shown && !isNew && !(f.key in v)) continue
@@ -30,11 +33,13 @@ export function clean(fields: FieldDef[], v: Row, isNew: boolean): Row {
 export function FormFields({ fields, v, set, isNew }: { fields: FieldDef[]; v: Row; set: (v: Row) => void; isNew: boolean }) {
   return <div className="grid sm:grid-cols-2 gap-x-4 gap-y-3">{fields.filter(f => !f.show || f.show(v, isNew)).map(f => {
     const on = (x: any) => set({ ...v, [f.key]: x })
-    if (f.type === 'switch') return <label key={f.key} className="flex items-center gap-2 h-10 sm:mt-6 font-medium"><input type="checkbox" className="size-4 accent-[var(--brand)]" checked={!!v[f.key]} onChange={e => on(e.target.checked)} />{f.label}</label>
+    if (f.type === 'switch') return <label key={f.key} className="flex items-center gap-2 h-10 sm:mt-6 font-medium"><input type="checkbox" className="size-4 accent-[var(--brand)]" checked={!!v[f.key]} onChange={e => on(e.target.checked)} />{t(f.label)}</label>
+    if (f.type === 'custom') return <CustomFields key={f.key} module={f.module!} value={v[f.key]} onChange={on} />
     return <Field key={f.key} label={f.label} hint={f.hint} required={f.required} wide={f.wide || f.type === 'textarea'}>{id =>
-      f.type === 'textarea' ? <textarea id={id} rows={3} className="field" value={v[f.key] ?? ''} onChange={e => on(e.target.value)} />
+      f.type === 'month' ? <input id={id} type="month" className="field" value={String(v[f.key] ?? '').slice(0, 7)} onChange={e => on(e.target.value ? `${e.target.value}-01` : '')} /> : f.type === 'textarea' ? <textarea id={id} rows={3} className="field" value={v[f.key] ?? ''} onChange={e => on(e.target.value)} />
         : f.type === 'select' ? <Select id={id} value={v[f.key]} onChange={on} empty={f.empty} options={(f.options ?? []).map(([value, label]) => ({ value, label }))} />
           : f.type === 'pick' ? <Pick id={id} from={f.from!} text={f.text} args={f.args} empty={f.empty} value={v[f.key]} onChange={on} />
+            : f.type === 'image' ? <ImageField id={id} value={v[f.key]} onChange={on} /> : f.type === 'many' ? <MultiPick id={id} from={f.from!} text={f.text} args={f.args} value={v[f.key] ?? []} onChange={on} />
             : f.type === 'products' ? <MultiProducts id={id} value={v[f.key] ?? []} onChange={on} />
               : <input id={id} className="field" type={f.type === 'tags' ? 'text' : f.type ?? 'text'} min={f.min} max={f.max} step={f.type === 'number' ? f.step ?? 'any' : undefined} inputMode={f.type === 'number' ? 'decimal' : undefined}
                 value={f.type === 'tags' && Array.isArray(v[f.key]) ? v[f.key].join(', ') : v[f.key] ?? ''} onChange={e => on(e.target.value)} />}</Field>
@@ -64,7 +69,7 @@ export interface ResourceDef {
   rowActions?: (r: Row) => ReactNode; actions?: ReactNode; onRow?: (r: Row) => void; top?: ReactNode; addLabel?: string; noAdd?: boolean; empty?: string; fixed?: Row
 }
 export function Resource(d: ResourceDef) {
-  const { can } = useAuth(); const say = useSay(); const [params] = useSearchParams(); const start = params.get('q') ?? ''
+  const { can } = useAuth(); const lang = useLang(); const say = useSay(); const [params] = useSearchParams(); const start = params.get('q') ?? ''
   const [q, setQ] = useState(start), [page, setPage] = useState(0), [tab, setTab] = useState(d.tabs?.items[0][0] ?? ''), [pick, setPick] = useState<Row>({}), [range, setRange] = useState<{ f: string; t: string }>({ f: '', t: '' })
   const [sort, setSort] = useState({ k: d.order ?? 'created_at', asc: d.asc ?? !d.order }); const [edit, setEdit] = useState<Row | null>(null), [exporting, setExporting] = useState(false)
   useEffect(() => { setQ(start); setPage(0) }, [start])
@@ -82,19 +87,23 @@ export function Resource(d: ResourceDef) {
   const del = useAction(async (r: Row) => d.onDelete ? d.onDelete(r) : remove(d.table!, r.id), { done: (x) => say.ok(typeof x === 'string' && x === 'archived' ? 'It has history, so it was archived instead of deleted' : 'Deleted'), failed: say.bad })
   const hasForm = !!d.fields && manage
   const canDel = manage && d.onDelete !== false && (!!d.table || !!d.onDelete)
-  const cols: Col[] = [...d.cols, ...(d.rowActions || hasForm || canDel ? [{ key: '_a', label: '', num: true, sort: false as const, render: (r: Row) => <span className="inline-flex gap-1 items-center">{d.rowActions?.(r)}
+  const [picked, setPicked] = useState<Set<string>>(new Set()); const free = canDel ? rows.filter(r => !d.canDelete || d.canDelete(r)) : []; const chosen = free.filter(r => picked.has(r.id))
+  const delMany = useAction(async (rs: Row[]) => { let bad = 0, why = ''; for (const r of rs) try { await (d.onDelete ? d.onDelete(r) : remove(d.table!, r.id)) } catch (e) { bad++; why = (e as Error).message } return { bad, why, n: rs.length } }, { done: x => { setPicked(new Set()); x.bad ? say.bad(`${x.n - x.bad} deleted, ${x.bad} not. ${x.why}`) : say.ok(`${x.n} deleted`) }, failed: say.bad })
+  const flip = (ids: string[], on: boolean) => setPicked(o => { const n = new Set(o); ids.forEach(i => on ? n.add(i) : n.delete(i)); return n })
+  const cols: Col[] = [...(free.length ? [{ key: '_s', label: '', sort: false as const, head: <input type="checkbox" className="size-4 accent-[var(--brand)]" aria-label="Choose every row" checked={chosen.length === free.length} onChange={e => flip(free.map(r => r.id), e.target.checked)} />, render: (r: Row) => free.includes(r) ? <input type="checkbox" className="size-4 accent-[var(--brand)]" aria-label={`Choose ${r.name ?? r.title ?? r.number ?? d.single}`} checked={picked.has(r.id)} onChange={e => flip([r.id], e.target.checked)} /> : null }] : []), ...d.cols, ...(d.rowActions || hasForm || canDel ? [{ key: '_a', label: '', num: true, sort: false as const, render: (r: Row) => <span className="inline-flex gap-1 items-center">{d.rowActions?.(r)}
     {hasForm && (!d.canEdit || d.canEdit(r)) && <Button small kind="quiet" aria-label={`Edit ${r.name ?? r.title ?? r.number ?? d.single}`} onClick={() => setEdit(r)}><Pencil size={15} /></Button>}
     {canDel && (!d.canDelete || d.canDelete(r)) && <Button small kind="quiet" aria-label={`Delete ${r.name ?? r.title ?? r.number ?? d.single}`} onClick={async () => { if (await say.ask({ title: `Delete this ${d.single}?`, text: r.name ?? r.title ?? r.number ?? r.code, yes: 'Delete', danger: true })) del.mutate(r) }}><Trash2 size={15} /></Button>}</span> }] : [])]
   const exportCsv = async () => { setExporting(true); try { const data = await listAll(d.view, args); download(`${d.title.toLowerCase().replace(/\W+/g, '-')}.csv`, toCsv(data.map(r => Object.fromEntries(d.cols.map(c => [c.key, c.csv ? c.csv(r) : r[c.key]]))), d.cols)) } catch (e) { say.bad(e) } finally { setExporting(false) } }
-  return <Page title={d.title} sub={d.sub} actions={<>{d.actions}<Button onClick={exportCsv} busy={exporting}><Download size={16} />Export</Button>{hasForm && !d.noAdd && <Button kind="main" onClick={() => setEdit({ ...d.defaults })}><Plus size={16} />{d.addLabel ?? `Add ${d.single}`}</Button>}</>}>
+  return <Page title={d.title} sub={d.sub} actions={<>{d.actions}<Button onClick={exportCsv} busy={exporting}><Download size={16} />Export</Button><Button aria-label="Print this list" title="Print this list" className="px-3!" onClick={() => window.print()}><Printer size={16} /></Button>{hasForm && !d.noAdd && <Button kind="main" onClick={() => setEdit({ ...d.defaults })}><Plus size={16} />{lang === 'en' ? d.addLabel ?? `Add ${d.single}` : t('Add')}</Button>}</>}>
     {d.top}
-    <Card pad={false}>
-      {(d.search || d.tabs || d.pickers || d.dateKey) && <div className="flex flex-wrap items-center gap-2 p-3 border-b border-line">
-        {d.tabs && <Tabs value={tab} onChange={v => { setTab(v); setPage(0) }} tabs={d.tabs.items} />}<span className="mr-auto" />
+    <Card pad={false} className="print-area">
+      {(d.search || d.tabs || d.pickers || d.dateKey) && <div className="no-print flex flex-wrap items-center gap-2 p-3 border-b border-line">
+        {d.tabs && <Tabs value={tab} onChange={v => { setTab(v); setPage(0) }} tabs={d.tabs.items} />}<span className="me-auto" />
         {d.dateKey && <span className="flex items-center gap-1"><input type="date" aria-label="From date" className="field w-36" value={range.f} onChange={e => { setRange({ ...range, f: e.target.value }); setPage(0) }} /><span className="text-dim">to</span><input type="date" aria-label="To date" className="field w-36" value={range.t} onChange={e => { setRange({ ...range, t: e.target.value }); setPage(0) }} /></span>}
         {d.pickers?.map(p => p.from ? <Pick key={p.key} className="w-44!" label={p.label} from={p.from} text={p.text} args={p.args} empty={p.label} value={pick[p.key]} onChange={v => { setPick({ ...pick, [p.key]: v }); setPage(0) }} /> : <Select key={p.key} className="w-44!" label={p.label} empty={p.label} value={pick[p.key]} options={(p.options ?? []).map(([value, label]) => ({ value, label }))} onChange={v => { setPick({ ...pick, [p.key]: v }); setPage(0) }} />)}
-        {d.search && <SearchBox value={q} onChange={v => { setQ(v); setPage(0) }} placeholder={`Search ${d.title.toLowerCase()}`} />}
+        {d.search && <SearchBox value={q} onChange={v => { setQ(v); setPage(0) }} placeholder={lang === 'en' ? `Search ${d.title.toLowerCase()}` : 'Search'} />}
       </div>}
+      {chosen.length > 0 && <div className="no-print flex items-center gap-3 px-4 py-2 bg-brand-soft"><span className="me-auto font-medium">{chosen.length} chosen</span><Button small onClick={() => setPicked(new Set())}>Clear</Button><Button small kind="danger" busy={delMany.isPending} onClick={async () => { if (await say.ask({ title: `Delete ${chosen.length} ${chosen.length === 1 ? d.single : d.title.toLowerCase()}?`, text: chosen.slice(0, 5).map(r => r.name ?? r.title ?? r.number ?? r.code).filter(Boolean).join(', ') + (chosen.length > 5 ? '...' : ''), yes: 'Delete', danger: true })) delMany.mutate(chosen) }}><Trash2 size={14} />Delete</Button></div>}
       {res.isPending ? <Spinner /> : res.error ? <div className="p-4"><ErrorBox error={res.error} /></div> : rows.length === 0 ? <Empty>{s || Object.values(pick).some(Boolean) || range.f || range.t ? 'Nothing matches your search.' : d.empty ?? `No ${d.title.toLowerCase()} yet.`}</Empty>
         : <div className={cx(res.isPlaceholderData && 'opacity-60')}><Table cols={cols} rows={rows} onRow={d.onRow} order={sort.k} asc={sort.asc} onSort={k => { setSort(o => ({ k, asc: o.k === k ? !o.asc : true })); setPage(0) }} /></div>}
       {!byName && res.data && <Pager page={page} size={15} count={res.data.count} onPage={setPage} />}
