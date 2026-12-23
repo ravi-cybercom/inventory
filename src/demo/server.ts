@@ -4,11 +4,15 @@ import type { Row } from '../lib/api'
 
 /** Answers the site the way Supabase would, from a Postgres that runs inside the browser. Only used for the test shop. */
 let db: Promise<PGliteWorker> | undefined
-export const open = () => db ??= PGliteWorker.create(new Worker(new URL('./worker.ts', import.meta.url), { type: 'module', name: 'test-shop' }))
+let moved = false
+export const open = () => db ??= PGliteWorker.create(new Worker(new URL('./worker.ts', import.meta.url), { type: 'module', name: 'test-shop' })).then(d => { d.onLeaderChange(() => { moved = true }); return d })
+const pause = (ms: number) => new Promise<void>(r => setTimeout(r, ms))
+/** A tab that takes over says so before its database is open, and anything asked until then is lost without a word. So ask something small until it answers. */
+const settled = async (d: PGliteWorker) => { while (moved) { moved = false; while (!moved && !await Promise.race([d._cleanupBlob().then(() => true, () => false), pause(250).then(() => false)])); } }
 
 /** One job at a time over all tabs. The browser gives the lock back when a tab is closed, so a closed tab can never leave the others waiting.
     When the tab that held the database closes, another one takes over and the job is done again there. */
-const alone = <T,>(f: (d: PGliteWorker) => Promise<T>): Promise<T> => { const go = async () => { const d = await open(); for (let n = 0; ; n++) try { return await f(d) } catch (e: any) { if (n > 5 || !/^Leader changed/.test(e?.message)) throw e; await new Promise(r => setTimeout(r, 100)) } }; return navigator.locks ? navigator.locks.request('test-shop-work', go) as Promise<T> : go() }
+const alone = <T,>(f: (d: PGliteWorker) => Promise<T>): Promise<T> => { const go = async () => { const d = await open(); for (let n = 0; ; n++) try { await settled(d); return await f(d) } catch (e: any) { if (n > 5 || !/^Leader changed/.test(e?.message)) throw e; await pause(100) } }; return navigator.locks ? navigator.locks.request('test-shop-work', go) as Promise<T> : go() }
 
 class Fail extends Error { constructor(public status: number, public code: string, message: string) { super(message) } }
 const id = (n: string) => `"${n.replace(/"/g, '')}"`

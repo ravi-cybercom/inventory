@@ -133,7 +133,7 @@ export function Feedback({ children }: { children: ReactNode }) {
   const answer = (v: boolean) => { q?.done(v); setQ(null) }
   return <T.Provider value={api}>{children}
     {q && <Modal title={q.title} onClose={() => answer(false)} footer={<><Button onClick={() => answer(false)}>Cancel</Button><Button kind={q.danger ? 'danger' : 'main'} onClick={() => answer(true)}>{q.yes ?? 'Yes'}</Button></>}><div className="text-dim">{q.text}</div></Modal>}
-    <div aria-live="polite" className="no-print fixed z-[60] bottom-4 left-1/2 -translate-x-1/2 w-[min(92vw,28rem)] space-y-2">{msgs.map(m => <div key={m.id} role={m.bad ? 'alert' : 'status'} className={cx('flex items-start gap-2 rounded-lg px-4 py-3 shadow-lg border bg-card', m.bad ? 'text-bad' : 'text-ink')}>{m.bad ? <AlertTriangle size={18} className="shrink-0" /> : <CheckCircle2 size={18} className="shrink-0 text-good" />}<span className="me-auto">{m.t}</span><button aria-label="Dismiss" onClick={() => set(a => a.filter(x => x.id !== m.id))}><X size={16} /></button></div>)}</div>
+    <div aria-live="polite" className="no-print fixed z-[60] top-[max(.75rem,env(safe-area-inset-top))] sm:top-auto sm:bottom-4 left-1/2 -translate-x-1/2 w-[min(92vw,28rem)] space-y-2">{msgs.map(m => <div key={m.id} role={m.bad ? 'alert' : 'status'} className={cx('flex items-start gap-2 rounded-lg px-4 py-3 shadow-lg border bg-card', m.bad ? 'text-bad' : 'text-ink')}>{m.bad ? <AlertTriangle size={18} className="shrink-0" /> : <CheckCircle2 size={18} className="shrink-0 text-good" />}<span className="me-auto">{m.t}</span><button aria-label="Dismiss" onClick={() => set(a => a.filter(x => x.id !== m.id))}><X size={16} /></button></div>)}</div>
   </T.Provider>
 }
 

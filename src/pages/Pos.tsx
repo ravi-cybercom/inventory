@@ -130,7 +130,7 @@ export function EditLine({ line, full, onClose, onSave, onRemove }: { line: Cart
 }
 
 export function ScanPage() {
-  const video = useRef<HTMLVideoElement>(null); const nav = useNavigate(); const [bad, setBad] = useState(''), [code, setCode] = useState('')
+  const video = useRef<HTMLVideoElement>(null); const nav = useNavigate(), say = useSay(); const [bad, setBad] = useState(''), [code, setCode] = useState('')
   useEffect(() => {
     let stop = false, stream: MediaStream | undefined, timer = 0
     const D = (window as any).BarcodeDetector
@@ -144,5 +144,5 @@ export function ScanPage() {
     return () => { stop = true; clearTimeout(timer); stream?.getTracks().forEach(t => t.stop()) }
   }, [nav])
   return <div className="p-4 max-w-xl mx-auto space-y-4"><h1 className="text-xl font-semibold">Scan a barcode</h1>{bad ? <p className="card p-4 text-dim">{bad}</p> : <video ref={video} muted playsInline className="w-full rounded-xl bg-black aspect-video" />}
-    <form className="flex gap-2" onSubmit={e => { e.preventDefault(); if (code.trim()) nav(`/pos?scan=${encodeURIComponent(code.trim())}`) }}><input aria-label="Barcode" className="field" placeholder="Type a barcode or SKU" value={code} onChange={e => setCode(e.target.value)} /><Button kind="main" type="submit">Add</Button></form><Button onClick={() => nav('/pos')}>Back to sales screen</Button></div>
+    <form className="flex gap-2" onSubmit={e => { e.preventDefault(); if (code.trim()) nav(`/pos?scan=${encodeURIComponent(code.trim())}`); else say.bad('Type a barcode or SKU first.') }}><input aria-label="Barcode" className="field" placeholder="Type a barcode or SKU" value={code} onChange={e => setCode(e.target.value)} /><Button kind="main" type="submit">Add</Button></form><Button onClick={() => nav('/pos')}>Back to sales screen</Button></div>
 }

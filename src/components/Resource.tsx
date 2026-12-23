@@ -28,7 +28,7 @@ export function clean(fields: FieldDef[], v: Row, isNew: boolean): Row {
     else if (f.type === 'switch') x = !!x
     else { if (typeof x === 'string') x = f.upper ? x.trim().toUpperCase() : x.trim(); if (x === '' || x === undefined) x = f.fallback ?? null; if (f.type === 'number' && x !== null) x = Number(x) }
     if (!shown && !isNew && !(f.key in v)) continue
-    if (shown && f.required && (x === null || (Array.isArray(x) && !x.length))) throw new Error(`Please fill in ${f.label.toLowerCase()}.`)
+    if (shown && f.required && (x === null || (Array.isArray(x) && !x.length))) throw new Error(`Please fill in: ${f.label}.`)
     o[f.key] = x
   }
   return o
