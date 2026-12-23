@@ -10,7 +10,7 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "test": "bash scripts/test-app.sh",
-    "test:demo": "DEMO=1 vitest run src/test/app.test.tsx",
+    "test:demo": "DEMO=1 vitest run src/test/app.test.tsx src/test/uploads.test.ts",
     "test:db": "bash scripts/test-db.sh",
     "test:e2e": "playwright test"
   },

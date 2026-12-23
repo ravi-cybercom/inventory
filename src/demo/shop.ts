@@ -27,5 +27,7 @@ export async function fill(db: Db) {
 export async function ready(db: Db) {
   const r = await db.query<{ v: string | null }>("select obj_description('public'::regnamespace) v")
   if (r.rows[0]?.v !== VERSION) await wipe(db).then(() => fill(db))
+  // Not part of VERSION, so a test shop that is already filled gets this without starting again
+  await db.exec('grant usage on schema storage to anon, authenticated; grant select on storage.objects to anon; grant select, insert, update, delete on storage.objects to authenticated')
 }
 export async function wipe(db: Db) { await db.exec('rollback; reset role; drop schema if exists public, app, auth, storage cascade; create schema public; grant usage on schema public to public;') }

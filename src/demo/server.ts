@@ -102,7 +102,7 @@ export async function answer(input: RequestInfo | URL, init?: RequestInit): Prom
 
 const text = (f: Blob) => new Promise<string>((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result)); r.onerror = () => no(new Error('The file could not be read.')); r.readAsDataURL(f) })
 /** Pictures are made smaller, because the browser keeps them itself */
-async function small(f: Blob) { if (!f.type.startsWith('image/')) return text(f); const b = await createImageBitmap(f).catch(() => null); if (!b) return text(f); const k = Math.min(1, 900 / Math.max(b.width, b.height)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(b.width * k)); c.height = Math.max(1, Math.round(b.height * k)); const g = c.getContext('2d')!; g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(b, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', 0.82) }
+async function small(f: Blob) { if (!f.type.startsWith('image/')) return text(f); const b = await (async () => createImageBitmap(f))().catch(() => null); if (!b) return text(f); const k = Math.min(1, 900 / Math.max(b.width, b.height)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(b.width * k)); c.height = Math.max(1, Math.round(b.height * k)); const g = c.getContext('2d')!; g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(b, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', 0.82) }
 export const store = {
   async put(bucket: string, path: string, f: Blob, token: string) {
     const lim = (await root('select file_size_limit l, allowed_mime_types m, public p from storage.buckets where id = $1', [bucket]))[0]
