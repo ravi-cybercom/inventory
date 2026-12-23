@@ -13,7 +13,7 @@ begin
   select id into cash from public.accounts where name='Cash'; select id into bank from public.accounts where name='Bank'; select id into upi from public.accounts where name='UPI'; select id into card from public.accounts where name='Card';
   select id into g5 from public.taxes where rate=5; select id into g18 from public.taxes where rate=18; select id into pc from public.units where name='Piece'; select id into kg from public.units where name='Kilogram';
   update public.profiles set store_id = (select id from public.stores order by created_at limit 1) where id = adm;
-  perform public.set_opening_balance(bank, 250000); perform public.set_opening_balance(cash, 15000);
+  perform public.set_opening_balance(bank, 600000); perform public.set_opening_balance(cash, 15000);
   for r in select * from (values
     ('Audio','Headphones','Sonora','Wireless headset',1450,2499,18,24),('Audio','Speakers','Sonora','Pocket speaker',900,1699,18,30),('Audio','Headphones','Tuneo','Wired earphones',180,399,18,80),
     ('Computers','Keyboards','Keyline','Slim keyboard',750,1299,18,26),('Computers','Mice','Keyline','Quiet mouse',320,649,18,45),('Computers','Storage','Datakey','USB drive 64 GB',290,549,18,60),('Computers','Monitors','Viewa','Monitor 24 inch',7900,10999,18,9),
@@ -25,7 +25,7 @@ begin
     select id into c from public.categories where name = r.cat and parent_id is null; if c is null then insert into public.categories(name) values (r.cat) returning id into c; end if;
     select id into sc from public.categories where name = r.sub and parent_id = c; if sc is null then insert into public.categories(name, parent_id) values (r.sub, c) returning id into sc; end if;
     select id into b from public.brands where name = r.brand; if b is null then insert into public.brands(name) values (r.brand) returning id into b; end if;
-    pid := public.save_product(jsonb_build_object('name', r.name, 'category_id', sc, 'brand_id', b, 'unit_id', case when r.sub = 'Staples' then kg else pc end, 'tax_id', case when r.tax = 5 then g5 else g18 end, 'tax_inclusive', r.cat = 'Grocery', 'cost_price', r.cost, 'sell_price', r.price, 'min_qty', greatest(5, r.stock / 6), 'opening_stock', r.stock, 'warehouse_id', wh, 'tags', jsonb_build_array(lower(r.cat)), 'expiry_date', case when r.cat = 'Grocery' then (current_date + 40 + (r.stock % 50) * 5)::text end, 'description', r.name || ' by ' || r.brand || '.'));
+    pid := public.save_product(jsonb_build_object('name', r.name, 'category_id', sc, 'brand_id', b, 'unit_id', case when r.sub = 'Staples' then kg else pc end, 'tax_id', case when r.tax = 5 then g5 else g18 end, 'tax_inclusive', r.cat = 'Grocery', 'cost_price', r.cost, 'sell_price', r.price, 'min_qty', greatest(5, r.stock / 6), 'opening_stock', case when r.name in ('Rain jacket', 'Monitor 24 inch', 'Toor dal') then r.stock else r.stock * 4 end, 'warehouse_id', wh, 'tags', jsonb_build_array(lower(r.cat)), 'expiry_date', case when r.cat = 'Grocery' then (current_date + 40 + (r.stock % 50) * 5)::text end, 'description', r.name || ' by ' || r.brand || '.'));
     ids := ids || pid;
   end loop;
   for r in select * from (values ('Anil Deshmukh','9000000011','Surat','Retail'),('Bhavna Trivedi','9000000012','Vadodara','VIP'),('Chetan Rao','9000000013','Surat','Retail'),('Divya Nair','9000000014','Ahmedabad','Wholesale'),('Eshan Kulkarni','9000000015','Pune','Retail'),('Farida Shaikh','9000000016','Mumbai','VIP')) v(n,p,c,g) loop
@@ -33,7 +33,7 @@ begin
   for r in select * from (values ('Brightway Traders','Mr Gupta','9000000021','Mumbai'),('Lakeside Wholesale','Ms Iyer','9000000022','Ahmedabad'),('Summit Supplies','Mr Das','9000000023','Surat')) v(n,cn,p,c) loop
     insert into public.suppliers(name, contact_name, phone, city) values (r.n, r.cn, r.p, r.c) returning id into one; sup := sup || one; end loop;
   for i in 1..9 loop
-    its := '[]'; for k in 1..3 loop select id, cost_price into r from public.products where id = ids[1 + ((i * 3 + k * 5) % 20)]; its := its || jsonb_build_array(jsonb_build_object('product_id', r.id, 'qty', 10 + (i * k) % 15, 'unit_cost', r.cost_price)); end loop;
+    its := '[]'; for k in 1..3 loop select id, cost_price into r from public.products where id = ids[1 + ((i * 3 + k * 5) % 20)]; its := its || jsonb_build_array(jsonb_build_object('product_id', r.id, 'qty', 5 + (i * k) % 8, 'unit_cost', r.cost_price)); end loop;
     pid := public.save_purchase(jsonb_build_object('supplier_id', sup[1 + i % 3], 'warehouse_id', wh, 'items', its, 'status', case when i = 9 then 'sent' when i = 8 then 'approved' else 'received' end, 'order_date', current_date - (100 - i * 10), 'expected_date', case when i > 7 then current_date + 5 end, 'supplier_ref', 'BILL-' || (400 + i)));
     if i <= 7 and i <> 6 then perform public.add_payment(jsonb_build_object('purchase_id', pid, 'account_id', bank, 'settle', true)); end if;
   end loop;
@@ -43,8 +43,8 @@ begin
   update public.journal_entries j set entry_date = b.received_date from public.purchases b where j.ref_type = 'purchase' and j.ref_id = b.id;
   update public.products set warranty_id = (select id from public.warranties where name = '1 year') where id = any(ids[1:7]); update public.products set warranty_id = (select id from public.warranties where name = '6 months') where id = ids[8];
   insert into public.stores(name, phone, address, warehouse_id) values ('Market Road branch', '9000000041', '14 Market Road', wh2);
-  for i in 0..150 loop
-    d := current_date - ((150 - i) * 1.2)::int; its := '[]'; n := 1 + floor(random() * 3)::int;
+  for i in 0..380 loop
+    d := current_date - ((380 - i) * 0.47)::int; its := '[]'; n := 1 + floor(random() * 3)::int;
     for k in 1..n loop
       select p.id, l.qty into r from public.products p join public.stock_levels l on l.product_id = p.id and l.warehouse_id = wh where p.id = ids[1 + floor(random() * 20)::int];
       if r.qty > 4 and not its @> jsonb_build_array(jsonb_build_object('product_id', r.id)) then its := its || jsonb_build_array(jsonb_build_object('product_id', r.id, 'qty', 1 + floor(random() * 2)::int)); end if;

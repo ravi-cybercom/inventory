@@ -6,13 +6,14 @@ import { useAuth } from '../lib/auth'
 import { addDays, date, money, qty, shortMoney, today } from '../lib/format'
 import { Badge, Card, Empty, ErrorBox, LinkButton, Page, Select, Spinner, Table, Thumb, cx } from '../components/ui'
 import { Bars, Columns } from '../components/Charts'
+import { t } from '../lib/i18n'
 
 export const PERIODS = [['1', 'Today'], ['7', 'Last 7 days'], ['30', 'Last 30 days'], ['90', 'Last 3 months'], ['365', 'Last 12 months']]
 const change = (a: any, b: any) => { const x = Number(a) || 0, y = Number(b) || 0; return y ? ((x - y) / Math.abs(y)) * 100 : null }
 const TINT = { blue: 'bg-brand-soft text-brand', green: 'bg-good-soft text-good', orange: 'bg-warn-soft text-warn', red: 'bg-bad-soft text-bad' }
 export function Kpi({ label, value, was, now, icon: I, upIsBad, note, tint = 'blue', than = 'the period before' }: { tint?: 'blue' | 'green' | 'orange' | 'red'; than?: string; label: string; value: string; was?: any; now?: any; icon: any; upIsBad?: boolean; note?: string }) {
   const c = was === undefined ? null : change(now, was), good = c !== null && (upIsBad ? c <= 0 : c >= 0)
-  return <div className="card p-4 flex gap-3"><span className={cx('size-12 rounded-2xl grid place-items-center shrink-0', TINT[tint])}><I size={21} /></span><div className="min-w-0"><p className="text-dim">{label}</p><p className="text-xl font-semibold truncate" title={value}>{value}</p>{c !== null ? <p className={cx('text-xs flex items-center gap-1 mt-0.5', good ? 'text-good' : 'text-bad')}>{c >= 0 ? <ArrowUpRight size={13} /> : <ArrowDownRight size={13} />}{Math.abs(c).toFixed(1)}% <span className="text-dim">vs {than}</span></p> : <p className="text-xs text-dim mt-0.5">{note ?? ' '}</p>}</div></div>
+  return <div className="card p-4 flex gap-3"><span className={cx('size-12 rounded-2xl grid place-items-center shrink-0', TINT[tint])}><I size={21} /></span><div className="min-w-0"><p className="text-dim">{t(label)}</p><p className="text-xl font-semibold truncate" title={value}>{value}</p>{c !== null ? <p className={cx('text-xs flex items-center gap-1 mt-0.5', good ? 'text-good' : 'text-bad')}>{c >= 0 ? <ArrowUpRight size={13} /> : <ArrowDownRight size={13} />}{Math.abs(c).toFixed(1)}% <span className="text-dim">vs {than}</span></p> : <p className="text-xs text-dim mt-0.5">{note ?? ' '}</p>}</div></div>
 }
 const monthLabel = (r: Row) => new Intl.DateTimeFormat('en', { month: 'short', timeZone: 'UTC' }).format(new Date(r.month + '-01T00:00:00Z'))
 const SP = [{ key: 'sales', label: 'Sales', color: 'var(--s1)' }, { key: 'purchases', label: 'Purchases', color: 'var(--s2)' }]

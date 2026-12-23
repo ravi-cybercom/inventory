@@ -14,7 +14,7 @@ vi.spyOn(console, 'error').mockImplementation((...a) => { const m = a.map(String
 window.scrollTo = () => {}; window.print = () => {}
 ;(globalThis as any).WebSocket = class { readyState = 0; close() {} send() {} addEventListener() {} removeEventListener() {} }
 const settle = async () => { await waitFor(() => { expect(qc.isFetching()).toBe(0); expect(screen.queryAllByText('Loading').length).toBe(0) }, { timeout: 8000 }); await new Promise(r => setTimeout(r, 40)); await waitFor(() => expect(qc.isFetching()).toBe(0), { timeout: 8000 }) }
-const go = async (p: string) => { location.hash = `#${p}`; window.dispatchEvent(new HashChangeEvent('hashchange')); await new Promise(r => setTimeout(r, 60)); await settle() }
+const go = async (p: string) => { location.hash = `#${p}`; window.dispatchEvent(new HashChangeEvent('hashchange')); await new Promise(r => setTimeout(r, 60)); if (p !== '/') await waitFor(() => expect(document.documentElement.dataset.path).toBe(p.split('?')[0]), { timeout: 8000 }); await settle() }
 const start = () => { cleanup(); qc = makeClient(); render(<Providers qc={qc}><App /></Providers>) }
 const user = userEvent.setup()
 const id = async (v: string, f: any = []) => (await list(v, { size: 1, filters: f, order: 'created_at', asc: false })).rows[0]?.id

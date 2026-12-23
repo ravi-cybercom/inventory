@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { cx } from './ui'
+import { t } from '../lib/i18n'
 
 export interface Series { key: string; label: string; color: string }
 const nice = (m: number) => { if (m <= 0) return 1; const p = 10 ** Math.floor(Math.log10(m)); return [1, 2, 2.5, 5, 10].map(x => x * p).find(x => x >= m)! }
@@ -11,8 +12,8 @@ export function Columns({ data, series, x, format, full, label, height = 240 }: 
   const step = (W - L) / Math.max(data.length, 1), bw = Math.min(20, (step * 0.64 - 2 * (series.length - 1)) / series.length), y = (v: number) => T + (H - T - B) * (1 - Math.max(v, 0) / max)
   const col = (px: number, v: number) => { const top = y(v), h = H - B - top, r = Math.min(4, h, bw / 2); return h <= 0 ? '' : `M${px},${H - B}V${top + r}Q${px},${top} ${px + r},${top}H${px + bw - r}Q${px + bw},${top} ${px + bw},${top + r}V${H - B}Z` }
   return <figure>
-    {series.length > 1 && <figcaption className="flex gap-4 mb-2 text-dim">{series.map(s => <span key={s.key} className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-sm" style={{ background: s.color }} />{s.label}</span>)}</figcaption>}
-    <div className="relative">
+    {series.length > 1 && <figcaption className="flex gap-4 mb-2 text-dim">{series.map(s => <span key={s.key} className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-sm" style={{ background: s.color }} />{t(s.label)}</span>)}</figcaption>}
+    <div className="overflow-x-auto"><div className="relative min-w-[540px]">
       <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label={label} onMouseLeave={() => setOn(null)}>
         {[0, 0.25, 0.5, 0.75, 1].map(f => <g key={f}><line x1={L} x2={W} y1={y(max * f)} y2={y(max * f)} stroke="var(--line)" /><text x={L - 8} y={y(max * f) + 4} textAnchor="end" fontSize="11" fill="var(--dim)">{format(max * f)}</text></g>)}
         {data.map((r, i) => { const w = series.length * bw + (series.length - 1) * 2, x0 = L + step * i + (step - w) / 2
@@ -23,8 +24,8 @@ export function Columns({ data, series, x, format, full, label, height = 240 }: 
       </svg>
       {on !== null && data[on] && <div className="pointer-events-none absolute top-1 card shadow-lg px-3 py-2 z-10 whitespace-nowrap" style={{ left: `${((L + step * (on + 0.5)) / W) * 100}%`, transform: on > data.length / 2 ? 'translateX(-105%)' : 'translateX(5%)' }}>
         <p className="font-semibold mb-1">{x(data[on])}</p>{series.map(s => <p key={s.key} className="flex items-center gap-1.5"><span className="size-2 rounded-sm" style={{ background: s.color }} /><span className="text-dim">{s.label}</span><span className="ms-auto ps-3 tabular-nums">{full(Number(data[on][s.key]) || 0)}</span></p>)}</div>}
-    </div>
-    <details className="no-print mt-1 text-dim"><summary>Show as a table</summary><div className="overflow-x-auto"><table className="tbl mt-1"><thead><tr><th>Period</th>{series.map(s => <th key={s.key} className="num">{s.label}</th>)}</tr></thead><tbody>{data.map((r, i) => <tr key={i}><td>{x(r)}</td>{series.map(s => <td key={s.key} className="num">{full(Number(r[s.key]) || 0)}</td>)}</tr>)}</tbody></table></div></details>
+    </div></div>
+    <details className="no-print mt-1 text-dim"><summary>{t('Show as a table')}</summary><div className="overflow-x-auto"><table className="tbl mt-1"><thead><tr><th>Period</th>{series.map(s => <th key={s.key} className="num">{s.label}</th>)}</tr></thead><tbody>{data.map((r, i) => <tr key={i}><td>{x(r)}</td>{series.map(s => <td key={s.key} className="num">{full(Number(r[s.key]) || 0)}</td>)}</tr>)}</tbody></table></div></details>
   </figure>
 }
 /** Ranked bars: one colour, the value written at the end */

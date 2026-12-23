@@ -232,6 +232,13 @@ Number of sales|बिक्री की संख्या|عدد المبيع
 Profit on goods|माल पर लाभ|ربح البضاعة|Beneficio|Marge sur produits|Warengewinn
 Customers owe you|ग्राहकों पर बकाया|مستحق على العملاء|Te deben|Les clients vous doivent|Kunden schulden Ihnen
 You owe suppliers|आपूर्तिकर्ताओं को देना है|مستحق للموردين|Debes a proveedores|Vous devez|Sie schulden Lieferanten
+Accounts|खाते|الحسابات|Cuentas|Comptes|Konten
+View all|सभी देखें|عرض الكل|Ver todo|Tout voir|Alle ansehen
+Show as a table|तालिका में देखें|عرض كجدول|Ver como tabla|Voir en tableau|Als Tabelle
+Total balance|कुल शेष|إجمالي الرصيد|Saldo total|Solde total|Gesamtsaldo
+Items sold|बिकी वस्तुएँ|الأصناف المباعة|Artículos vendidos|Articles vendus|Verkaufte Artikel
+Sales today|आज की बिक्री|مبيعات اليوم|Ventas de hoy|Ventes du jour|Verkäufe heute
+Orders today|आज के ऑर्डर|طلبات اليوم|Pedidos de hoy|Commandes du jour|Bestellungen heute
 Walk-in customer|सामान्य ग्राहक|عميل عابر|Cliente sin registrar|Client de passage|Laufkunde
 Shop|दुकान|المتجر|Tienda|Boutique|Shop
 Add to cart|कार्ट में डालें|أضف إلى السلة|Añadir al carrito|Ajouter au panier|In den Warenkorb
