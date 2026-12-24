@@ -16,7 +16,8 @@ export const qty = (v: any) => new Intl.NumberFormat(locale, { maximumFractionDi
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
 export const DATE_SHAPES = ['D MMM YYYY', 'DD/MM/YYYY', 'MM/DD/YYYY', 'YYYY-MM-DD', 'D MMMM YYYY']
 export const shapeDate = (iso: string, as = shape) => { const [y, m, d] = iso.slice(0, 10).split('-'); return as === 'DD/MM/YYYY' ? `${d}/${m}/${y}` : as === 'MM/DD/YYYY' ? `${m}/${d}/${y}` : as === 'YYYY-MM-DD' ? `${y}-${m}-${d}` : `${Number(d)} ${(as === 'D MMMM YYYY' ? MONTHS : MON)[Number(m) - 1]} ${y}` }
-export const date = (v?: string | null) => v ? shapeDate(v) : '-'
+/** A day as it is, or the day in the shop's time zone when an exact moment is given */
+export const date = (v?: string | null) => v ? shapeDate(v.length > 10 ? dayOf(v) : v) : '-'
 export const time = (v?: string | null) => v ? new Intl.DateTimeFormat(h24 ? 'en-GB' : 'en-US', { hour: h24 ? '2-digit' : 'numeric', minute: '2-digit', timeZone: tz, ...(h24 ? { hourCycle: 'h23' as const } : {}) }).format(new Date(v)) : '-'
 export const dayOf = (v: string) => new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(v))
 export const stamp = (v?: string | null) => v ? `${shapeDate(dayOf(v))}, ${time(v)}` : '-'

@@ -578,4 +578,24 @@ The last 14 days|पिछले 14 दिन|آخر 14 يومًا|Los últimos 
 Net sales|शुद्ध बिक्री|صافي المبيعات|Ventas netas|Ventes nettes|Nettoumsatz
 Net sales by day|दिन के अनुसार शुद्ध बिक्री|صافي المبيعات حسب اليوم|Ventas netas por día|Ventes nettes par jour|Nettoumsatz je Tag
 My own words|मेरे अपने शब्द|كلماتي الخاصة|Mis propias palabras|Mes propres mots|Eigene Worte
+Menu access|मेनू की अनुमति|صلاحية القوائم|Acceso a menús|Accès aux menus|Menüzugriff
+By role|भूमिका के अनुसार|حسب الدور|Por rol|Par rôle|Nach Rolle
+By person|व्यक्ति के अनुसार|حسب الشخص|Por persona|Par personne|Nach Person
+Menus|मेनू|القوائم|Menús|Menus|Menüs
+menus on|मेनू चालू|قوائم مفعلة|menús activos|menus actifs|Menüs an
+Show all|सभी दिखाएं|إظهار الكل|Mostrar todo|Tout afficher|Alle zeigen
+Hide all|सभी छिपाएं|إخفاء الكل|Ocultar todo|Tout masquer|Alle ausblenden
+Save menus|मेनू सहेजें|حفظ القوائم|Guardar menús|Enregistrer les menus|Menüs speichern
+Same as the role|भूमिका जैसा|مثل الدور|Igual que el rol|Comme le rôle|Wie die Rolle
+Copy from another role|दूसरी भूमिका से कॉपी करें|نسخ من دور آخر|Copiar de otro rol|Copier d'un autre rôle|Von anderer Rolle kopieren
+Find a menu|मेनू खोजें|ابحث عن قائمة|Buscar un menú|Chercher un menu|Menü suchen
+Everyone with this role gets these menus.|इस भूमिका वाले सभी लोगों को ये मेनू मिलते हैं।|كل من لديه هذا الدور يحصل على هذه القوائم.|Todos con este rol reciben estos menús.|Toutes les personnes ayant ce rôle ont ces menus.|Alle mit dieser Rolle bekommen diese Menüs.
+Changes here are for this person only.|यहां के बदलाव केवल इस व्यक्ति के लिए हैं।|التغييرات هنا لهذا الشخص فقط.|Los cambios aquí son solo para esta persona.|Les changements ici ne concernent que cette personne.|Änderungen hier gelten nur für diese Person.
+Admins only|केवल एडमिन|للمديرين فقط|Solo administradores|Administrateurs seulement|Nur Admins
+Off in Settings|सेटिंग में बंद|معطل في الإعدادات|Desactivado en Ajustes|Désactivé dans les réglages|In Einstellungen aus
+You have changes that are not saved.|आपके बदलाव सहेजे नहीं गए हैं।|لديك تغييرات غير محفوظة.|Tienes cambios sin guardar.|Vous avez des changements non enregistrés.|Du hast ungespeicherte Änderungen.
+Undo|वापस लें|تراجع|Deshacer|Annuler|Rückgängig
+Track order|ऑर्डर देखें|تتبع الطلب|Seguir pedido|Suivre la commande|Bestellung verfolgen
+Order number|ऑर्डर नंबर|رقم الطلب|Número de pedido|Numéro de commande|Bestellnummer
+Show my order|मेरा ऑर्डर दिखाएं|اعرض طلبي|Ver mi pedido|Voir ma commande|Meine Bestellung zeigen
 `

@@ -90,7 +90,7 @@ begin
     end loop;
   end loop;
   -- who is in today
-  insert into public.attendance(employee_id, day, status, check_in) select id, app.today(), case when code = 'EMP-003' then 'late' else 'present' end, greatest(app.today()::timestamptz, least(now() - interval '20 minutes', (app.today() + case when code = 'EMP-003' then time '10:25' else time '09:05' end) at time zone 'Asia/Kolkata')) from public.employees where code in ('EMP-002', 'EMP-003');
+  insert into public.attendance(employee_id, day, status, check_in) select id, app.today(), case when code = 'EMP-003' then 'late' else 'present' end, greatest(app.today()::timestamp at time zone 'Asia/Kolkata', least(now() - interval '20 minutes', (app.today() + case when code = 'EMP-003' then time '10:25' else time '09:05' end) at time zone 'Asia/Kolkata')) from public.employees where code in ('EMP-002', 'EMP-003');
   insert into public.holidays(name, from_date, to_date) values ('Republic Day', make_date(extract(year from app.today())::int + 1, 1, 26), make_date(extract(year from app.today())::int + 1, 1, 26));
   insert into public.faqs(question, answer) values ('Do you deliver?','Yes, within the city.'), ('Can I return something?','Yes, within 7 days with the bill.');
   insert into public.cms_pages(title, slug, status, body) values ('About us','about-us','published','We are a small shop that sells a bit of everything.');

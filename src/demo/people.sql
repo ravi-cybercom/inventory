@@ -6,11 +6,13 @@ begin
     ('00000000-0000-4000-a000-000000000002','Manoj Manager','manager@example.com','Manager'), ('00000000-0000-4000-a000-000000000003','Kavya Cashier','cashier@example.com','Cashier'),
     ('00000000-0000-4000-a000-000000000004','Suresh Store','stock@example.com','Store keeper'), ('00000000-0000-4000-a000-000000000005','Anita Accounts','accounts@example.com','Accountant'),
     ('00000000-0000-4000-a000-000000000006','Harish HR','hr@example.com','HR'), ('00000000-0000-4000-a000-000000000007','Dinesh Delivery','delivery@example.com','Delivery staff'),
-    ('00000000-0000-4000-a000-000000000008','Neel New','new@example.com',null)) v(id, name, email, role)
+    ('00000000-0000-4000-a000-000000000008','Neel New','new@example.com',null), ('00000000-0000-4000-a000-000000000009','Sunita Super','superadmin@example.com','Super admin')) v(id, name, email, role)
   loop
     insert into auth.users(id, email, encrypted_password, raw_user_meta_data) values (r.id::uuid, r.email, 'demo1234', jsonb_build_object('full_name', r.name));
     if r.role is not null then update public.profiles set status = 'active', role_id = (select id from public.roles where name = r.role), store_id = s, phone = '90000001' || right(r.id, 2) where id = r.id::uuid; end if;
   end loop;
+  -- the first person became the super admin; now that there is another one, Asha is an ordinary admin
+  update public.profiles set role_id = (select id from public.roles where name = 'Admin') where id = adm;
   -- staff records tied to the sign-ins, so clocking in, leave and payslips work for them
   update public.employees set user_id = '00000000-0000-4000-a000-000000000002' where code = 'EMP-002'; update public.employees set user_id = '00000000-0000-4000-a000-000000000003' where code = 'EMP-003';
   insert into public.employees(code, name, salary, join_date, department_id, designation_id, shift_id, user_id) select 'EMP-00' || v.n, v.name, v.pay, app.today() - 100 * v.n, (select id from public.departments where name = 'Stores'), (select id from public.designations where name = 'Store keeper'), (select id from public.shifts limit 1), v.u::uuid from (values (4,'Suresh Store',8500,'00000000-0000-4000-a000-000000000004'), (5,'Dinesh Delivery',8000,'00000000-0000-4000-a000-000000000007')) v(n, name, pay, u);

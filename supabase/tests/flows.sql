@@ -38,8 +38,8 @@ select t.login(t.g('admin'));
 select public.set_user(t.g('cashier'), (select id from public.roles where name='Cashier'), 'active', (select id from public.stores limit 1));
 select public.set_user(t.g('rider'), (select id from public.roles where name='Delivery staff'), 'active', null);
 select public.set_user(t.g('manager'), (select id from public.roles where name='Manager'), 'active', null);
-select t.fails(format('select public.set_user(%L, null, ''blocked'')', t.g('admin')), 'at least one active admin', 'the last admin cannot be removed');
-select t.fails($$update public.roles set active = false where name = 'Admin'$$, 'at least one active admin', 'the admin role cannot be switched off');
+select t.fails(format('select public.set_user(%L, null, ''blocked'')', t.g('admin')), 'at least one active super admin', 'the last admin cannot be removed');
+select t.fails($$update public.roles set active = false where is_super$$, 'always has full access', 'the super admin role cannot be switched off');
 
 -- products
 select t.s('wh', id) from public.warehouses; select t.s('cash', id) from public.accounts where name='Cash'; select t.s('bank', id) from public.accounts where name='Bank';
