@@ -32,6 +32,12 @@ begin
     insert into public.customers(name, phone, city, customer_group, address) values (r.n, r.p, r.c, r.g, r.c) returning id into one; cust := cust || one; end loop;
   for r in select * from (values ('Brightway Traders','Mr Gupta','9000000021','Mumbai'),('Lakeside Wholesale','Ms Iyer','9000000022','Ahmedabad'),('Summit Supplies','Mr Das','9000000023','Surat')) v(n,cn,p,c) loop
     insert into public.suppliers(name, contact_name, phone, city) values (r.n, r.cn, r.p, r.c) returning id into one; sup := sup || one; end loop;
+  -- GST: the shop is in Gujarat, two customers are in Maharashtra, and one buys for a business
+  update public.settings set tax_number = coalesce(tax_number, '24AAAAA0000A1Z5') where id = 1;
+  update public.customers set state_code = case when city in ('Pune', 'Mumbai') then '27' else '24' end where id = any(cust); update public.customers set tax_number = '24BBBBB1111B1Z4' where id = cust[4];
+  update public.products p set hsn_code = v.h from (values ('Headphones','8518'),('Speakers','8518'),('Keyboards','8471'),('Mice','8471'),('Storage','8523'),('Monitors','8528'),('Chargers','8504'),('Cables','8544'),('Cases','3926'),('Shirts','6205'),('T-shirts','6109'),('Jackets','6201'),('Snacks','2008'),('Drinks','0902'),('Kitchen','7323'),('Lighting','8539')) v(s, h) join public.categories x on x.name = v.s and x.parent_id is not null where p.category_id = x.id;
+  update public.products set hsn_code = case name when 'Basmati rice' then '1006' else '0713' end where name in ('Basmati rice', 'Toor dal');
+  update public.products set wholesale_price = round(sell_price * 0.9), vip_price = round(sell_price * 0.95) where name in ('Cotton shirt blue', 'Plain T-shirt white', 'Basmati rice', 'Toor dal');
   for i in 1..9 loop
     its := '[]'; for k in 1..3 loop select id, cost_price into r from public.products where id = ids[1 + ((i * 3 + k * 5) % 20)]; its := its || jsonb_build_array(jsonb_build_object('product_id', r.id, 'qty', 5 + (i * k) % 8, 'unit_cost', r.cost_price)); end loop;
     pid := public.save_purchase(jsonb_build_object('supplier_id', sup[1 + i % 3], 'warehouse_id', wh, 'items', its, 'status', case when i = 9 then 'sent' when i = 8 then 'approved' else 'received' end, 'order_date', app.today() - (100 - i * 10), 'expected_date', case when i > 7 then app.today() + 5 end, 'supplier_ref', 'BILL-' || (400 + i)));
@@ -151,6 +157,23 @@ begin
   insert into public.delete_requests(name, email, reason) values ('Former helper', 'former@example.com', 'I no longer work here.');
   insert into public.calendar_events(title, starts_on, ends_on, colour, note, created_by) values ('Festive sale', app.today() + 6, app.today() + 9, 'red', 'Discounts are set up. Put the price cards out the evening before.', adm), ('Team lunch', app.today() - 2, app.today() - 2, 'green', null, adm);
   insert into public.product_views(product_id, day, n) select id, app.today() - g, 2 from public.v_products p, generate_series(0, 6) g where p.name in ('Linen kurta', 'Banana chips', 'Masala makhana') and not p.is_heading and p.status = 'active';
+  -- combo packs, batches, a stock count, the cash drawer and people waiting for a product
+  select id into sc from public.categories where name = 'Chargers' and parent_id is not null;
+  pid := public.save_product(jsonb_build_object('name', 'Phone starter pack', 'category_id', sc, 'unit_id', pc, 'tax_id', g18, 'sell_price', 1249, 'hsn_code', '8504', 'description', 'A fast charger, a cable and a clear case for less than one by one.', 'combo', jsonb_build_array(jsonb_build_object('product_id', ids[8], 'qty', 1), jsonb_build_object('product_id', ids[9], 'qty', 1), jsonb_build_object('product_id', ids[10], 'qty', 1))));
+  perform public.create_sale(jsonb_build_object('warehouse_id', wh, 'source', 'pos', 'items', jsonb_build_array(jsonb_build_object('product_id', pid, 'qty', 1)), 'payments', jsonb_build_array(jsonb_build_object('account_id', upi, 'settle', true))));
+  perform public.save_purchase(jsonb_build_object('supplier_id', sup[2], 'warehouse_id', wh, 'status', 'received', 'order_date', app.today() - 3, 'supplier_ref', 'BILL-420', 'items', jsonb_build_array(jsonb_build_object('product_id', ids[17], 'qty', 12, 'unit_cost', 85, 'batch_no', 'GT-1042', 'expiry_date', app.today() + 40), jsonb_build_object('product_id', (select id from public.products where name = 'Banana chips'), 'qty', 20, 'unit_cost', 38, 'batch_no', 'BC-77', 'expiry_date', app.today() + 75))));
+  select id into sc from public.categories where name = 'Lighting' and parent_id is not null;
+  pid := public.save_product(jsonb_build_object('name', 'Desk lamp', 'category_id', sc, 'unit_id', pc, 'tax_id', g18, 'cost_price', 640, 'sell_price', 1149, 'min_qty', 2, 'opening_stock', 11, 'warehouse_id', wh, 'hsn_code', '9405', 'description', 'A lamp with a bendable arm.')); update public.stock_movements set created_at = now() - interval '105 days' where product_id = pid;
+  pid := public.save_product(jsonb_build_object('name', 'Table fan', 'category_id', sc, 'unit_id', pc, 'tax_id', g18, 'cost_price', 890, 'sell_price', 1499, 'min_qty', 2, 'hsn_code', '8414', 'description', 'A small quiet fan for a desk.'));
+  insert into public.stock_alerts(product_id, name, phone, created_at) values (pid, 'Kunal', '9000000071', now() - interval '2 days'), (pid, 'Tara', '9000000072', now() - interval '5 hours'), (ids[1], 'Imtiaz', '9000000073', now() - interval '4 days');
+  perform public.finish_count(jsonb_build_object('warehouse_id', wh, 'note', 'Front shelf', 'items', (select jsonb_agg(jsonb_build_object('product_id', l.product_id, 'counted', l.qty - case when l.product_id = ids[10] then 1 else 0 end)) from public.stock_levels l where l.warehouse_id = wh and l.product_id in (ids[5], ids[9], ids[10]))));
+  -- the books were written over the past months, not all today
+  update public.journal_entries set created_at = least(now(), (entry_date + time '12:00') at time zone 'Asia/Kolkata');
+  one := public.open_till(cash, 2000); update public.cash_sessions set opened_at = now() + interval '1 second' where id = one;
+  perform public.close_till(one, 1980, '{}', 'Gave change for a 20 rupee note');
+  update public.cash_sessions set opened_at = (app.today() - 1 + time '09:00') at time zone 'Asia/Kolkata', closed_at = (app.today() - 1 + time '20:30') at time zone 'Asia/Kolkata' where id = one; update public.cash_sessions x set parts = app.till_parts(x) where id = one;
+  update public.cash_sessions x set expected = opening + (select coalesce(sum(value::numeric), 0) from jsonb_each_text(x.parts)) where id = one; update public.cash_sessions set counted = expected + difference where id = one;
+  update public.customers set credit_limit = 25000 where id = cust[4]; update public.customers set credit_limit = 5000 where id = cust[1];
   -- the list of products shows the newest first
   update public.products p set created_at = now() - make_interval(hours => 30 * z.n::int) from (select id, row_number() over (order by sku desc) n from public.products) z where z.id = p.id;
 end $$;

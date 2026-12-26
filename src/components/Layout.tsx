@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate, useNavigationType } from 'react-router'
-import { Bell, ChevronDown, Lock, LogOut, Maximize, Menu, MessageCircle, Moon, Palette, Package, Plus, Search, Settings, ShoppingBag, CalendarClock, CalendarOff, HandCoins, Mail, Users, Sun, Undo2, UserRound, X } from 'lucide-react'
+import { Bell, ChevronDown, Lock, LogOut, Maximize, Menu, MessageCircle, Moon, Palette, Package, Plus, Search, Settings, ShoppingBag, CalendarClock, CalendarOff, HandCoins, Mail, PackageCheck, CloudOff, Users, Sun, Undo2, UserRound, X } from 'lucide-react'
 import { useList, useRpc, type Row } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import { ACCENTS, isDark, setLook, useLook, type Look } from '../lib/look'
@@ -11,6 +11,7 @@ import { Button, Modal, Select, Thumb, cx, useDebounced } from './ui'
 import { LANGS, chooseLang, t, useLang } from '../lib/i18n'
 import { isQuiet } from '../lib/quiet'
 import { CallHub } from './Calls'
+import { OfflineBar } from './Offline'
 
 function Menu$({ label, icon, badge, children, wide }: { label: string; icon: ReactNode; badge?: number; children: (close: () => void) => ReactNode; wide?: boolean }) {
   const [open, set] = useState(false); const box = useRef<HTMLDivElement>(null), at = useLocation().key
@@ -19,7 +20,7 @@ function Menu$({ label, icon, badge, children, wide }: { label: string; icon: Re
   return <div ref={box} className="relative"><button aria-label={badge ? `${label}, ${badge} new` : label} title={label} aria-expanded={open} onClick={() => set(!open)} className="relative size-10 rounded-lg grid place-items-center text-dim hover:bg-soft hover:text-ink">{icon}{!!badge && <span className="absolute -top-0.5 -end-0.5 min-w-4.5 h-4.5 px-1 rounded-full bg-pop text-pop-ink text-[10px] font-bold grid place-items-center">{badge > 99 ? '99+' : badge}</span>}</button>
     {open && <div className={cx('absolute end-0 mt-2 card shadow-xl z-50 py-1.5 max-h-[75vh] overflow-y-auto', wide ? 'w-80 max-sm:fixed max-sm:inset-x-3 max-sm:w-auto' : 'w-56')}>{children(() => set(false))}</div>}</div>
 }
-const NOTE: Record<string, any> = { low_stock: Package, expiry: CalendarClock, due: HandCoins, users: Users, online: ShoppingBag, leave: CalendarOff, refund: Undo2, mail: Mail }
+const NOTE: Record<string, any> = { low_stock: Package, expiry: CalendarClock, due: HandCoins, users: Users, online: ShoppingBag, leave: CalendarOff, refund: Undo2, mail: Mail, back: PackageCheck, offline: CloudOff }
 const mi = 'flex w-full items-center gap-2.5 px-4 py-2 hover:bg-soft text-start'
 const QUICK: [string, string, string][] = [['Sale', '/pos', 'pos.use'], ['Invoice', '/sales/new', 'sales.manage'], ['Quotation', '/quotations/new', 'sales.manage'], ['Purchase', '/purchases/new', 'purchases.manage'], ['Product', '/products/new', 'products.manage'], ['Category', '/categories?add=1', 'products.manage'], ['Customer', '/people/customers?add=1', 'people.manage'], ['Supplier', '/people/suppliers?add=1', 'people.manage'], ['Expense', '/finance/expenses?add=1', 'finance.manage'], ['Stock transfer', '/stock/transfers/new', 'stock.manage'], ['Return', '/sales/returns?add=1', 'sales.refund'], ['User', '/users?add=1', 'users.manage']]
 
@@ -71,7 +72,7 @@ export default function Layout() {
     <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:z-[70] focus:bg-card focus:p-3" onClick={e => { e.preventDefault(); document.getElementById('main')?.focus() }}>Skip to content</a>
     {!top && <aside onMouseEnter={() => setOver(true)} onMouseLeave={() => setOver(false)} className={cx('no-print hidden lg:flex fixed inset-y-0 start-0 bg-card border-e border-line flex-col z-30 transition-[width]', mini ? 'w-[72px]' : 'w-64', hover && over && 'shadow-2xl')}>{side(mini)}</aside>}
     {drawer && <div className="no-print fixed inset-0 z-50 bg-black/45" onClick={e => { if (e.target === e.currentTarget) setDrawer(false) }}><aside className="relative w-72 max-w-[85vw] h-full bg-card flex flex-col">{side(false)}<Button kind="quiet" small className="absolute top-4 end-3" aria-label="Close menu" onClick={() => setDrawer(false)}><X size={18} /></Button></aside></div>}
-    <div className={cx('min-w-0', !top && (rail ? 'lg:ps-[72px] print:ps-0' : 'lg:ps-64 print:ps-0'))}><DemoBar />
+    <div className={cx('min-w-0', !top && (rail ? 'lg:ps-[72px] print:ps-0' : 'lg:ps-64 print:ps-0'))}><DemoBar /><OfflineBar />
       <header className="no-print sticky top-0 md:top-3 z-20 h-16 md:mx-6 md:mt-3 max-w-[1452px] min-[1548px]:mx-auto bg-card/95 backdrop-blur border-b md:border border-line md:rounded-2xl md:shadow-[var(--shade)] flex items-center gap-1 px-3 md:px-4">
         <button aria-label="Open menu" className={cx('size-10 grid place-items-center rounded-lg hover:bg-soft', !top && 'lg:hidden')} onClick={() => setDrawer(true)}><Menu size={20} /></button>{top && <Link to="/" className="flex items-center gap-2 font-semibold me-2"><img src={settings.logo_url || "./icon.svg"} alt="" className="size-8 object-contain" /><span className="hidden sm:inline">{settings.company_name}</span></Link>}
         <button onClick={() => setFind(true)} className="flex items-center gap-2 h-10 rounded-lg px-3 text-dim hover:bg-soft sm:bg-soft sm:w-64"><Search size={18} /><span className="hidden sm:inline">{t('Search')}</span><kbd className="hidden sm:inline ms-auto text-xs border border-line rounded px-1.5 bg-card">Ctrl K</kbd><span className="sr-only sm:hidden">Search</span></button><span className="me-auto" />
