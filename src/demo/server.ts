@@ -4,10 +4,10 @@ import type { Row } from '../lib/api'
 
 /** Answers the site the way Supabase would, from a Postgres that runs inside the browser. Only used for the test shop. */
 /** A new tab first reads the array types on its own. This remembers when that is done, because a tab that closes with two requests in line leaves the second one holding the database for good. */
-class ShopDb extends PGliteWorker { declare started?: Promise<void>; override async _initArrayTypes(o?: { force?: boolean }) { return this.started = super._initArrayTypes(o) } }
+class ShopDb extends PGliteWorker { started?: Promise<void>; begin = () => {}; begun = new Promise<void>(ok => { this.begin = ok }); override async _initArrayTypes(o?: { force?: boolean }) { this.started = super._initArrayTypes(o); this.begin(); return this.started } }
 let db: Promise<ShopDb> | undefined
 let moved = false; const left = new Set<() => void>()
-export const open = () => db ??= (async () => { const d = new ShopDb(new Worker(new URL('./worker.ts', import.meta.url), { type: 'module', name: 'test-shop' })); d.onLeaderChange(() => { moved = true; left.forEach(f => f()) }); await d.waitReady; return d })()
+export const open = () => db ??= (async () => { const d = new ShopDb(new Worker(new URL('./worker.ts', import.meta.url), { type: 'module', name: 'test-shop' })); d.onLeaderChange(() => { moved = true; left.forEach(f => f()) }); /* not waitReady: that also waits for the database, and for good when it cannot start */ await d.begun; return d })()
 const pause = (ms: number) => new Promise<void>(r => setTimeout(r, ms))
 /** A tab that takes over says so before its database is open, and anything asked until then is lost without a word. So ask something small until it answers. */
 const settled = async (d: PGliteWorker) => { while (moved) { moved = false; while (!moved && !await Promise.race([d._cleanupBlob().then(() => true, () => false), pause(250).then(() => false)])); } }
