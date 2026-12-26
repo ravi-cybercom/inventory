@@ -110,5 +110,39 @@ describe('the main jobs work from the screen', () => {
     for (const p of ['/apps/notes', '/purchases']) { await go(p); expect(document.body.textContent).toContain('switched off for you') } await go('/menus'); expect(document.body.textContent).toContain('do not have access')
     await as(top); await go('/users'); expect(await screen.findByRole('link', { name: 'Menus of Maya Menu' })).toBeTruthy()
   })
+  it('opens the cash drawer, counts it and says what is missing', async () => {
+    start(); await go('/cash'); const cash = screen.getByLabelText('Cash in the drawer now'); await user.clear(cash); await user.type(cash, '1000'); await press('Open the drawer'); await user.type(await screen.findByLabelText('How many of ₹500', {}, { timeout: 5000 }), '1'); await user.type(screen.getByLabelText('How many of ₹200'), '2'); await press('Close with ₹900.00'); await press('Close the drawer')
+    expect((await screen.findByText('₹100.00 short', {}, { timeout: 5000 }))).toBeTruthy(); const c = (await list('v_cash_sessions', { size: 1, order: 'closed_at', asc: false })).rows[0]; expect(c.difference).toBe(-100)
+  })
+  it('makes a combo pack and sells it from the stock of what is inside', async () => {
+    await go('/products/new'); await user.type(screen.getByLabelText(/Product name/), 'Desk set'); await user.click(screen.getByLabelText(/pack of other products/)); for (const n of ['slim keyboard', 'quiet mouse']) { await user.type(screen.getByLabelText('Add a product'), n); await user.click(await screen.findByRole('button', { name: new RegExp(n, 'i') }, { timeout: 5000 })) }
+    const q = screen.getByLabelText('Quantity of Quiet mouse in the pack'); await user.clear(q); await user.type(q, '2'); await user.type(screen.getByLabelText('Selling price'), '2299'); await press('Save product'); await screen.findByText('In this combo pack', {}, { timeout: 5000 }); expect(screen.queryByRole('button', { name: 'Adjust stock' })).toBeNull()
+    const wh = (await list('settings', { size: 1 })).rows[0].default_warehouse_id, left = async () => (await rpc<any[]>('pos_catalog', { p_warehouse: wh })).find(x => x.name === 'Quiet mouse').stock, was = await left(); await go('/pos'); await user.click(await screen.findByRole('button', { name: /^Add Desk set/ })); await press('Take payment'); await press('Complete sale'); await waitFor(() => expect(location.hash).toMatch(/receipt/), { timeout: 5000 }); expect(await left()).toBe(was - 2)
+  })
+  it('charges a wholesale customer the wholesale price', async () => {
+    const c = (await list('v_customers', { filters: [['customer_group', 'eq', 'Wholesale']], size: 1 })).rows[0]; await go('/pos'); await user.click(screen.getByRole('button', { name: /^Add Plain T-shirt white/ })); await settle(); const was = total(); await choose(document.getElementById('pos-customer')!, c.id); await settle(); await waitFor(() => expect(total()).toBeLessThan(was)); await press('Clear'); await press('Clear', 1)
+  })
+  it('receives goods with a batch and shows when they expire', async () => {
+    const p = (await list('v_products', { search: 'green tea', size: 1 })).rows[0]; const o = await rpc<string>('save_purchase', { p: { supplier_id: await id('suppliers'), warehouse_id: (await list('settings', { size: 1 })).rows[0].default_warehouse_id, status: 'sent', items: [{ product_id: p.id, qty: 6, unit_cost: 80 }] } })
+    await go(`/purchases/${o}`); await press('Receive goods'); await user.type(box().getByLabelText('Batch number of Green tea 100 g'), 'LOT-9'); await user.click(box().getByRole('button', { name: 'Receive' })); await shut(); expect((await list('v_batches', { filters: [['batch_no', 'eq', 'LOT-9']] })).rows[0].qty).toBe(6); await go(`/products/${p.id}`); expect(screen.getAllByText('LOT-9').length).toBeGreaterThan(0)
+  })
+  it('counts the stock and puts a difference right', async () => {
+    const p = (await list('v_products', { search: 'steel bottle', size: 1 })).rows[0]; await go('/stock/count'); await user.type(screen.getByLabelText('Scan or find a product'), `${p.sku}{Enter}`); const n = await screen.findByLabelText('Counted Steel bottle 1 L', {}, { timeout: 5000 }); await user.clear(n); await user.type(n, '7'); await press('Finish the count'); await press('Finish'); await waitFor(() => expect(location.hash).toContain('/stock/counts'), { timeout: 5000 })
+    expect((await list('stock_levels', { filters: [['product_id', 'eq', p.id]], order: 'qty', asc: false, size: 1 })).rows[0].qty).toBe(7)
+  })
+  it('shows GST on the bill, half to the state, or whole for another state', async () => {
+    const { rows } = await list('v_sales', { filters: [['tax', 'gt', 1], ['status', 'eq', 'completed']], size: 200 }), at = async (x: any) => { await go(`/sales/${x.id}`); return document.querySelector('.print-area')!.textContent! }
+    const home = await at(rows.find(r => !r.inter_state)); expect(home).toContain('Tax invoice'); expect(home).toMatch(/CGST.*SGST/); expect(home).not.toContain('IGST'); const away = await at(rows.find(r => r.inter_state)); expect(away).toContain('IGST'); expect(away).toContain('Maharashtra'); expect(away).not.toContain('CGST')
+  })
+  it('lets a visitor ask for a sold-out product', async () => {
+    const { error } = await supabase.from('settings').update({ shop_enabled: true }).eq('id', 1); expect(error).toBeNull(); start(); const made = await rpc<string>('save_product', { p: { name: 'Tower fan', sell_price: 1999 } }), p = (await rpc<any[]>('shop_catalog')).find(x => x.id === made); expect(p.in_stock).toBe(false); await go(`/site/shop/${p.id}`); const f = within(screen.getByRole('form', { name: 'Tell me when it is back' })); await user.clear(f.getByLabelText(/^Your name/)); await user.type(f.getByLabelText(/^Your name/), 'Wanda Waits'); await user.clear(f.getByLabelText(/^Phone/)); await user.type(f.getByLabelText(/^Phone/), '9000077777'); await press('Tell me'); await screen.findByText(/^Thank you/, {}, { timeout: 5000 })
+    await go('/stock-alerts'); await user.click(screen.getByRole('tab', { name: /waiting|sold out/i })); await settle(); expect(document.body.textContent).toContain('Wanda Waits')
+  })
+  it('keeps selling without internet and sends the sale later', async () => {
+    await go('/pos'); await settle(); await new Promise(r => setTimeout(r, 500)); const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false); window.dispatchEvent(new Event('offline'))
+    try { await screen.findByText('No internet.'); const n = (await list('v_sales', { size: 1 })).count; await user.click(screen.getByRole('button', { name: /^Add LED bulb/ })); const t = total(); await press('Take payment'); await press('Complete sale'); await screen.findByText('Sold without internet', {}, { timeout: 5000 }); await press('Next customer'); expect(document.body.textContent).toMatch(/1 sale .* will be sent later/); expect((await list('v_sales', { size: 1 })).count).toBe(n)
+      online.mockReturnValue(true); window.dispatchEvent(new Event('online')); await waitFor(async () => expect((await list('v_sales', { size: 1 })).count).toBe(n + 1), { timeout: 8000 }); const s = (await list('v_sales', { size: 1, order: 'created_at', asc: false })).rows[0]; expect(s.offline).toBe(true); expect(s.total).toBe(t); await waitFor(() => expect(screen.queryByText(/without internet\.$/)).toBeNull(), { timeout: 5000 })
+    } finally { online.mockRestore(); window.dispatchEvent(new Event('online')) }
+  })
   it('leaves the books balanced', async () => { await supabase.auth.signOut(); await supabase.auth.signInWithPassword({ email: 'admin@example.com', password: process.env.DEMO ? 'demo1234' : 'password1' }); const t = await rpc<any[]>('report', { p_name: 'trial_balance', p_from: '2000-01-01', p_to: '2100-01-01' }); expect(t.reduce((a, r) => a + r.debit - r.credit, 0)).toBeCloseTo(0, 2) })
 })

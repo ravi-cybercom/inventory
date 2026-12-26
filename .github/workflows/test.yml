@@ -43,7 +43,7 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - run: npx vite build
-      - run: npx playwright test demo
+      - run: npx playwright test demo offline
   real-supabase:
     runs-on: ubuntu-latest
     permissions:
