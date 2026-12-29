@@ -11,7 +11,7 @@ export const canUpi = (s: Row, set: Row) => set.show_payment_qr && set.upi_id &&
 /** What stands at the top of a bill, and which columns it needs */
 export function billHead(s: Row, items: Row[], set: Row) {
   const gst = isGst(set) && Number(s.tax) > 0, place = stateName(s.place_of_supply), word = gst ? 'Tax invoice' : 'Invoice'
-  const facts: [string, string][] = [['Date', date(s.sale_date)], ...(s.due_date ? [['Due by', date(s.due_date)] as [string, string]] : []), ...(gst && place ? [['Place of supply', `${place} (${s.place_of_supply})`] as [string, string]] : []), ...(s.tracking_no ? [['Tracking', `${s.courier ? `${s.courier} ` : ''}${s.tracking_no}`] as [string, string]] : [])]
+  const facts: [string, string][] = [['Date', date(s.sale_date)], ...(s.corrected_at ? [['Corrected on', date(s.corrected_at)] as [string, string]] : []), ...(s.due_date ? [['Due by', date(s.due_date)] as [string, string]] : []), ...(gst && place ? [['Place of supply', `${place} (${s.place_of_supply})`] as [string, string]] : []), ...(s.tracking_no ? [['Tracking', `${s.courier ? `${s.courier} ` : ''}${s.tracking_no}`] as [string, string]] : [])]
   return { gst, hsn: gst && items.some(i => i.hsn_code), title: s.status === 'void' ? `${word} (void)` : word, facts }
 }
 /** The customer's address, phone and tax number, as they go under the name */

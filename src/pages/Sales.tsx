@@ -1,7 +1,7 @@
 import { DateInput } from '../components/DateInput'
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
-import { Ban, FileDown, FilePlus2, Printer, Receipt, Send, Trash2, Truck, Undo2, Wallet } from 'lucide-react'
+import { Ban, FileDown, FilePlus2, PencilLine, Printer, Receipt, Send, Trash2, Truck, Undo2, Wallet } from 'lucide-react'
 import { list, one, rpc, useAction, useAll, useOne, useRpc, type Row } from '../lib/api'
 import { saveFile } from '../lib/csv'
 import { useAuth } from '../lib/auth'
@@ -15,7 +15,9 @@ import { SendMessage } from '../components/SendMessage'
 import { InvoicePaper, ReceiptPaper } from '../components/Invoice'
 import { CustomerPick, lineOut, toLine } from './Pos'
 
-const ITEM_COLS = 'id,sale_id,product_id,name,sku,qty,unit_price,discount_pct,discount,tax_rate,net,tax,total,returned_qty,warranty_until,hsn_code'
+const OldBill = lazy(() => import('./Correct').then(m => ({ default: m.OldBill })))
+
+export const ITEM_COLS = 'id,sale_id,product_id,name,sku,qty,unit_price,discount_pct,discount,tax_rate,net,tax,total,returned_qty,warranty_until,hsn_code,tax_inclusive'
 
 /** One editor for invoices and quotations: same lines, same sums. */
 export function SaleForm({ kind }: { kind: 'invoice' | 'quotation' }) {
@@ -86,9 +88,10 @@ export function SaleDetail() {
   if (sale.error) return <Page title="Sale" back="/sales"><ErrorBox error={sale.error} /></Page>
   if (!sale.data || !items.data) return <Spinner />
   const s = sale.data, rows = items.data, open = s.status !== 'void'
-  return <Page title={s.number} back={can('sales.view') ? '/sales' : '/pos'} sub={`${stamp(s.created_at)} by ${s.user_name ?? 'removed user'}`} actions={<>
+  return <Page title={s.number} back={can('sales.view') ? '/sales' : '/pos'} sub={`${stamp(s.created_at)} by ${s.user_name ?? 'removed user'}${s.corrected_at ? `, corrected ${stamp(s.corrected_at)}` : ''}`} actions={<>
     <Button onClick={() => setParams(receipt ? {} : { receipt: '1' })}><Receipt size={16} />{receipt ? 'Full invoice' : 'Receipt'}</Button><Button kind="main" onClick={() => window.print()}><Printer size={16} />Print</Button><Button busy={making} onClick={savePdf}><FileDown size={16} />PDF</Button>{open && <Button onClick={() => setMode('send')}><Send size={16} />Send</Button>}
     {open && Number(s.due) > 0 && can('sales.manage', 'pos.use') && <Button onClick={() => { pay.reset(); setMode('pay') }}><Wallet size={16} />Take payment</Button>}
+    {open && can('sales.refund') && <LinkButton to={`/sales/${id}/correct`}><PencilLine size={16} />Correct</LinkButton>}
     {open && can('sales.refund') && rows.some(r => Number(r.returned_qty) < Number(r.qty)) && <Button onClick={() => setMode('return')}><Undo2 size={16} />Return</Button>}
     {open && !can('sales.refund') && rows.some(r => Number(r.returned_qty) < Number(r.qty)) && <Button onClick={() => setMode('ask')}><Undo2 size={16} />Ask for a refund</Button>}
     {open && can('sales.manage') && <Button onClick={() => setMode('deliver')}><Truck size={16} />Delivery</Button>}
@@ -108,11 +111,11 @@ export function SaleDetail() {
 
 /** What happened to this order, in the order it happened */
 function Timeline({ sale: s, pays }: { sale: Row; pays: Row[] }) {
-  const ev = useAll('v_delivery_events', { filters: [['sale_id', 'eq', s.id]], order: 'created_at' }), back = useAll('v_sale_returns', { filters: [['sale_id', 'eq', s.id]], order: 'created_at' }), ask = useAll('v_refund_requests', { filters: [['sale_id', 'eq', s.id]], order: 'created_at' })
+  const ev = useAll('v_delivery_events', { filters: [['sale_id', 'eq', s.id]], order: 'created_at' }), back = useAll('v_sale_returns', { filters: [['sale_id', 'eq', s.id]], order: 'created_at' }), ask = useAll('v_refund_requests', { filters: [['sale_id', 'eq', s.id]], order: 'created_at' }), fixed = useAll('v_sale_versions', { filters: [['sale_id', 'eq', s.id]], order: 'n' }, s.corrections > 0), [old, setOld] = useState<Row | null>(null)
   const D: Row = { pending: 'Waiting to be packed', packed: 'Packed', shipped: 'On the way', delivered: 'Delivered' }
-  const all = [{ at: s.created_at, text: s.source === 'online' ? 'Online order accepted' : 'Sale made', by: s.user_name }, ...pays.map(p => ({ at: p.created_at, text: p.direction === 'out' ? `Refunded ${money(p.amount)}` : `Paid ${money(p.amount)} by ${p.method}`, by: p.voided ? 'Reversed' : '' })), ...(ev.data ?? []).map(e => ({ at: e.created_at, text: D[e.status] ?? e.status, by: e.user_name })), ...(ask.data ?? []).map(r => ({ at: r.created_at, text: `Refund asked for: ${money(r.amount)}`, by: r.user_name })), ...(back.data ?? []).map(r => ({ at: r.created_at, text: `Goods returned: ${money(r.total)}`, by: r.user_name }))].sort((a, b) => String(a.at).localeCompare(String(b.at)))
+  const all: { at: string; text: string; by?: string; old?: Row }[] = [{ at: s.created_at, text: s.source === 'online' ? 'Online order accepted' : 'Sale made', by: s.user_name }, ...pays.map(p => ({ at: p.created_at, text: p.direction === 'out' ? `Refunded ${money(p.amount)}` : `Paid ${money(p.amount)} by ${p.method}`, by: p.voided ? 'Reversed' : '' })), ...(ev.data ?? []).map(e => ({ at: e.created_at, text: D[e.status] ?? e.status, by: e.user_name })), ...(fixed.data ?? []).map(v => ({ at: v.created_at, text: Number(v.sale.total) === Number(v.new_total) ? `Corrected: ${v.reason}` : `Corrected from ${money(v.sale.total)} to ${money(v.new_total)}: ${v.reason}`, by: v.user_name, old: v })), ...(ask.data ?? []).map(r => ({ at: r.created_at, text: `Refund asked for: ${money(r.amount)}`, by: r.user_name })), ...(back.data ?? []).map(r => ({ at: r.created_at, text: `Goods returned: ${money(r.total)}`, by: r.user_name }))].sort((a, b) => String(a.at).localeCompare(String(b.at)))
   if (s.status === 'void') all.push({ at: '', text: 'Voided', by: 'The stock went back and payments were reversed' })
-  return <Card title="What happened"><ol className="relative border-s-2 border-line ms-1.5 space-y-4">{all.map((x, i) => <li key={i} className="ps-4 relative"><span className={`absolute -start-[7px] top-1 size-3 rounded-full border-2 border-card ${i === all.length - 1 ? 'bg-brand' : 'bg-dim'}`} /><p className="font-medium">{x.text}</p><p className="text-xs text-dim">{[x.at && stamp(x.at), x.by].filter(Boolean).join(', ')}</p></li>)}</ol></Card>
+  return <Card title="What happened"><ol className="relative border-s-2 border-line ms-1.5 space-y-4">{all.map((x, i) => <li key={i} className="ps-4 relative"><span className={`absolute -start-[7px] top-1 size-3 rounded-full border-2 border-card ${i === all.length - 1 ? 'bg-brand' : 'bg-dim'}`} /><p className="font-medium">{x.text}</p><p className="text-xs text-dim">{[x.at && stamp(x.at), x.by].filter(Boolean).join(', ')}</p>{x.old && <button className="text-brand text-xs font-medium" onClick={() => setOld(x.old!)}>See the bill before</button>}</li>)}</ol>{old && <Suspense fallback={null}><OldBill v={old} onClose={() => setOld(null)} /></Suspense>}</Card>
 }
 function BuyerCard({ id }: { id: string }) { const c = useOne('v_customers', id).data; if (!c) return null; return <Card title="Customer" actions={<Link className="text-brand" to={`/people/customers/${id}`}>Open</Link>}><div className="flex items-center gap-3 mb-3"><Thumb round name={c.name} size={40} /><div className="min-w-0"><p className="font-medium truncate">{c.name}</p><p className="text-xs text-dim">Customer since {date(c.created_at)}</p></div></div><dl className="grid grid-cols-3 gap-2 text-center"><div className="rounded-lg bg-soft p-2"><dd className="font-semibold">{c.orders}</dd><dt className="text-xs text-dim">Orders</dt></div><div className="rounded-lg bg-soft p-2"><dd className="font-semibold">{shortMoney(c.spent)}</dd><dt className="text-xs text-dim">Spent</dt></div><div className="rounded-lg bg-soft p-2"><dd className="font-semibold">{shortMoney(c.due)}</dd><dt className="text-xs text-dim">Due</dt></div></dl></Card> }
 

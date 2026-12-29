@@ -163,6 +163,9 @@ Hold|रोकें|تعليق|Aparcar|En attente|Parken
 Take payment|भुगतान लें|استلام الدفع|Cobrar|Encaisser|Kassieren
 Complete sale|बिक्री पूरी करें|إتمام البيع|Completar venta|Terminer la vente|Verkauf abschließen
 New sale|नई बिक्री|بيع جديد|Nueva venta|Nouvelle vente|Neuer Verkauf
+Correct|सुधारें|تصحيح|Corregir|Corriger|Korrigieren
+Correct a bill|बिल सुधारें|تصحيح فاتورة|Corregir una factura|Corriger une facture|Rechnung korrigieren
+Save the correction|सुधार सेव करें|حفظ التصحيح|Guardar la corrección|Enregistrer la correction|Korrektur speichern
 Return|वापसी|إرجاع|Devolver|Retour|Rückgabe
 Approve|स्वीकृत करें|موافقة|Aprobar|Approuver|Genehmigen
 Reject|अस्वीकार करें|رفض|Rechazar|Refuser|Ablehnen
