@@ -7,6 +7,7 @@ import { demo, supabase } from '../lib/supabase'
 import { Button, ErrorBox, Select, Thumb, useSay } from '../components/ui'
 import { PASSWORD, PEOPLE } from './people'
 import { keptDemo, resetDemo } from './client'
+import { forget } from '../lib/offline'
 
 /** Waits until the test shop is made. That happens once in each browser. */
 export function DemoGate({ children }: { children: ReactNode }) {
@@ -27,7 +28,7 @@ export function TestUsers() {
 /** Reminds people that this is a test, lets them become someone else, and starts again */
 export function DemoBar() {
   const { me } = useAuth(), go = useSwitch(), say = useSay(), [busy, set] = useState(false); if (!demo) return null
-  const again = async () => { if (!await say.ask({ title: 'Start again with fresh test data?', text: 'Everything you added or changed in the test shop is removed.', yes: 'Start again', danger: true })) return; set(true); try { await resetDemo(); await supabase.auth.signInWithPassword({ email: 'admin@example.com', password: PASSWORD }); await keptDemo(); location.hash = '#/'; location.reload() } catch (e) { say.bad(e); set(false) } }
+  const again = async () => { if (!await say.ask({ title: 'Start again with fresh test data?', text: 'Everything you added or changed in the test shop is removed.', yes: 'Start again', danger: true })) return; set(true); try { await resetDemo(); await forget(true); await supabase.auth.signInWithPassword({ email: 'admin@example.com', password: PASSWORD }); await keptDemo(); location.hash = '#/'; location.reload() } catch (e) { say.bad(e); set(false) } }
   return <div role="region" aria-label="Test shop" className="no-print flex items-center gap-2 sm:gap-3 px-4 md:px-6 py-1.5 bg-brand-soft text-ink"><FlaskConical size={16} className="text-brand shrink-0 max-sm:hidden" /><span className="me-auto min-w-0"><b className="font-semibold whitespace-nowrap">Test shop<span className="max-sm:hidden">.</span></b> <span className="hidden sm:inline">Your changes stay in this browser only.</span></span>
     {me && <Select className="w-32! sm:w-44! h-8!" label="Work as" value={PEOPLE.find(p => p[2] === me.email)?.[2]} onChange={e => e && void go(e)} options={PEOPLE.map(p => ({ value: p[2], label: p[0] }))} />}<Button small busy={busy} title="Fresh data" className="max-sm:w-9 max-sm:px-0!" onClick={() => void again()}>{!busy && <RotateCcw size={15} className="sm:hidden" />}<span className="max-sm:sr-only">Fresh data</span></Button><Link className="text-brand font-medium inline-flex items-center justify-center max-sm:h-8 max-sm:w-9 max-sm:rounded-lg max-sm:border max-sm:border-line max-sm:bg-card" title="Connect Supabase" to="/connect"><Database size={15} className="sm:hidden" /><span className="max-sm:sr-only">Connect Supabase</span></Link></div>
 }

@@ -1,5 +1,5 @@
 /** Same sums as app.price_cart in the database, so the counter can show totals at once. The database has the last word. */
-export interface CartLine { product_id: string; name: string; sku?: string; qty: number; unit_price: number; discount_pct: number; tax_rate: number; tax_inclusive: boolean; stock?: number; unit?: string; allow_decimal?: boolean; image_url?: string; auto_discount?: number; list_price?: number }
+export interface CartLine { product_id: string; name: string; sku?: string; qty: number; unit_price: number; discount_pct: number; tax_rate: number; tax_inclusive: boolean; stock?: number; unit?: string; allow_decimal?: boolean; image_url?: string; auto_discount?: number; list_price?: number; hsn_code?: string }
 export interface Totals { gross: number; item_discount: number; discount: number; coupon_discount: number; tax: number; round_off: number; total: number; lines: { net: number; tax: number; total: number }[] }
 
 export const r2 = (x: number) => { const s = Math.sign(x), a = Math.abs(x); return (s * Math.round(Number((a * 100).toPrecision(14)))) / 100 }

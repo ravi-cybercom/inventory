@@ -14,7 +14,7 @@ import { SendMessage } from '../components/SendMessage'
 import { InvoicePaper, ReceiptPaper } from '../components/Invoice'
 import { CustomerPick, lineOut, toLine } from './Pos'
 
-const ITEM_COLS = 'id,sale_id,product_id,name,sku,qty,unit_price,discount_pct,discount,tax_rate,net,tax,total,returned_qty,warranty_until'
+const ITEM_COLS = 'id,sale_id,product_id,name,sku,qty,unit_price,discount_pct,discount,tax_rate,net,tax,total,returned_qty,warranty_until,hsn_code'
 
 /** One editor for invoices and quotations: same lines, same sums. */
 export function SaleForm({ kind }: { kind: 'invoice' | 'quotation' }) {
@@ -31,8 +31,8 @@ export function SaleForm({ kind }: { kind: 'invoice' | 'quotation' }) {
     const found = (q.items as Row[]).map(i => { const p = cat.data!.find(x => x.id === i.product_id); return p ? { ...toLine(p), qty: Number(i.qty), unit_price: Number(i.unit_price), discount_pct: Number(i.discount_pct) } : null })
     setLines(found.filter(Boolean) as CartLine[]); if (found.some(x => !x)) say.bad('Some products on this quotation are no longer for sale and were left out.')
   }, [src.data, cat.data, loaded, say])
-  // a customer's group can bring its own discount, so refresh the automatic ones when it changes
-  useEffect(() => { if (cat.data && !cat.isPlaceholderData) setLines(ls => ls.map(l => { const p = cat.data!.find(x => x.id === l.product_id); return p ? { ...l, stock: Number(p.stock), auto_discount: Number(p.auto_discount), discount_pct: l.discount_pct === l.auto_discount ? Number(p.auto_discount) : l.discount_pct } : l })) }, [cat.data, cat.isPlaceholderData])
+  // a customer's group can bring its own price and discount, so refresh the automatic ones when it changes
+  useEffect(() => { if (cat.data && !cat.isPlaceholderData) setLines(ls => ls.map(l => { const p = cat.data!.find(x => x.id === l.product_id); return p ? { ...l, stock: Number(p.stock), list_price: Number(p.sell_price), unit_price: l.list_price !== undefined && l.unit_price === l.list_price ? Number(p.sell_price) : l.unit_price, auto_discount: Number(p.auto_discount), discount_pct: l.discount_pct === l.auto_discount ? Number(p.auto_discount) : l.discount_pct } : l })) }, [cat.data, cat.isPlaceholderData])
   const t = priceCart(lines, Number(h.discount) || 0, Number(settings.round_to) || 0); const points = usePoints(isQ ? null : h.customer_id); const set = (x: Row) => setH(o => ({ ...o, ...x })); const upd = (i: number, x: Partial<CartLine>) => setLines(l => l.map((y, j) => j === i ? { ...y, ...x } : y))
   const ship = !isQ && h.delivery ? Math.max(0, Number(h.shipping) || 0) : 0, due = r2(t.total + ship); const body = { ...h, shipping: ship, items: lines.map(lineOut), discount: Number(h.discount) || 0 }
   const saveQ = useAction(() => rpc<string>('save_quotation', { p: { ...body, id } }), { done: q => { say.ok('Quotation saved'); nav(`/quotations/${q}`) }, failed: say.bad })

@@ -1,13 +1,13 @@
 import { useState } from 'react'
 import { Trash2 } from 'lucide-react'
-import { useList, type Row } from '../lib/api'
+import { useList, type Filter, type Row } from '../lib/api'
 import { money, qty } from '../lib/format'
 import { ErrorBox, Thumb, useDebounced } from './ui'
 
 /** Search box that adds products to a document. `local` gives a ready list (the sales screen's); otherwise it searches the server. */
-export function ProductAdder({ onAdd, local, note }: { onAdd: (p: Row) => void; local?: Row[]; note?: (p: Row) => string }) {
+export function ProductAdder({ onAdd, local, note, single }: { onAdd: (p: Row) => void; local?: Row[]; note?: (p: Row) => string; /** Leave combo packs out, because they have no stock of their own */ single?: boolean }) {
   const [q, setQ] = useState(''), [open, setOpen] = useState(false); const s = useDebounced(q, 200)
-  const res = useList('v_products', { search: s, filters: [['status', 'eq', 'active'], ['is_heading', 'eq', false]], order: 'full_name', size: 8 }, !local && open)
+  const res = useList('v_products', { search: s, filters: [['status', 'eq', 'active'], ['is_heading', 'eq', false], ...(single ? [['is_combo', 'eq', false] as Filter] : [])], order: 'full_name', size: 8 }, !local && open)
   const k = q.trim().toLowerCase()
   const rows = local ? local.filter(p => !k || `${p.name} ${p.sku} ${p.barcode ?? ''}`.toLowerCase().includes(k)).slice(0, 8) : (res.data?.rows ?? []).map(p => ({ ...p, name: p.full_name }))
   const add = (p: Row) => { onAdd(p); setQ(''); setOpen(false) }

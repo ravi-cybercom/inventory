@@ -35,7 +35,7 @@ The bar on top lets you work as someone else or start again with fresh data. Eve
 6. **Create your account on the site right away.** Whoever signs up first becomes the super admin, so do this before you share the address. Everyone after that waits until an admin approves them and gives them a role.
 7. **Optional: sample data.** To look around with made-up products and sales, run [`supabase/sample-data.sql`](supabase/sample-data.sql) in the SQL Editor after step 6. Do this on a trial project, because the made-up records are not easy to take out again.
 
-Installed earlier? In the SQL Editor, run the files from [`supabase/migrations/`](supabase/migrations) that are newer than your installation, once each and in order. [`010_menus.sql`](supabase/migrations/010_menus.sql) adds the super admin: the admin account that was made first becomes it.
+Installed earlier? In the SQL Editor, run the files from [`supabase/migrations/`](supabase/migrations) that are newer than your installation, once each and in order. [`010_menus.sql`](supabase/migrations/010_menus.sql) adds the super admin: the admin account that was made first becomes it. [`011_twelve_more.sql`](supabase/migrations/011_twelve_more.sql) adds the cash drawer, GST, the credit book, sales without internet, batches, stock counts, combo packs and group prices.
 
 Then open Settings and fill in the shop's name, address, tax number and logo.
 
@@ -47,6 +47,14 @@ The **super admin** sees everything and decides what the others see, admins incl
 - **By person:** add or take away menus for one person, on top of their role.
 
 A menu that is switched off is gone from the menu, the search and the shortcuts, and its page does not open. What a role may read and change in the database is set apart from that, under Roles and permissions, so take the permission away as well when someone must not reach the data at all. Give a second person the Super admin role on the Users page if you want a stand-in; the last one cannot be removed.
+
+## Selling without internet
+
+Open the sales screen once with internet, on each device that sells. After that the site opens and sells there without internet too, to walk-in customers who pay in full. Each sale is kept on that device and sent by itself when the connection is back. A sale that no longer fits, for example because the last piece was sold elsewhere, waits under Sales, Made without internet, until a manager decides. Everything else, such as invoices, purchases and reports, needs the connection. Do not clear the browser's data while sales are waiting to be sent.
+
+## GST
+
+Put your GSTIN under Settings, Company, and HSN codes on your products. Bills then say "Tax invoice" and show CGST and SGST, or IGST when the customer's State is another one. Reports, Finance reports, GST report adds up a month by rate, by HSN code and by business customer. It is a help for your accountant and does not file a return.
 
 ## Put it online
 

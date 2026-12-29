@@ -6,6 +6,7 @@ import { rpc, list, useRpc, type Row } from './api'
 import { setFormats } from './format'
 import { loadLang } from './i18n'
 import { look } from './look'
+import { forget, recall, remember, useOffline } from './offline'
 import { isHidden, mayOpen, SUPER } from './menus'
 
 export interface Me { id: string; full_name: string; email: string; phone?: string; status: string; role?: string; permissions: string[]; store_id?: string; warehouse_id?: string; avatar_url?: string; prefs?: Row; super?: boolean; hidden_menus?: string[] }
@@ -13,6 +14,8 @@ interface Ctx { session: Session | null; loading: boolean; recovering: boolean; 
 const C = createContext<Ctx>(null!)
 export const useAuth = () => useContext(C)
 const NONE: string[] = [], EMPTY: Row = {}
+/** A sign-in that ran out can only be renewed with internet. Until then the one on this device stays good for the sales screen; the server checks it again for everything it does. */
+const onDevice = (): Session | null => { if (navigator.onLine !== false) return null; try { const s = JSON.parse(localStorage.getItem((supabase.auth as any).storageKey) ?? 'null'); return s?.access_token && s.user ? s : null } catch { return null } }
 const kept = () => { try { return sessionStorage.getItem('locked') === '1' } catch { return false } }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -21,10 +24,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const qc = useQueryClient()
   const lock = useCallback((on: boolean) => { try { on ? sessionStorage.setItem('locked', '1') : sessionStorage.removeItem('locked') } catch { /* private window */ } setLocked(on) }, [])
   useEffect(() => {
-    void supabase.auth.getSession().then(({ data }) => setSession(data.session))
-    const { data } = supabase.auth.onAuthStateChange((ev, s) => { setSession(s); if (ev === 'PASSWORD_RECOVERY') setRecovering(true); if (ev === 'SIGNED_OUT') { qc.clear(); lock(false) } })
+    void supabase.auth.getSession().then(({ data }) => setSession(data.session ?? onDevice()))
+    const { data } = supabase.auth.onAuthStateChange((ev, s) => { setSession(s ?? (ev === 'INITIAL_SESSION' ? onDevice() : null)); if (ev === 'PASSWORD_RECOVERY') setRecovering(true); if (ev === 'SIGNED_OUT') { qc.clear(); lock(false); void forget() } })
     return () => data.subscription.unsubscribe()
   }, [qc, lock])
+  const off = useOffline(); useEffect(() => remember(qc), [qc]); useEffect(() => { if (off) void recall(qc) }, [off, qc])
   const uid = session?.user.id
   const info = useRpc<Row>('site_info')
   // Two-step sign-in: the database refuses everything until the code is given, so ask for it first
@@ -47,7 +51,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const can = useCallback((...p: string[]) => p.some(x => x === SUPER ? isSuper : perms.includes('*') || perms.includes(x)), [perms, isSuper]), sees = useCallback((path: string) => !isHidden(path, hidden), [hidden]), opens = useCallback((path: string) => mayOpen(path, can, hidden), [can, hidden])
   const endRecovery = useCallback(() => setRecovering(false), []), signOut = useCallback(async () => { await supabase.auth.signOut(); qc.clear() }, [qc]), reload = useCallback(() => { void qc.invalidateQueries() }, [qc])
   const loading = session === undefined || (!!uid && (me.isPending || level.isPending || info.isPending)) || (active && !closed && st.isPending)
-  const value = useMemo<Ctx>(() => ({ session: session ?? null, recovering, endRecovery, loading, me: me.data ?? undefined, settings: st.data ?? EMPTY, info: info.data ?? EMPTY, error: me.error ?? st.error, needCode, closed, locked: locked && !!uid, lock, can, sees, opens, signOut, reload }),
+  const value = useMemo<Ctx>(() => ({ session: session ?? null, recovering, endRecovery, loading, me: me.data ?? undefined, settings: st.data ?? EMPTY, info: info.data ?? EMPTY, error: (me.data ? null : me.error) ?? (st.data ? null : st.error), needCode, closed, locked: locked && !!uid, lock, can, sees, opens, signOut, reload }),
     [session, recovering, endRecovery, loading, me.data, st.data, info.data, me.error, st.error, needCode, closed, locked, uid, lock, can, sees, opens, signOut, reload])
   return <C.Provider value={value}>{children}</C.Provider>
 }

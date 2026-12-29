@@ -1,0 +1,28 @@
+import { useState, type ReactNode } from 'react'
+import { Link } from 'react-router'
+import { Copy, MessageCircle } from 'lucide-react'
+import { useRpc, type Row } from '../lib/api'
+import { useAuth } from '../lib/auth'
+import { addDays, date, money, qty, today } from '../lib/format'
+import { btn, Button, Card, ErrorBox, Page, Spinner, cx, useSay } from '../components/ui'
+import { DateInput } from '../components/DateInput'
+
+const change = (now: number, was: number) => was > 0 ? Math.round((now - was) / was * 100) : null
+/** The day in words, ready for a message to the owner */
+export function dayText(d: Row, shop: string) {
+  const n = d.now, up = change(Number(n.revenue), Number(d.before.revenue))
+  return [`*${shop}, ${date(d.day)}*`, '', `Sales: ${money(n.revenue)} (${n.orders} ${n.orders === 1 ? 'bill' : 'bills'})`, up !== null && `Compared to last week: ${up >= 0 ? '+' : ''}${up}%`, `Profit: ${money(n.profit)}`, ...(d.money as Row[]).map(m => `${m.name}: ${money(m.amount)}`), Number(d.credit_given) > 0 && `Sold on credit: ${money(d.credit_given)}`, Number(d.old_dues_paid) > 0 && `Old dues paid: ${money(d.old_dues_paid)}`, `Total dues: ${money(d.dues)}`, d.expenses !== null && Number(d.expenses) > 0 && `Expenses: ${money(d.expenses)}`, d.cash !== null && `Cash in hand: ${money(d.cash)}`, d.cash_diff !== null && Number(d.cash_diff) !== 0 && `Cash count: ${money(Math.abs(d.cash_diff))} ${Number(d.cash_diff) < 0 ? 'short' : 'extra'}`,
+    ...(d.top.length ? ['', 'Best sellers:', ...(d.top as Row[]).slice(0, 3).map((t, i) => `${i + 1}. ${t.name} (${qty(t.qty)})`)] : []), ...(d.low.count ? ['', `Low stock: ${d.low.count} ${d.low.count === 1 ? 'product' : 'products'}. ${d.low.names.slice(0, 3).join(', ')}${d.low.count > 3 ? ' and more' : ''}`] : [])].filter(x => x !== false && x !== null).join('\n')
+}
+const Big = ({ k, v, note, tone }: { k: string; v: ReactNode; note?: ReactNode; tone?: string }) => <div className="card p-4"><p className="text-dim">{k}</p><p className={cx('text-lg sm:text-2xl font-semibold tabular-nums', tone)}>{v}</p>{note && <p className="text-xs text-dim mt-0.5">{note}</p>}</div>
+const Row$ = ({ k, v, to }: { k: string; v: ReactNode; to?: string }) => { const { opens } = useAuth(); return <li className="flex justify-between gap-4 py-2"><span>{to && opens(to) ? <Link className="hover:underline" to={to}>{k}</Link> : k}</span><span className="tabular-nums font-medium text-end">{v}</span></li> }
+export function DaySummary() {
+  const { settings } = useAuth(), say = useSay(), [day, setDay] = useState(today()); const q = useRpc<Row>('day_summary', { p_day: day }, !!day), d = q.data
+  if (q.error) return <Page title="Day summary"><ErrorBox error={q.error} /></Page>; const text = d ? dayText(d, settings.company_name) : '', up = d ? change(Number(d.now.revenue), Number(d.before.revenue)) : null
+  return <Page title="Day summary" sub="The whole day on one page" actions={<><DateInput label="Day" className="w-40!" max={today()} value={day} onChange={x => x && setDay(x)} />{d && <><Button onClick={() => void navigator.clipboard.writeText(text).then(() => say.ok('Copied'), () => say.bad('This browser does not allow copying.'))}><Copy size={16} />Copy</Button><a className={btn('main')} target="_blank" rel="noreferrer" href={`https://wa.me/?text=${encodeURIComponent(text)}`}><MessageCircle size={16} />Share on WhatsApp</a></>}</>}>{!d ? <Spinner /> : <div className="space-y-4 max-w-5xl">
+    <div className="grid grid-cols-2 lg:grid-cols-4 gap-3"><Big k="Sales" v={money(d.now.revenue)} note={up === null ? `Nothing sold on ${date(addDays(d.day, -7))}` : <span className={up >= 0 ? 'text-good' : 'text-bad'}>{up >= 0 ? '+' : ''}{up}% compared to last week</span>} /><Big k="Bills" v={d.now.orders} note={`${qty(d.now.items)} items`} /><Big k="Profit" v={money(d.now.profit)} tone={Number(d.now.profit) < 0 ? 'text-bad' : 'text-good'} note="Before other expenses" />{d.cash !== null ? <Big k="Cash in hand" v={money(d.cash)} note={d.cash_diff === null ? 'Now. Not counted on this day' : Number(d.cash_diff) === 0 ? 'Now. The count was right' : `Now. The count was ${money(Math.abs(d.cash_diff))} ${Number(d.cash_diff) < 0 ? 'short' : 'extra'}`} /> : <Big k="Dues" v={money(d.dues)} />}</div>
+    <div className="grid gap-4 md:grid-cols-2 items-start"><Card title="Money that came in"><ul className="divide-y divide-line">{!d.money.length && <li className="text-dim py-2">No money came in.</li>}{(d.money as Row[]).map(m => <Row$ key={m.name} k={m.name} v={money(m.amount)} />)}</ul></Card>
+      <Card title="Credit and costs"><ul className="divide-y divide-line"><Row$ k="Sold on credit" v={money(d.credit_given)} /><Row$ k="Old dues paid" v={money(d.old_dues_paid)} /><Row$ k="All dues now" to="/credit" v={money(d.dues)} />{d.expenses !== null && <Row$ k="Expenses" to="/finance/expenses" v={money(d.expenses)} />}</ul></Card>
+      <Card title="Best sellers"><ul className="divide-y divide-line">{!d.top.length && <li className="text-dim py-2">Nothing was sold.</li>}{(d.top as Row[]).map(t => <Row$ key={t.id} k={`${t.name} (${qty(t.qty)})`} to={`/products/${t.id}`} v={money(t.total)} />)}</ul></Card>
+      <Card title="Needs attention now"><ul className="divide-y divide-line"><Row$ k="Low on stock" to="/purchases/suggestions" v={d.low.count} />{d.low.count > 0 && <li className="py-2 text-dim">{d.low.names.join(', ')}{d.low.count > d.low.names.length ? ' and more' : ''}</li>}<Row$ k="Batches that expired or will within 30 days" to="/products/expired?tab=soon" v={d.expiring} /><Row$ k="New online orders" to="/online-orders?tab=new" v={d.web} /></ul></Card></div></div>}</Page>
+}

@@ -598,4 +598,17 @@ Undo|वापस लें|تراجع|Deshacer|Annuler|Rückgängig
 Track order|ऑर्डर देखें|تتبع الطلب|Seguir pedido|Suivre la commande|Bestellung verfolgen
 Order number|ऑर्डर नंबर|رقم الطلب|Número de pedido|Numéro de commande|Bestellnummer
 Show my order|मेरा ऑर्डर दिखाएं|اعرض طلبي|Ver mi pedido|Voir ma commande|Meine Bestellung zeigen
+Day summary|दिन का सारांश|ملخص اليوم|Resumen del día|Résumé du jour|Tagesübersicht
+Count stock|स्टॉक गिनें|جرد المخزون|Contar stock|Compter le stock|Bestand zählen
+Finished counts|पूरी हुई गिनती|عمليات الجرد المكتملة|Recuentos terminados|Comptages terminés|Fertige Zählungen
+Batches and expiry|बैच और एक्सपायरी|الدفعات والصلاحية|Lotes y caducidad|Lots et péremption|Chargen und Ablauf
+Slow stock|धीमा स्टॉक|مخزون بطيء|Stock lento|Stock dormant|Ladenhüter
+Cash drawer|कैश दराज|صندوق النقد|Caja|Tiroir-caisse|Kassenlade
+Open and close|खोलें और बंद करें|الفتح والإغلاق|Abrir y cerrar|Ouvrir et fermer|Öffnen und schließen
+Past days|पिछले दिन|الأيام السابقة|Días anteriores|Jours passés|Frühere Tage
+Made without internet|बिना इंटरनेट की बिक्री|تمت بدون إنترنت|Hechas sin internet|Faites sans internet|Ohne Internet verkauft
+Credit book|उधार खाता|دفتر الديون|Libro de créditos|Carnet de crédit|Kreditbuch
+Asked for when back|वापस आने पर बताएं|طلبات عند التوفر|Avisos de reposición|Demandes de retour en stock|Gewünschte Nachlieferungen
+What to buy next|आगे क्या खरीदें|ما يجب شراؤه|Qué comprar|Quoi acheter|Was nachkaufen
+GST report|GST रिपोर्ट|تقرير GST|Informe GST|Rapport GST|GST-Bericht
 `

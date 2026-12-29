@@ -1,4 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { heard } from './offline'
 import { supabase } from './supabase'
 
 export type Row = Record<string, any>
@@ -18,10 +19,12 @@ export function explain(e: any): string {
   if (e?.code === '23502') return `Please fill in ${/column "([^"]+)"/.exec(m)?.[1]?.replace(/_id$/, '').replace(/_/g, ' ') ?? 'the required fields'}.`
   if (e?.code === '23514') return 'One of the values is not allowed. Please check the form.'
   if (e?.code === '42501' && !m.startsWith('You')) return 'You do not have permission to do this.'
-  if (/fetch|network/i.test(m)) return 'Could not reach the server. Check your internet connection and try again.'
+  if (lostNet(e)) return 'Could not reach the server. Check your internet connection and try again.'
   return m
 }
-const fail = (e: any): never => { throw Object.assign(new Error(explain(e)), { code: e?.code }) }
+/** The call never reached the server */
+const lostNet = (e: any) => !e?.code && /failed to fetch|load failed|networkerror|network request|fetch failed/i.test(`${e?.message ?? e}`)
+const fail = (e: any): never => { if (lostNet(e)) heard(false); throw Object.assign(new Error(explain(e)), { code: e?.code }) }
 
 export async function list(view: string, a: ListArgs = {}): Promise<{ rows: Row[]; count: number }> {
   const size = a.size ?? 15, page = a.page ?? 0
@@ -39,6 +42,7 @@ export async function list(view: string, a: ListArgs = {}): Promise<{ rows: Row[
   if (a.tie && a.order !== 'id') q = q.order('id')
   const { data, error, count } = await q.range(page * size, page * size + size - 1)
   if (error) { if (error.code === 'PGRST103') return { rows: [], count: count ?? 0 }; fail(error) }
+  heard(true)
   return { rows: (data ?? []) as unknown as Row[], count: count ?? 0 }
 }
 /** Reads every matching row, in steps, for exports and pickers. */
@@ -59,6 +63,7 @@ export async function one(view: string, id: string, columns?: string): Promise<R
 export async function rpc<T = any>(fn: string, args: Row = {}): Promise<T> {
   const { data, error } = await supabase.rpc(fn, args)
   if (error) fail(error)
+  heard(true)
   return data as T
 }
 export async function save(table: string, values: Row, id?: string): Promise<void> {
