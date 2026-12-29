@@ -25,6 +25,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci
+      - run: sudo apt-get update -qq && sudo apt-get install -yqq poppler-utils # reads the PDF bills back
       - run: npm run build
       - run: npm run test:db
       - run: npm test
@@ -58,7 +59,7 @@ jobs:
       - run: npm ci
       - run: supabase start -x imgproxy,edge-runtime,logflare,vector,supavisor,studio,mailpit
       - name: Browser for the tests
-        run: npx playwright install --with-deps chromium
+        run: npx playwright install --with-deps chromium && sudo apt-get install -yqq poppler-utils
       - name: Build against the local Supabase and use it in a browser
         run: |
           eval "$(supabase status -o env | grep -E '^(API_URL|ANON_KEY|DB_URL)=')"

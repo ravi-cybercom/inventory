@@ -7,6 +7,8 @@ export function download(name: string, text: string, type = 'text/csv;charset=ut
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click()
   setTimeout(() => URL.revokeObjectURL(a.href), 1000)
 }
+/** Puts a ready file in the person's downloads */
+export function saveFile(f: File) { const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000) }
 export function parseCsv(text: string): string[][] {
   const out: string[][] = []; let row: string[] = [], cur = '', q = false
   const s = text.replace(/^\ufeff/, '')

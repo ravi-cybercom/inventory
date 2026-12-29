@@ -66,6 +66,10 @@ Put your GSTIN under Settings, Company, and HSN codes on your products. Bills th
 
 Afterwards, put the live address in Supabase as the Site URL (step 3). Calls and the camera scanner need an `https` address.
 
+## Bills as a PDF
+
+On a sale, **PDF** saves the bill as a file and **Send** sends it along. A phone hands the file to WhatsApp or any other app. A computer cannot do that from a website, so the file is saved and the chat opens, ready to attach it. The PDF is made on the device in the design chosen in Settings, Invoices. Its letters come from Inter (`src/assets`, made by `scripts/bill-fonts.py`); names in other scripts, such as Hindi or Gujarati, are drawn by the browser.
+
 ## Backups
 
 Settings, Storage and backup saves the whole shop as one file. The super admin can put such a file back there, also into a new, empty project: sign up first, then choose the file. Everything in the shop is replaced, or nothing if something goes wrong. People keep the sign-in they have; someone who has none in the new project gets the old role back when signing up with the same email. Pictures, uploaded files, passwords and people's own chats, mails, notes and to-do lists are not in the file.

@@ -422,6 +422,8 @@ Used|इस्तेमाल हुआ|مستخدم|Usado|Utilisé|Verwendet
 Everything|सब कुछ|الكل|Todo|Tout|Alles
 Expires|समाप्ति|ينتهي في|Caduca|Expire|Läuft ab
 Action|कार्रवाई|الإجراء|Acción|Action|Aktion
+Share the PDF|PDF शेयर करें|مشاركة ملف PDF|Compartir el PDF|Partager le PDF|PDF teilen
+Download|डाउनलोड करें|تنزيل|Descargar|Télécharger|Herunterladen
 Send a message|संदेश भेजें|إرسال رسالة|Enviar un mensaje|Envoyer un message|Nachricht senden
 Courier|कूरियर|شركة التوصيل|Mensajería|Transporteur|Kurier
 Tracking number|ट्रैकिंग नंबर|رقم التتبع|Número de seguimiento|Numéro de suivi|Sendungsnummer

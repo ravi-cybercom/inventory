@@ -1,8 +1,9 @@
 import { DateInput } from '../components/DateInput'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
-import { Ban, FilePlus2, Printer, Receipt, Send, Trash2, Truck, Undo2, Wallet } from 'lucide-react'
-import { rpc, useAction, useAll, useOne, useRpc, type Row } from '../lib/api'
+import { Ban, FileDown, FilePlus2, Printer, Receipt, Send, Trash2, Truck, Undo2, Wallet } from 'lucide-react'
+import { list, one, rpc, useAction, useAll, useOne, useRpc, type Row } from '../lib/api'
+import { saveFile } from '../lib/csv'
 import { useAuth } from '../lib/auth'
 import { addDays, date, money, qty, shortMoney, stamp, today } from '../lib/format'
 import { priceCart, r2, r3, taxRows, type CartLine } from '../lib/pricing'
@@ -74,9 +75,11 @@ function Head({ title, no, lines }: { title: string; no: string; lines: [string,
 export { Head as DocHead }
 
 export function SaleDetail() {
-  const { id } = useParams(); const [params, setParams] = useSearchParams(); const { can } = useAuth(); const say = useSay()
+  const { id } = useParams(); const [params, setParams] = useSearchParams(); const { can, settings } = useAuth(); const say = useSay()
   const sale = useOne('v_sales', id); const items = useAll('sale_items', { filters: [['sale_id', 'eq', id]], order: 'name', columns: ITEM_COLS }); const pays = useAll('v_payments', { filters: [['sale_id', 'eq', id]], order: 'created_at' }); const cust = useOne('customers', sale.data?.customer_id ?? undefined)
   const [mode, setMode] = useState<'' | 'pay' | 'return' | 'deliver' | 'send' | 'ask'>(() => { const x = params.get('do'); return x === 'pay' || x === 'return' ? x : '' }); const points = usePoints(sale.data?.customer_id); const receipt = params.get('receipt') === '1'
+  const makePdf = async () => { const [{ billPdf }, customer, second] = await Promise.all([import('../lib/bill-pdf'), cust.data ?? (sale.data!.customer_id ? one('customers', sale.data!.customer_id).catch(() => undefined) : undefined), settings.second_currency ? list('currencies', { filters: [['id', 'eq', settings.second_currency]], size: 1 }).then(r => r.rows[0]).catch(() => undefined) : undefined]); return billPdf({ sale: sale.data!, items: items.data!, customer, settings: { ...settings, second } }) }
+  const [making, setMaking] = useState(false), savePdf = async () => { setMaking(true); try { saveFile(await makePdf()) } catch { say.bad('The PDF could not be made. Reload the page and try again.') } finally { setMaking(false) } }
   const pay = useAction((p: Row[]) => (async () => { for (const x of p) await rpc('add_payment', { p: { ...x, sale_id: id } }) })(), { done: () => { setMode(''); say.ok('Payment saved') } })
   const voidIt = useAction(() => rpc('void_sale', { p_id: id, p_reason: 'Voided' }), { done: () => say.ok('The sale is void and the stock is back'), failed: say.bad })
   const wantPrint = params.get('print') === '1' && !!sale.data && !!items.data; useEffect(() => { if (!wantPrint) return; setParams({ receipt: '1' }, { replace: true }); const t = setTimeout(() => window.print(), 500); return () => clearTimeout(t) }, [wantPrint, setParams])
@@ -84,7 +87,7 @@ export function SaleDetail() {
   if (!sale.data || !items.data) return <Spinner />
   const s = sale.data, rows = items.data, open = s.status !== 'void'
   return <Page title={s.number} back={can('sales.view') ? '/sales' : '/pos'} sub={`${stamp(s.created_at)} by ${s.user_name ?? 'removed user'}`} actions={<>
-    <Button onClick={() => setParams(receipt ? {} : { receipt: '1' })}><Receipt size={16} />{receipt ? 'Full invoice' : 'Receipt'}</Button><Button kind="main" onClick={() => window.print()}><Printer size={16} />Print</Button>{open && <Button onClick={() => setMode('send')}><Send size={16} />Send</Button>}
+    <Button onClick={() => setParams(receipt ? {} : { receipt: '1' })}><Receipt size={16} />{receipt ? 'Full invoice' : 'Receipt'}</Button><Button kind="main" onClick={() => window.print()}><Printer size={16} />Print</Button><Button busy={making} onClick={savePdf}><FileDown size={16} />PDF</Button>{open && <Button onClick={() => setMode('send')}><Send size={16} />Send</Button>}
     {open && Number(s.due) > 0 && can('sales.manage', 'pos.use') && <Button onClick={() => { pay.reset(); setMode('pay') }}><Wallet size={16} />Take payment</Button>}
     {open && can('sales.refund') && rows.some(r => Number(r.returned_qty) < Number(r.qty)) && <Button onClick={() => setMode('return')}><Undo2 size={16} />Return</Button>}
     {open && !can('sales.refund') && rows.some(r => Number(r.returned_qty) < Number(r.qty)) && <Button onClick={() => setMode('ask')}><Undo2 size={16} />Ask for a refund</Button>}
@@ -98,7 +101,7 @@ export function SaleDetail() {
     {mode === 'pay' && open && Number(s.due) > 0 && <PayModal title={`Payment for ${s.number}`} yes="Save payment" points={points} total={Number(s.due)} allowDue={false} busy={pay.isPending} error={pay.error} onClose={() => setMode('')} onPay={p => pay.mutate(p)} />}
     {mode === 'return' && open && can('sales.refund') && <ReturnModal kind="sale" doc={s} items={rows} onClose={() => setMode('')} />}
     {mode === 'ask' && <ReturnModal ask kind="sale" doc={s} items={rows} onClose={() => setMode('')} />}
-    {mode === 'send' && <SendMessage about="sale" phone={cust.data?.phone} email={cust.data?.email} values={{ customer: s.customer_id ? s.customer_name : 'there', number: s.number, date: date(s.sale_date), total: money(s.final_total), due: money(s.due), items: rows.map(r => `${qty(r.qty)} x ${r.name}`).join('\n') }} onClose={() => setMode('')} />}
+    {mode === 'send' && <SendMessage about="sale" pdf={makePdf} phone={cust.data?.phone} email={cust.data?.email} values={{ customer: s.customer_id ? s.customer_name : 'there', number: s.number, date: date(s.sale_date), total: money(s.final_total), due: money(s.due), items: rows.map(r => `${qty(r.qty)} x ${r.name}`).join('\n') }} onClose={() => setMode('')} />}
     {mode === 'deliver' && <DeliveryModal sale={s} onClose={() => setMode('')} />}
   </Page>
 }
