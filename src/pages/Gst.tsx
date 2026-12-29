@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
-import { Download, Printer } from 'lucide-react'
+import { Download, FileJson, Printer } from 'lucide-react'
 import { useRpc, type Row } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import { download, toCsv } from '../lib/csv'
@@ -22,7 +22,7 @@ const lastDay = (v: string) => `${v}-${String(new Date(Date.UTC(Number(v.slice(0
 export function GstReport() {
   const { settings: s, can } = useAuth(), nav = useNavigate(); const [v, setV] = useState(today().slice(0, 7)), [tab, setTab] = useState('rates'); const q = useRpc<Row>('gst_report', { p_from: `${v}-01`, p_to: lastDay(v) }), d = q.data, T = TABS[tab], rows = (d?.[tab] ?? []) as Row[], pay = d ? Number(d.total.tax) - Number(d.total.paid) : 0
   const all = () => { const own = (r: Row) => ({ ...r, place: stateName(r.place) || r.place }); download(`gst-${v}.csv`, Object.values(TABS).map((t, i) => { const k = Object.keys(TABS)[i], body = toCsv((d![k] as Row[]).map(own), t.cols); return `${i ? '\r\n\r\n' : '\ufeff'}${t.word}\r\n${body.slice(1)}` }).join('')) }
-  return <Page title="GST report" sub="For your accountant, one month at a time" actions={<><Select className="w-44!" label="Month" value={v} onChange={setV} options={months()} /><Button disabled={!d} onClick={all}><Download size={16} />Export</Button><Button onClick={() => window.print()}><Printer size={16} />Print</Button></>}>
+  return <Page title="GST report" sub="For your accountant, one month at a time" actions={<><Select className="w-44!" label="Month" value={v} onChange={setV} options={months()} /><LinkButton to="/reports/gstr-1"><FileJson size={16} />GSTR-1 file</LinkButton><Button disabled={!d} onClick={all}><Download size={16} />Export</Button><Button onClick={() => window.print()}><Printer size={16} />Print</Button></>}>
     <div className="hidden print:block mb-4"><p className="text-lg font-semibold">{s.company_name}: GST report, {month(v)}</p>{s.tax_number && <p>{s.tax_label}: {s.tax_number}</p>}</div>
     {q.error ? <ErrorBox error={q.error} /> : !d ? <Spinner /> : <div className="space-y-4">
       {(!isGst(s) || d.no_hsn > 0) && <Card className="no-print"><ul className="space-y-2">{!isGst(s) && <li className="flex flex-wrap items-center justify-between gap-3"><span>Your GSTIN is not filled in yet, so bills do not show CGST and SGST.</span>{can('settings.manage') && <LinkButton small to="/settings/company">Add the GSTIN</LinkButton>}</li>}{d.no_hsn > 0 && <li className="flex flex-wrap items-center justify-between gap-3"><span>{d.no_hsn} {d.no_hsn === 1 ? 'product has' : 'products have'} no HSN code.</span>{can('products.manage') && <LinkButton small to="/products/import">Add codes with a file</LinkButton>}</li>}</ul></Card>}

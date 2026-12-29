@@ -35,7 +35,7 @@ The bar on top lets you work as someone else or start again with fresh data. Eve
 6. **Create your account on the site right away.** Whoever signs up first becomes the super admin, so do this before you share the address. Everyone after that waits until an admin approves them and gives them a role.
 7. **Optional: sample data.** To look around with made-up products and sales, run [`supabase/sample-data.sql`](supabase/sample-data.sql) in the SQL Editor after step 6. Do this on a trial project, because the made-up records are not easy to take out again.
 
-Installed earlier? In the SQL Editor, run the files from [`supabase/migrations/`](supabase/migrations) that are newer than your installation, once each and in order. [`010_menus.sql`](supabase/migrations/010_menus.sql) adds the super admin: the admin account that was made first becomes it. [`011_twelve_more.sql`](supabase/migrations/011_twelve_more.sql) adds the cash drawer, GST, the credit book, sales without internet, batches, stock counts, combo packs and group prices. [`012_fixes.sql`](supabase/migrations/012_fixes.sql) lets the counter load more than 1,000 products, adds the backup that can be put back, and makes the dashboard and reports faster; the site needs it. [`013_correct_sale.sql`](supabase/migrations/013_correct_sale.sql) lets a saved bill be corrected.
+Installed earlier? In the SQL Editor, run the files from [`supabase/migrations/`](supabase/migrations) that are newer than your installation, once each and in order. [`010_menus.sql`](supabase/migrations/010_menus.sql) adds the super admin: the admin account that was made first becomes it. [`011_twelve_more.sql`](supabase/migrations/011_twelve_more.sql) adds the cash drawer, GST, the credit book, sales without internet, batches, stock counts, combo packs and group prices. [`012_fixes.sql`](supabase/migrations/012_fixes.sql) lets the counter load more than 1,000 products, adds the backup that can be put back, and makes the dashboard and reports faster; the site needs it. [`013_correct_sale.sql`](supabase/migrations/013_correct_sale.sql) lets a saved bill be corrected. [`014_gstr1.sql`](supabase/migrations/014_gstr1.sql) adds the GSTR-1 file.
 
 Then open Settings and fill in the shop's name, address, tax number and logo.
 
@@ -55,6 +55,8 @@ Open the sales screen once with internet, on each device that sells. After that 
 ## GST
 
 Put your GSTIN under Settings, Company, and HSN codes on your products. Bills then say "Tax invoice" and show CGST and SGST, or IGST when the customer's State is another one. Reports, Finance reports, GST report adds up a month by rate, by HSN code and by business customer. It is a help for your accountant and does not file a return.
+
+GSTR-1 file, next to it, makes the JSON file that the GST portal takes under GSTR-1, Prepare Offline, for one month or three. It is laid out like the file of the portal's own offline tool 3.2.4 and holds tables 4, 5, 7, 8, 9B, 12 and 13. Before you download it, the page names what the portal would refuse, like a GSTIN with a typing mistake, and what you have to look at, like products without an HSN code or an older bill that was corrected since. Advances, exports, debit notes and amendments are not in it. Give each of your own units its GST name under Products, Units.
 
 ## Put it online
 

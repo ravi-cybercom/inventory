@@ -33,8 +33,8 @@ begin
   for r in select * from (values ('Brightway Traders','Mr Gupta','9000000021','Mumbai'),('Lakeside Wholesale','Ms Iyer','9000000022','Ahmedabad'),('Summit Supplies','Mr Das','9000000023','Surat')) v(n,cn,p,c) loop
     insert into public.suppliers(name, contact_name, phone, city) values (r.n, r.cn, r.p, r.c) returning id into one; sup := sup || one; end loop;
   -- GST: the shop is in Gujarat, two customers are in Maharashtra, and one buys for a business
-  update public.settings set tax_number = coalesce(tax_number, '24AAAAA0000A1Z5') where id = 1;
-  update public.customers set state_code = case when city in ('Pune', 'Mumbai') then '27' else '24' end where id = any(cust); update public.customers set tax_number = '24BBBBB1111B1Z4' where id = cust[4];
+  update public.settings set tax_number = coalesce(tax_number, '24AAAAA0000A1Z8') where id = 1;
+  update public.customers set state_code = case when city in ('Pune', 'Mumbai') then '27' else '24' end where id = any(cust); update public.customers set tax_number = '24BBBBB1111B1ZT' where id = cust[4];
   update public.products p set hsn_code = v.h from (values ('Headphones','8518'),('Speakers','8518'),('Keyboards','8471'),('Mice','8471'),('Storage','8523'),('Monitors','8528'),('Chargers','8504'),('Cables','8544'),('Cases','3926'),('Shirts','6205'),('T-shirts','6109'),('Jackets','6201'),('Snacks','2008'),('Drinks','0902'),('Kitchen','7323'),('Lighting','8539')) v(s, h) join public.categories x on x.name = v.s and x.parent_id is not null where p.category_id = x.id;
   update public.products set hsn_code = case name when 'Basmati rice' then '1006' else '0713' end where name in ('Basmati rice', 'Toor dal');
   update public.products set wholesale_price = round(sell_price * 0.9), vip_price = round(sell_price * 0.95) where name in ('Cotton shirt blue', 'Plain T-shirt white', 'Basmati rice', 'Toor dal');

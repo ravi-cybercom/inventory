@@ -616,4 +616,12 @@ Credit book|उधार खाता|دفتر الديون|Libro de créditos|C
 Asked for when back|वापस आने पर बताएं|طلبات عند التوفر|Avisos de reposición|Demandes de retour en stock|Gewünschte Nachlieferungen
 What to buy next|आगे क्या खरीदें|ما يجب شراؤه|Qué comprar|Quoi acheter|Was nachkaufen
 GST report|GST रिपोर्ट|تقرير GST|Informe GST|Rapport GST|GST-Bericht
+GSTR-1 file|GSTR-1 फ़ाइल|ملف GSTR-1|Archivo GSTR-1|Fichier GSTR-1|GSTR-1-Datei
+Download the file|फ़ाइल डाउनलोड करें|تنزيل الملف|Descargar el archivo|Télécharger le fichier|Datei herunterladen
+Every month|हर महीने|كل شهر|Cada mes|Chaque mois|Jeden Monat
+Every 3 months|हर 3 महीने|كل 3 أشهر|Cada 3 meses|Tous les 3 mois|Alle 3 Monate
+Correct this first|पहले इसे ठीक करें|صحّح هذا أولاً|Corrija esto primero|Corrigez ceci d'abord|Zuerst korrigieren
+Look at this before you file|फ़ाइल करने से पहले इसे देखें|راجع هذا قبل التقديم|Revise esto antes de presentar|À vérifier avant de déclarer|Vor der Abgabe prüfen
+How to upload it|इसे अपलोड कैसे करें|كيفية رفعه|Cómo subirlo|Comment l'envoyer|So laden Sie sie hoch
+On the GST portal|GST पोर्टल पर|على بوابة GST|En el portal GST|Sur le portail GST|Im GST-Portal
 `
