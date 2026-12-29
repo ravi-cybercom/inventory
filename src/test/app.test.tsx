@@ -3,7 +3,9 @@ import userEvent from '@testing-library/user-event'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import App, { ROUTES } from '../App'
 import { makeClient, Providers } from '../Providers'
-import { list, rpc } from '../lib/api'
+import { list, rpc, save } from '../lib/api'
+import { money } from '../lib/format'
+import { withTax } from '../lib/pricing'
 import { supabase } from '../lib/supabase'
 
 // Runs the real screens against a real Postgres (scripts/test-app.sh starts both).
@@ -35,7 +37,7 @@ describe('every screen opens without an error', () => {
 
 describe('the main jobs work from the screen', () => {
   it('sells at the counter with a coupon and split payment', async () => {
-    await go('/pos'); const p = (await rpc<any[]>('pos_catalog', { p_warehouse: (await list('settings', { size: 1 })).rows[0].default_warehouse_id })).find(x => x.name === 'Slim keyboard'); await user.click(screen.getByRole('button', { name: /^Add Slim keyboard/ })); await user.click(screen.getByRole('button', { name: 'More Slim keyboard' })); await user.click(screen.getByRole('button', { name: /^Add Basmati rice/ }))
+    await go('/pos'); const p = (await rpc<any[]>('counter_products', { p_warehouse: (await list('settings', { size: 1 })).rows[0].default_warehouse_id })).find(x => x.name === 'Slim keyboard'); await user.click(screen.getByRole('button', { name: /^Add Slim keyboard/ })); await user.click(screen.getByRole('button', { name: 'More Slim keyboard' })); await user.click(screen.getByRole('button', { name: /^Add Basmati rice/ }))
     await user.type(screen.getByLabelText('Coupon code'), 'welcome10'); await user.click(screen.getByRole('button', { name: 'Apply' })); await waitFor(() => expect(screen.getByText('Coupon')).toBeTruthy(), { timeout: 4000 }); await settle(); const t = total()
     await user.click(screen.getByRole('button', { name: 'Take payment' })); const d = screen.getByRole('dialog'); await user.type(await within(d).findByLabelText('Cash received'), '500'); await user.click(within(d).getByRole('button', { name: /split the rest/ })); await user.click(within(d).getByRole('radio', { name: 'UPI' })); await user.click(within(d).getByRole('button', { name: 'Complete sale' }))
     await waitFor(() => expect(location.hash).toMatch(/\/sales\/.*receipt/), { timeout: 5000 }); await settle(); const s = (await list('v_sales', { size: 1, order: 'created_at', asc: false })).rows[0]; expect(s.total).toBe(t); expect(s.due).toBe(0); expect((await list('payments', { filters: [['sale_id', 'eq', s.id]] })).count).toBe(2)
@@ -117,7 +119,7 @@ describe('the main jobs work from the screen', () => {
   it('makes a combo pack and sells it from the stock of what is inside', async () => {
     await go('/products/new'); await user.type(screen.getByLabelText(/Product name/), 'Desk set'); await user.click(screen.getByLabelText(/pack of other products/)); for (const n of ['slim keyboard', 'quiet mouse']) { await user.type(screen.getByLabelText('Add a product'), n); await user.click(await screen.findByRole('button', { name: new RegExp(n, 'i') }, { timeout: 5000 })) }
     const q = screen.getByLabelText('Quantity of Quiet mouse in the pack'); await user.clear(q); await user.type(q, '2'); await user.type(screen.getByLabelText('Selling price'), '2299'); await press('Save product'); await screen.findByText('In this combo pack', {}, { timeout: 5000 }); expect(screen.queryByRole('button', { name: 'Adjust stock' })).toBeNull()
-    const wh = (await list('settings', { size: 1 })).rows[0].default_warehouse_id, left = async () => (await rpc<any[]>('pos_catalog', { p_warehouse: wh })).find(x => x.name === 'Quiet mouse').stock, was = await left(); await go('/pos'); await user.click(await screen.findByRole('button', { name: /^Add Desk set/ })); await press('Take payment'); await press('Complete sale'); await waitFor(() => expect(location.hash).toMatch(/receipt/), { timeout: 5000 }); expect(await left()).toBe(was - 2)
+    const wh = (await list('settings', { size: 1 })).rows[0].default_warehouse_id, left = async () => (await rpc<any[]>('counter_products', { p_warehouse: wh })).find(x => x.name === 'Quiet mouse').stock, was = await left(); await go('/pos'); await user.click(await screen.findByRole('button', { name: /^Add Desk set/ })); await press('Take payment'); await press('Complete sale'); await waitFor(() => expect(location.hash).toMatch(/receipt/), { timeout: 5000 }); expect(await left()).toBe(was - 2)
   })
   it('charges a wholesale customer the wholesale price', async () => {
     const c = (await list('v_customers', { filters: [['customer_group', 'eq', 'Wholesale']], size: 1 })).rows[0]; await go('/pos'); await user.click(screen.getByRole('button', { name: /^Add Plain T-shirt white/ })); await settle(); const was = total(); await choose(document.getElementById('pos-customer')!, c.id); await settle(); await waitFor(() => expect(total()).toBeLessThan(was)); await press('Clear'); await press('Clear', 1)
@@ -144,5 +146,19 @@ describe('the main jobs work from the screen', () => {
       online.mockReturnValue(true); window.dispatchEvent(new Event('online')); await waitFor(async () => expect((await list('v_sales', { size: 1 })).count).toBe(n + 1), { timeout: 8000 }); const s = (await list('v_sales', { size: 1, order: 'created_at', asc: false })).rows[0]; expect(s.offline).toBe(true); expect(s.total).toBe(t); await waitFor(() => expect(screen.queryByText(/without internet\.$/)).toBeNull(), { timeout: 5000 })
     } finally { online.mockRestore(); window.dispatchEvent(new Event('online')) }
   })
+  it('shows the price a customer pays, on the counter and on a label', async () => {
+    start(); await go('/pos'); const all = await rpc<any[]>('counter_products', { p_warehouse: (await list('settings', { size: 1 })).rows[0].default_warehouse_id }), p = all.find(x => !x.tax_inclusive && Number(x.tax_rate) > 0 && !Number(x.auto_discount) && Number(x.stock) > 1 && !x.expiry_date), pays = money(withTax(p, p.sell_price)); expect(pays).not.toBe(money(p.sell_price))
+    await user.click(screen.getByRole('button', { name: `Add ${p.name}, ${pays}` })); await settle(); expect(total()).toBe(Number(pays.replace(/[^\d.]/g, ''))); await go(`/barcodes?id=${p.id}`); await waitFor(() => expect(screen.getAllByText('Tax included').length).toBe(12)); expect(screen.getAllByText(pays).length).toBeGreaterThan(0)
+  })
+  it('saves a backup and puts it back', async () => {
+    await supabase.auth.signOut(); await supabase.auth.signInWithPassword({ email: process.env.DEMO ? 'superadmin@example.com' : 'admin@example.com', password: process.env.DEMO ? 'demo1234' : 'password1' }); start(); await go('/settings/storage')
+    const kept: Blob[] = [], make = vi.spyOn(URL, 'createObjectURL').mockImplementation(b => { kept.push(b as Blob); return 'blob:x' }), read = (b: Blob) => new Promise<string>(ok => { const r = new FileReader(); r.onload = () => ok(String(r.result)); r.readAsText(b) }), count = async (v: string) => (await list(v, { size: 1 })).count, was = [await count('sales'), await count('products'), await count('journal_lines')]
+    try {
+      await user.click(screen.getByRole('button', { name: 'Download a backup' })); await waitFor(() => expect(kept.length).toBe(1), { timeout: 30000 }); const text = await read(kept[0]), k = JSON.parse(text); expect([k.tables.sales.length, k.tables.products.length, k.tables.journal_lines.length]).toEqual(was); expect(k.tables.chat_messages).toBeUndefined(); expect(k.tables.roles.length).toBeGreaterThan(5)
+      await save('brands', { name: 'After the backup' }); expect(await count('brands')).toBe(k.tables.brands.length + 1); const give = async (t: string) => { const f = new File([t], 'backup.json', { type: 'application/json' }); if (!f.text) Object.defineProperty(f, 'text', { value: async () => t }); await user.upload(screen.getByLabelText('Backup file'), f) }
+      await give('{"made":"x","settings":[]}'); await screen.findByText(/older version of the site/); await give(text); await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Replace the shop' })); await screen.findByText('The backup is back', {}, { timeout: 40000 }); expect(kept.length).toBe(2); expect(screen.queryByText(/left out/)).toBeNull()
+      expect(await count('brands')).toBe(k.tables.brands.length); expect([await count('sales'), await count('products'), await count('journal_lines')]).toEqual(was)
+    } finally { make.mockRestore() }
+  }, 90000)
   it('leaves the books balanced', async () => { await supabase.auth.signOut(); await supabase.auth.signInWithPassword({ email: 'admin@example.com', password: process.env.DEMO ? 'demo1234' : 'password1' }); const t = await rpc<any[]>('report', { p_name: 'trial_balance', p_from: '2000-01-01', p_to: '2100-01-01' }); expect(t.reduce((a, r) => a + r.debit - r.credit, 0)).toBeCloseTo(0, 2) })
 })

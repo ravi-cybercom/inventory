@@ -35,7 +35,7 @@ The bar on top lets you work as someone else or start again with fresh data. Eve
 6. **Create your account on the site right away.** Whoever signs up first becomes the super admin, so do this before you share the address. Everyone after that waits until an admin approves them and gives them a role.
 7. **Optional: sample data.** To look around with made-up products and sales, run [`supabase/sample-data.sql`](supabase/sample-data.sql) in the SQL Editor after step 6. Do this on a trial project, because the made-up records are not easy to take out again.
 
-Installed earlier? In the SQL Editor, run the files from [`supabase/migrations/`](supabase/migrations) that are newer than your installation, once each and in order. [`010_menus.sql`](supabase/migrations/010_menus.sql) adds the super admin: the admin account that was made first becomes it. [`011_twelve_more.sql`](supabase/migrations/011_twelve_more.sql) adds the cash drawer, GST, the credit book, sales without internet, batches, stock counts, combo packs and group prices.
+Installed earlier? In the SQL Editor, run the files from [`supabase/migrations/`](supabase/migrations) that are newer than your installation, once each and in order. [`010_menus.sql`](supabase/migrations/010_menus.sql) adds the super admin: the admin account that was made first becomes it. [`011_twelve_more.sql`](supabase/migrations/011_twelve_more.sql) adds the cash drawer, GST, the credit book, sales without internet, batches, stock counts, combo packs and group prices. [`012_fixes.sql`](supabase/migrations/012_fixes.sql) lets the counter load more than 1,000 products, adds the backup that can be put back, and makes the dashboard and reports faster; the site needs it.
 
 Then open Settings and fill in the shop's name, address, tax number and logo.
 
@@ -65,6 +65,10 @@ Put your GSTIN under Settings, Company, and HSN codes on your products. Bills th
 - **Vercel, Netlify or Cloudflare Pages:** build command `npm run build`, output folder `dist`, and the same two variables.
 
 Afterwards, put the live address in Supabase as the Site URL (step 3). Calls and the camera scanner need an `https` address.
+
+## Backups
+
+Settings, Storage and backup saves the whole shop as one file. The super admin can put such a file back there, also into a new, empty project: sign up first, then choose the file. Everything in the shop is replaced, or nothing if something goes wrong. People keep the sign-in they have; someone who has none in the new project gets the old role back when signing up with the same email. Pictures, uploaded files, passwords and people's own chats, mails, notes and to-do lists are not in the file.
 
 ## What needs an account elsewhere
 

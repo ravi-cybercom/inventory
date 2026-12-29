@@ -1,14 +1,14 @@
 import { useEffect, useState } from 'react'
 import { NavLink, useNavigate, useParams } from 'react-router'
 import { Archive, Building2, CalendarClock, CreditCard, Globe, Hash, KeyRound, ReceiptText, ShoppingCart, SlidersHorizontal, Star, Users, Wrench } from 'lucide-react'
-import { listAll, save, useAction, useList, useRpc, type Row } from '../lib/api'
+import { save, useAction, useList, useRpc, type Row } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import { STATES } from '../lib/gst'
-import { download } from '../lib/csv'
 import { DATE_SHAPES, qty, shapeDate, today } from '../lib/format'
 import { LANGS } from '../lib/i18n'
 import { Button, Card, ErrorBox, Field, LinkButton, Page, Select, Spinner, Switch, cx, useSay } from '../components/ui'
 import { UpiCode } from '../components/Upi'
+import { Backup } from '../components/Backup'
 import { clean, FormFields, type FieldDef } from '../components/Resource'
 
 const zones = (() => { try { return Intl.supportedValuesOf('timeZone').concat('Asia/Kolkata').filter((x, i, a) => a.indexOf(x) === i) } catch { return ['Asia/Kolkata'] } })()
@@ -56,11 +56,8 @@ function Numbers({ v, set }: { v: Row; set: (v: Row) => void }) {
     <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-4">{PREFIXES.map(([k, l]) => <Field key={k} label={l} hint={`Looks like ${show(v.prefixes?.[k] || k)}`}>{id => <input id={id} className="field uppercase" maxLength={6} placeholder={k} value={v.prefixes?.[k] ?? ''} onChange={e => set({ ...v, prefixes: { ...v.prefixes, [k]: e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '') } })} />}</Field>)}</div></>
 }
 const size = (b: number) => b < 1048576 ? `${qty(Math.ceil(b / 1024))} KB` : `${(b / 1048576).toFixed(1)} MB`
-const TABLES = 'settings,stores,warehouses,taxes,units,brands,categories,attributes,warranties,products,combo_items,stock_levels,stock_batches,stock_counts,cash_sessions,offline_sales,stock_alerts,customers,suppliers,discounts,discount_plans,coupons,gift_cards,sales,sale_items,sale_item_parts,sale_returns,sale_return_items,quotations,purchases,purchase_items,purchase_returns,purchase_return_items,payments,finance_entries,money_transfers,accounts,journal_entries,journal_lines,loyalty_entries,stock_adjustments,stock_transfers,stock_transfer_items,departments,designations,shifts,employees,attendance,leave_types,leaves,holidays,payroll,projects,project_tasks,contacts,cms_pages,blog_categories,blog_posts,testimonials,faqs,custom_fields,currencies,message_templates,sales_targets,packages,companies,subscriptions,client_domains,client_payments'.split(',')
 function Storage() {
-  const u = useRpc<Row[]>('storage_used'), say = useSay(); const all = u.data ?? [], total = all.reduce((a, r) => a + Number(r.bytes), 0); const kinds = [...new Set(all.map(r => r.kind as string))].map(k => ({ k, b: all.filter(r => r.kind === k).reduce((a, r) => a + Number(r.bytes), 0), f: all.filter(r => r.kind === k).reduce((a, r) => a + Number(r.files), 0) }))
-  const [at, setAt] = useState(''); const cols: Row = { sale_items: 'id,sale_id,product_id,name,sku,qty,unit_price,discount_pct,discount,tax_rate,net,tax,total,returned_qty,warranty_until,hsn_code' }, order: Row = { combo_items: 'combo_id', sale_item_parts: 'sale_item_id', stock_levels: 'product_id', settings: 'id' }
-  const back = useAction(async () => { const o: Row = { made: new Date().toISOString() }; for (const t of TABLES) { setAt(t); o[t] = await listAll(t, { columns: cols[t], order: order[t] ?? 'id' }) } download(`backup-${today()}.json`, JSON.stringify(o), 'application/json') }, { done: () => { setAt(''); say.ok('Backup saved to your downloads') }, failed: e => { setAt(''); say.bad(e) } })
+  const u = useRpc<Row[]>('storage_used'); const all = u.data ?? [], total = all.reduce((a, r) => a + Number(r.bytes), 0); const kinds = [...new Set(all.map(r => r.kind as string))].map(k => ({ k, b: all.filter(r => r.kind === k).reduce((a, r) => a + Number(r.bytes), 0), f: all.filter(r => r.kind === k).reduce((a, r) => a + Number(r.files), 0) }))
   return <><Card title="Storage"><p className="text-2xl font-semibold">{size(total)}</p><p className="text-dim mb-4">used by pictures and files. A free Supabase project holds 1 GB.</p><div className="h-2.5 rounded-full bg-soft overflow-hidden"><div className="h-full bg-brand" style={{ width: `${Math.min(100, (total / 1073741824) * 100)}%` }} /></div><ul className="mt-4 divide-y divide-line">{kinds.map(x => <li key={x.k} className="flex justify-between py-2"><span>{x.k} <span className="text-dim">({x.f})</span></span><span className="tabular-nums">{size(x.b)}</span></li>)}</ul></Card>
-    <Card title="Backup"><p className="text-dim mb-4">Saves every record as one file on this device: products, sales, customers, accounts and settings. Pictures, uploaded files and passwords are not in it. The file holds customer details, so keep it somewhere safe.</p><Button kind="main" busy={back.isPending} onClick={() => back.mutate()}>{at ? `Reading ${at.replace(/_/g, ' ')}` : 'Download a backup'}</Button></Card></>
+    <Backup /></>
 }

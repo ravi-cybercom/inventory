@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process'
 import { createHmac } from 'node:crypto'
+import { readFileSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
 // Uses the built site in a real browser against a local Supabase (see .github/workflows/test.yml).
 const db = process.env.DB_URL!, sql = (q: string) => execFileSync('psql', [db, '-X', '-t', '-A', '-v', 'ON_ERROR_STOP=1', '-c', q], { encoding: 'utf8' }).trim()
@@ -49,4 +50,13 @@ test('two people call each other, and two-step sign-in protects the account', as
   await open(a, '/apps/mail'); await a.getByRole('button', { name: 'Write' }).click(); await a.getByLabel('To', { exact: true }).click(); await a.getByRole('option', { name: 'Kiran' }).click(); await a.getByLabel('Subject').fill('Welcome'); await a.getByLabel('Message', { exact: true }).fill('Good to have you here.'); await a.getByRole('button', { name: 'Send', exact: true }).click(); await open(b, '/apps/mail'); await b.getByText('Welcome').first().click(); await expect(b.getByText('Good to have you here.')).toBeVisible()
   await open(b, '/profile'); await b.getByRole('tab', { name: 'Security' }).click(); await expect(b.getByText('This device')).toBeVisible(); await b.getByRole('button', { name: 'Set it up' }).click(); const key = (await b.locator('code').first().textContent())!; await shot(b, 'two-step'); await b.getByLabel('6-digit code').fill(totp(key)); await b.getByRole('button', { name: 'Switch on' }).click(); await expect(b.getByText(/^On\. After your password/)).toBeVisible({ timeout: 15000 })
   const c = await (await browser.newContext()).newPage(); await signIn(c, 'kiran@example.com', 'another-long-password'); await expect(c.getByRole('heading', { name: 'Enter your code' })).toBeVisible({ timeout: 15000 }); await shot(c, 'enter-code'); await c.waitForTimeout(31000 - Date.now() % 30000); await c.getByLabel('6-digit code').fill(totp(key)); await c.getByRole('button', { name: 'Continue' }).click(); await expect(c.getByRole('navigation', { name: 'Main menu' })).toBeVisible({ timeout: 15000 })
+})
+test('every product reaches the counter, and a backup puts the shop back', async ({ page }) => {
+  test.setTimeout(200_000); sql("insert into products(name, sku, barcode, sell_price, status) select 'Zz many ' || g, 'ZZ-' || g, 'zz' || g, 100, 'active' from generate_series(1, 1100) g"); const bad = watch(page); await signIn(page)
+  await open(page, '/pos'); await page.getByPlaceholder('Scan a barcode or search products').fill('zz1100'); await expect(page.getByRole('button', { name: /^Add Zz many 1100,/ })).toBeVisible({ timeout: 15000 })
+  const count = () => sql('select (select count(*) from products), (select count(*) from sales), (select count(*) from journal_lines), (select sum(qty) from stock_levels), (select last_no from app.counters order by last_no desc limit 1)'), was = count()
+  await open(page, '/settings/storage'); const [f] = await Promise.all([page.waitForEvent('download', { timeout: 60000 }), page.getByRole('button', { name: 'Download a backup' }).click()]); const at = await f.path(); await shot(page, 'backup')
+  sql("update products set name = 'Broken'; delete from faqs; update settings set company_name = 'Wrong shop'"); await page.getByLabel('Backup file').setInputFiles({ name: 'backup.json', mimeType: 'application/json', buffer: readFileSync(at) }); await expect(page.getByRole('dialog')).toBeVisible(); await shot(page, 'restore')
+  await page.getByRole('button', { name: 'Replace the shop' }).click(); await expect(page.getByText('The backup is back')).toBeVisible({ timeout: 90000 }); await expect(page.getByText(/left out/)).toHaveCount(0); expect(count()).toBe(was); expect(sql("select count(*) from products where name = 'Broken'")).toBe('0'); expect(Number(sql('select count(*) from faqs'))).toBeGreaterThan(0)
+  await page.getByRole('button', { name: 'Open the shop' }).click(); await quiet(page); await open(page, '/sales'); await expect(page.getByRole('alert')).toHaveCount(0); expect(bad).toEqual([])
 })

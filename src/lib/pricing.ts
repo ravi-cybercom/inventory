@@ -2,6 +2,8 @@
 export interface CartLine { product_id: string; name: string; sku?: string; qty: number; unit_price: number; discount_pct: number; tax_rate: number; tax_inclusive: boolean; stock?: number; unit?: string; allow_decimal?: boolean; image_url?: string; auto_discount?: number; list_price?: number; hsn_code?: string }
 export interface Totals { gross: number; item_discount: number; discount: number; coupon_discount: number; tax: number; round_off: number; total: number; lines: { net: number; tax: number; total: number }[] }
 
+/** The price a customer pays for one, with the tax in it. The bill adds up from the price as it is kept. */
+export const withTax = (p: { tax_inclusive?: boolean | null; tax_rate?: any }, price: any) => p.tax_inclusive ? r2(Number(price)) : r2(Number(price) * (1 + Number(p.tax_rate ?? 0) / 100))
 export const r2 = (x: number) => { const s = Math.sign(x), a = Math.abs(x); return (s * Math.round(Number((a * 100).toPrecision(14)))) / 100 }
 /** Quantities have three decimals (0.125 kg), money has two */
 export const r3 = (x: number) => { const s = Math.sign(x), a = Math.abs(x); return (s * Math.round(Number((a * 1000).toPrecision(14)))) / 1000 }

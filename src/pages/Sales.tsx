@@ -22,7 +22,7 @@ export function SaleForm({ kind }: { kind: 'invoice' | 'quotation' }) {
   const { me, can, settings } = useAuth(); const nav = useNavigate(); const say = useSay(); const isQ = kind === 'quotation'
   const [h, setH] = useState<Row>({ warehouse_id: me?.warehouse_id ?? '', customer_id: params.get('customer') ?? '', sale_date: today(), due_date: Number(settings.invoice_due_days) > 0 ? addDays(today(), Number(settings.invoice_due_days)) : '', quote_date: today(), valid_until: addDays(today(), 15), discount: '', note: '', delivery: false, delivery_address: '', delivery_staff_id: '', shipping: '' })
   const [lines, setLines] = useState<CartLine[]>([]), [paying, setPaying] = useState(false), [clientId] = useState(() => crypto.randomUUID()), [loaded, setLoaded] = useState(false)
-  const cat = useRpc<Row[]>('pos_catalog', { p_warehouse: h.warehouse_id, p_customer: h.customer_id || null }, !!h.warehouse_id, true)
+  const cat = useRpc<Row[]>('counter_products', { p_warehouse: h.warehouse_id, p_customer: h.customer_id || null }, !!h.warehouse_id, true)
   const src = useOne('v_quotations', id ?? fromQuote)
   useEffect(() => {
     if (loaded || !src.data || !cat.data) return

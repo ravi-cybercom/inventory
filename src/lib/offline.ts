@@ -43,7 +43,7 @@ export async function sendSales(by: string, send: (p: Row) => Promise<{ waiting?
 }
 
 // ---------- what the sales screen needs to open again ----------
-const KEEP = (k: readonly any[]) => k[0] === 'me' || (k[0] === 'settings' && k[1] === 'app') || (k[0] === 'rpc' && (k[1] === 'site_info' || (k[1] === 'pos_catalog' && !k[2]?.p_customer))) || (['accounts', 'warehouses', 'currencies'].includes(k[0]) && k[1] === 'all')
+const KEEP = (k: readonly any[]) => k[0] === 'me' || (k[0] === 'settings' && k[1] === 'app') || (k[0] === 'rpc' && (k[1] === 'site_info' || (k[1] === 'counter_products' && !k[2]?.p_customer))) || (['accounts', 'warehouses', 'currencies'].includes(k[0]) && k[1] === 'all')
 /** Remembers the last good answers on this device while there is internet */
 const timers = new Map<string, any>()
 export function remember(qc: QueryClient) {
