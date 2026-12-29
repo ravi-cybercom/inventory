@@ -1,0 +1,62 @@
+
+## /sub-categories (584 ms)
+  CARE SMALL 22: 16x16 Choose every row | 91x16 Sub category ↑ | 54x16 Category | 30x16 Code | 52x16 Products
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 3.5
+  CARE OTHER MODE CONTRAST 1: 2.7 "Add sub category"
+  . "Add sub category" says: Please fill in: Category.
+
+## /quotations/new (276 ms)
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 1.4
+  . "Add customer" says: Please fill in: Name.
+
+## /finance/accounts (276 ms)
+  CARE SMALL 16: 16x16 Choose every row | 48x16 Account | 28x16 Type | 95x16 Account number | 41x16 Branch
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 1.7
+  CARE OTHER MODE CONTRAST 1: 2.7 "Add account"
+  . "Add account" says: Please fill in: Name.
+  . "Opening balance of Cash" says: Please fill in: Money in it when you started.
+
+## /hr/shifts (278 ms)
+  CARE SMALL 7: 16x16 Choose every row | 27x16 Shift | 49x16 Starts ↑ | 28x16 Ends | 39x16 People
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 1.0
+  CARE OTHER MODE CONTRAST 1: 2.7 "Add shift"
+  . "Add shift" says: Please fill in: Name.
+
+## /search (277 ms)
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 1.0
+
+## /delete-requests (276 ms)
+  CARE SMALL 5: 34x16 Name | 31x16 Email | 43x16 Reason | 51x16 Asked ↓ | 37x16 Status
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 1.0
+  NOTHING "All"
+
+## /reports/sales (277 ms)
+  CARE SMALL 10: 27x16 Date | 32x16 Sales | 91x16 Before discount | 51x16 Discount | 21x16 Tax
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 10.9
+
+## /reports/expense (277 ms)
+  CARE SMALL 7: 27x16 Date | 46x16 Number | 54x16 Category | 39x16 Paid to | 48x16 Account
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 1.3
+
+## /settings/maintenance (277 ms)
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 1.0
+  CARE OTHER MODE CONTRAST 1: 2.7 "Save"
+
+## /sales> (1011 ms)
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 1.9
+  CARE OTHER MODE CONTRAST 1: 2.7 "Print"
+
+## /credit (279 ms)
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 2.4
+  NOTHING "All"

@@ -1,0 +1,74 @@
+
+## /dashboard/sales (286 ms)
+  CARE SMALL 19: 73x20 Set targets | 50x20 View all | 117x20 Wireless headset | 111x20 Cotton shirt blue | 96x20 Slim keyboard
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 6.1
+  CARE OTHER MODE CONTRAST 3: 2.7 "New sale" | 2.4 "Set targets" | 2.4 "View all"
+  NOTHING "All"
+
+## /stock (384 ms)
+  CARE SMALL 5: 59x16 Product ↑ | 54x16 Category | 65x16 Warehouse | 48x16 Quantity | 32x16 Value
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 4.0
+  CARE OTHER MODE CONTRAST 1: 2.7 "Adjust stock"
+  . "Adjust stock" says: Choose a product.
+  . "Adjust stock" says: Enter the quantity.
+
+## /taxes (280 ms)
+  CARE SMALL 8: 16x16 Choose every row | 21x16 Tax | 40x16 Rate ↑ | 37x16 Status | 16x16 Choose No tax
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 1.0
+  CARE OTHER MODE CONTRAST 1: 2.7 "Add tax"
+  . "Add tax" says: Please fill in: Name.
+
+## /finance/cash-flow (283 ms)
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 1.9
+
+## /hr/holidays (280 ms)
+  CARE SMALL 6: 16x16 Choose every row | 43x16 Holiday | 44x16 From ↑ | 14x16 To | 27x16 Note
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 1.0
+  CARE OTHER MODE CONTRAST 1: 2.7 "Add holiday"
+  . "Add holiday" says: Please fill in: Name.
+
+## /website/blog-categories (281 ms)
+  CARE SMALL 4: 16x16 Choose every row | 68x16 Category ↑ | 37x16 Status | 16x16 Choose News
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 1.0
+  CARE OTHER MODE CONTRAST 1: 2.7 "Add category"
+  . "Add category" says: Please fill in: Name.
+
+## /discount-plans (281 ms)
+  CARE SMALL 5: 16x16 Choose every row | 39x16 Plan ↑ | 19x16 Off | 37x16 Status | 16x16 Choose Regulars
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 1.0
+  CARE OTHER MODE CONTRAST 1: 2.7 "Add plan"
+  . "Add plan" says: Please fill in: Name.
+
+## /reports/purchases (280 ms)
+  CARE SMALL 12: 46x16 Number | 53x16 Received | 47x16 Supplier | 65x16 Warehouse | 60x16 Before tax
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 1.5
+
+## /reports/performance (281 ms)
+  CARE SMALL 38: 45x16 Product | 54x16 Category | 34x16 Brand | 25x16 Sold | 52x16 Returned
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 9.8
+
+## /site/blog (281 ms)
+  CARE LONG 1.0
+  CARE OTHER MODE CONTRAST 1: 2.4 "Back office"
+
+## /people/customers> (1057 ms)
+  CARE SMALL 23: 80x21 INV-00307 | 79x21 INV-00298 | 79x21 INV-00255 | 81x21 INV-00240 | 76x21 INV-00213
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 5.3
+  CARE OTHER MODE CONTRAST 1: 2.7 "New invoice"
+
+## /menus (308 ms)
+  CARE SMALL 37: 18x18 Main: all | 18x18 Main, Dashboard: all | 18x18 Main, Products: all | 18x18 Main, Categories: all | 18x18 Main, Attributes: all
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 8.5
+  NOTHING "Admin1 person142"
+  NOTHING "Show all"

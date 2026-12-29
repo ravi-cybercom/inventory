@@ -1,0 +1,71 @@
+
+## /pos (601 ms)
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 4.4
+  CARE OTHER MODE CONTRAST 1: 2.7 "All"
+  NOTHING "All"
+  DIALOG "Banana chips" cut: Update
+  DIALOG PHONE "Banana chips" cut: Update
+
+## /stock/adjustments (281 ms)
+  CARE SMALL 7: 46x16 Number | 45x16 Product | 27x16 Date | 65x16 Warehouse | 45x16 Change
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 4.6
+  CARE OTHER MODE CONTRAST 1: 2.7 "Adjust stock"
+  . "Adjust stock" says: Choose a product.
+  NOTHING "All"
+
+## /coupons (278 ms)
+  CARE SMALL 9: 16x16 Choose every row | 44x16 Coupon | 30x16 Code | 51x16 Discount | 30x16 Used
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 1.1
+  CARE OTHER MODE CONTRAST 1: 2.7 "Add coupon"
+  . "Add coupon" says: Please fill in: Name.
+  NOTHING "All"
+
+## /finance/statement (278 ms)
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 4.9
+
+## /hr/payroll (277 ms)
+  CARE SMALL 12: 16x16 Choose every row | 70x16 Employee ↑ | 69x16 Designation | 40x16 Earned | 55x16 Deducted
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 2.2
+  CARE OTHER MODE CONTRAST 2: 2.7 "Make salaries" | 2.7 "Pay"
+
+## /website/comments (277 ms)
+  CARE SMALL 6: 16x16 Choose every row | 34x16 Name | 56x16 Comment | 26x16 Post | 41x16 Date ↓
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 1.0
+  NOTHING "Waiting"
+
+## /targets (278 ms)
+  CARE SMALL 7: 16x16 Choose every row | 31x16 Store | 50x16 Month ↓ | 38x16 Target | 62x16 Sold so far
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 1.0
+  CARE OTHER MODE CONTRAST 1: 2.7 "Add target"
+  . "Add target" says: Please fill in: Store.
+
+## /reports/inventory (277 ms)
+  CARE SMALL 38: 45x16 Product | 25x16 SKU | 54x16 Category | 34x16 Brand | 33x16 Stock
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 9.3
+
+## /settings/company (278 ms)
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 1.5
+  CARE OTHER MODE CONTRAST 1: 2.7 "Save"
+
+## /site/faq (277 ms)
+  CARE LONG 1.0
+  CARE OTHER MODE CONTRAST 1: 2.4 "Back office"
+
+## /people/suppliers> (948 ms)
+  CARE SMALL 3: 78x21 PO-00009 | 78x21 PO-00006 | 78x21 PO-00003
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 1.5
+  CARE OTHER MODE CONTRAST 1: 2.7 "New purchase"
+
+## /site/track (278 ms)
+  CARE LONG 1.0
+  CARE OTHER MODE CONTRAST 2: 2.4 "Back office" | 2.7 "Show my order"

@@ -1,0 +1,64 @@
+
+## /pos/scan (486 ms)
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 1.0
+  CARE OTHER MODE CONTRAST 1: 2.7 "Add"
+  ALERT after "Add": Type a barcode or SKU first.
+  ALERT after "Back to sales screen": Type a barcode or SKU first.
+
+## /stock/transfers (279 ms)
+  ALERT on open: Type a barcode or SKU first.
+  CARE SMALL 8: 46x16 Number | 27x16 Date | 30x16 From | 14x16 To | 32x16 Items
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 1.0
+  CARE OTHER MODE CONTRAST 1: 2.7 "New transfer"
+  ALERT after "Export": Type a barcode or SKU first.
+  ALERT after "Print this list": Type a barcode or SKU first.
+  NOTHING "All"
+  ALERT after "All": Type a barcode or SKU first.
+  ALERT after "Pending": Type a barcode or SKU first.
+  ALERT after "On the way": Type a barcode or SKU first.
+  ALERT after "Completed": Type a barcode or SKU first.
+  ALERT after "Cancelled": Type a barcode or SKU first.
+
+## /discounts (278 ms)
+  CARE SMALL 9: 16x16 Choose every row | 51x16 Discount | 19x16 Off | 52x16 Products | 64x16 Customers
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 1.0
+  CARE OTHER MODE CONTRAST 1: 2.7 "Add discount"
+  . "Add discount" says: Please fill in: Name.
+  NOTHING "All"
+
+## /finance/profit-loss (279 ms)
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 1.2
+
+## /apps/chat (380 ms)
+  CARE TINY 1: 10px 8
+  CARE LONG 1.0
+
+## /website/blog-tags (277 ms)
+  CARE TINY 1: 10px 8
+  CARE LONG 1.0
+
+## /currencies (278 ms)
+  CARE SMALL 6: 16x16 Choose every row | 44x16 Code ↑ | 54x16 Currency | 108x16 One of these costs | 37x16 Status
+  CARE TINY 1: 10px 8
+  CARE LONG 1.0
+  CARE OTHER MODE CONTRAST 1: 2.7 "Add currency"
+  . "Add currency" says: Please fill in: Code.
+
+## /reports/stock_history (278 ms)
+  CARE SMALL 33: 45x16 Product | 25x16 SKU | 64x16 At the start | 47x16 Came in | 50x16 Went out
+  CARE TINY 1: 10px 8
+  CARE LONG 7.3
+
+## /settings/region (278 ms)
+  CARE TINY 1: 10px 8
+  CARE LONG 1.2
+  CARE OTHER MODE CONTRAST 1: 2.7 "Save"
+
+## /site/prices (278 ms)
+  CARE LONG 2.0
+  CARE OTHER MODE CONTRAST 4: 2.4 "Back office" | 2.7 "Every month" | 2.7 "Most chosen" | 2.7 "Ask for Growth"
+  NOTHING "Every month"

@@ -1,0 +1,62 @@
+
+## /brands (604 ms)
+  CARE SMALL 19: 16x16 Choose every row | 48x16 Brand ↑ | 66x16 Description | 52x16 Products | 37x16 Added
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 3.0
+  CARE OTHER MODE CONTRAST 1: 2.7 "Add brand"
+  . "Add brand" says: Please fill in: Name.
+
+## /online-orders (279 ms)
+  CARE SMALL 9: 33x16 Order | 53x16 Placed ↓ | 57x16 Customer | 36x16 Phone | 86x16 How they get it
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 1.0
+  NOTHING "All"
+
+## /finance/transfers (382 ms)
+  CARE SMALL 9: 16x16 Choose every row | 46x16 Number | 27x16 Date | 30x16 From | 14x16 To
+  CARE TINY 2: 10px 7 | 10px 1
+  CARE LONG 1.0
+  CARE OTHER MODE CONTRAST 1: 2.7 "Add transfer"
+  . "Add transfer" says: Please fill in: From.
+
+## /hr/attendance (386 ms)
+  CARE TINY 2: 10px 7 | 10px 1
+  CARE LONG 1.6
+  NOTHING "One day"
+  . "Dinesh Delivery, 29 Dec 2026" says: Please fill in: In at.
+
+## /activity (282 ms)
+  CARE SMALL 5: 47x16 When ↓ | 26x16 Who | 37x16 Action | 30x16 What | 41x16 Record
+  CARE TINY 2: 10px 7 | 10px 1
+  CARE LONG 3.3
+
+## /profile (279 ms)
+  CARE TINY 2: 10px 7 | 10px 1
+  CARE LONG 1.0
+  CARE OTHER MODE CONTRAST 1: 2.7 "Save"
+  NOTHING "About me"
+
+## /reports/products (278 ms)
+  CARE SMALL 28: 45x16 Product | 25x16 SKU | 54x16 Category | 25x16 Sold | 52x16 Returned
+  CARE TINY 2: 10px 7 | 10px 1
+  CARE LONG 6.3
+
+## /reports/income (279 ms)
+  CARE SMALL 7: 27x16 Date | 46x16 Number | 54x16 Category | 30x16 From | 48x16 Account
+  CARE TINY 2: 10px 7 | 10px 1
+  CARE LONG 1.1
+
+## /settings/storage (280 ms)
+  CARE TINY 2: 10px 7 | 10px 1
+  CARE LONG 1.0
+  CARE OTHER MODE CONTRAST 1: 2.7 "Download a backup"
+
+## /purchases> (1064 ms)
+  CARE TINY 2: 10px 7 | 10px 1
+  CARE LONG 1.7
+  CARE OTHER MODE CONTRAST 1: 2.7 "Pay supplier"
+
+## /purchases/suggestions (279 ms)
+  CARE TINY 2: 10px 7 | 10px 1
+  CARE LONG 1.7
+  CARE OTHER MODE CONTRAST 1: 2.7 "Make the order"

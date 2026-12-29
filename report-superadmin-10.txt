@@ -1,0 +1,67 @@
+
+## /products/expired (601 ms)
+  CARE SMALL 7: 45x16 Product | 33x16 Batch | 57x16 Expires ↑ | 65x16 Warehouse | 48x16 Quantity
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 1.0
+  NOTHING "Already expired"
+
+## /sales/returns (280 ms)
+  CARE SMALL 10: 46x16 Number | 27x16 Date | 25x16 Sale | 57x16 Customer | 32x16 Value
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 1.5
+  CARE OTHER MODE CONTRAST 4: 2.7 "New return" | 2.4 "INV-00260" | 2.4 "INV-00030" | 2.4 "INV-00262"
+
+## /finance/expenses (282 ms)
+  CARE SMALL 20: 16x16 Choose every row | 46x16 Number | 41x16 Date ↓ | 54x16 Category | 39x16 Paid to
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 3.8
+  CARE OTHER MODE CONTRAST 1: 2.7 "Add expense"
+  . "Add expense" says: Please fill in: Category.
+  NOTHING "All"
+
+## /my-attendance (278 ms)
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 1.0
+
+## /apps/feed (301 ms)
+  CARE SMALL 3: 77x20 #NewStock | 47x20 #Audio | 78x20 #TeamWork
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 2.2
+  CARE OTHER MODE CONTRAST 4: 2.4 "#NewStock" | 2.4 "#Audio" | 2.4 "#TeamWork" | 2.7 "Follow"
+  NOTHING "Everyone"
+
+## /website/cities (278 ms)
+  CARE SMALL 12: 16x16 Choose every row | 48x16 Name ↑ | 30x16 Code | 30x16 State | 46x16 Country
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 1.7
+  CARE OTHER MODE CONTRAST 1: 2.7 "Add city"
+  . "Add city" says: Please fill in: State.
+
+## /clients/packages (280 ms)
+  CARE SMALL 10: 16x16 Choose every row | 51x16 Package | 62x16 A month ↑ | 38x16 A year | 39x16 People
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 1.2
+  CARE OTHER MODE CONTRAST 1: 2.7 "Add package"
+  . "Add package" says: Please fill in: Name.
+
+## /reports/staff (280 ms)
+  CARE SMALL 6: 34x16 Name | 25x16 Role | 31x16 Store | 32x16 Sales | 28x16 Total
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 1.6
+
+## /settings/loyalty (278 ms)
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 1.0
+  CARE OTHER MODE CONTRAST 1: 2.7 "Save"
+
+## /purchases/new?low=1 (278 ms)
+  CARE SMALL 1: 139x16 Add batch or expiry da
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 2.9
+  CARE OTHER MODE CONTRAST 1: 2.4 "Add batch or expiry date"
+
+## /stock/counts (278 ms)
+  CARE SMALL 8: 46x16 Number | 47x16 When ↓ | 65x16 Warehouse | 48x16 Counted | 58x16 Corrected
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 1.0
+  CARE OTHER MODE CONTRAST 1: 2.7 "Count stock"

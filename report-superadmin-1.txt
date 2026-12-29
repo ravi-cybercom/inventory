@@ -1,0 +1,101 @@
+
+## /dashboard/admin (398 ms)
+  CARE SMALL 24: 50x20 View all | 117x20 Wireless headset | 124x20 Fast charger 30 W | 104x20 Pocket speaker | 96x20 Slim keyboard
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 6.7
+  CARE OTHER MODE CONTRAST 5: 2.7 "New sale" | 2.4 "View all" | 2.4 "Accounts" | 2.7 "Total balance" | 2.7 "₹9,18,984.33"
+  NOTHING "All"
+  NOTHING "Quotations"
+
+## /attributes (279 ms)
+  CARE SMALL 4: 16x16 Choose every row | 51x16 Option ↑ | 16x16 Choose Colour | 16x16 Choose Size
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 1.0
+  CARE OTHER MODE CONTRAST 1: 2.7 "Add option"
+  . "Add option" says: Please fill in: Name.
+
+## /leaderboard (278 ms)
+  CARE SMALL 1: 43x20 See all
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 2.5
+  CARE OTHER MODE CONTRAST 1: 2.4 "See all"
+  NOTHING "Month"
+
+## /finance/trial-balance (278 ms)
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 2.1
+
+## /hr/leave-types (279 ms)
+  CARE SMALL 8: 16x16 Choose every row | 77x16 Leave type ↑ | 69x16 Days a year | 25x16 Paid | 37x16 Status
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 1.0
+  CARE OTHER MODE CONTRAST 1: 2.7 "Add leave type"
+  . "Add leave type" says: Please fill in: Name.
+
+## /website/blog (278 ms)
+  CARE SMALL 7: 16x16 Choose every row | 25x16 Title | 54x16 Category | 56x16 Published | 37x16 Status
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 1.0
+  CARE OTHER MODE CONTRAST 1: 2.7 "Add post"
+  . "Add post" says: Please fill in: Title.
+  NOTHING "All"
+
+## /warranties/sold (279 ms)
+  CARE SMALL 7: 45x16 Product | 25x16 Sale | 57x16 Customer | 36x16 Phone | 25x16 Sold
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 4.5
+  CARE OTHER MODE CONTRAST 15: 2.4 "INV-00086" | 2.4 "INV-00110" | 2.4 "INV-00189" | 2.4 "INV-00209" | 2.4 "INV-00214"
+  NOTHING "All"
+
+## /reports/payments (278 ms)
+  CARE SMALL 4: 43x16 Method | 58x16 Payments | 53x16 Received | 46x16 Paid out
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 1.8
+
+## /reports/invoices (278 ms)
+  CARE SMALL 67: 41x16 Invoice | 57x16 Customer | 31x16 Store | 27x16 Date | 40x16 Due by
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 18.3
+
+## /site/shop (382 ms)
+  CARE NONAME <a class="block aspect-square overflow-hidden" href="#/site/shop/5c757ee9-9974-4bf5-8715-0
+  CARE NONAME <a class="block aspect-square overflow-hidden" href="#/site/shop/93dd505d-81bc-428b-a0d4-8
+  CARE NONAME <a class="block aspect-square overflow-hidden" href="#/site/shop/8abcfddd-b9cc-4893-8b79-c
+  CARE NONAME <a class="block aspect-square overflow-hidden" href="#/site/shop/85d89763-53eb-497f-b0d9-b
+  CARE NONAME <a class="block aspect-square overflow-hidden" href="#/site/shop/39d9fc2e-bdd8-41ba-9282-b
+  CARE NONAME <a class="block aspect-square overflow-hidden" href="#/site/shop/a83cd476-d9ce-49e0-bac7-2
+  CARE NONAME <a class="block aspect-square overflow-hidden" href="#/site/shop/164a9367-16cd-4f62-b658-b
+  CARE NONAME <a class="block aspect-square overflow-hidden" href="#/site/shop/80b25aae-efed-4270-b39e-a
+  CARE NONAME <a class="block aspect-square overflow-hidden" href="#/site/shop/d9fe93b7-c3eb-478b-bca8-6
+  CARE NONAME <a class="block aspect-square overflow-hidden" href="#/site/shop/543d9971-a86f-4dd4-974e-b
+  CARE NONAME <a class="block aspect-square overflow-hidden" href="#/site/shop/5f28042e-cc85-417c-9cd3-6
+  CARE NONAME <a class="block aspect-square overflow-hidden" href="#/site/shop/226200e4-14c3-4021-a1ef-3
+  CARE NONAME <a class="block aspect-square overflow-hidden" href="#/site/shop/fd6de33f-0134-4bb0-88d6-4
+  CARE NONAME <a class="block aspect-square overflow-hidden" href="#/site/shop/9f0efbc1-dcb8-49f4-8710-b
+  CARE NONAME <a class="block aspect-square overflow-hidden" href="#/site/shop/3c141fa9-fd1f-4ebd-9078-2
+  CARE NONAME <a class="block aspect-square overflow-hidden" href="#/site/shop/3dec81e3-86b5-40a8-bdbb-4
+  CARE NONAME <a class="block aspect-square overflow-hidden" href="#/site/shop/67940877-09d7-401b-a0e7-e
+  CARE NONAME <a class="block aspect-square overflow-hidden" href="#/site/shop/2439322e-a91f-470f-af08-6
+  CARE NONAME <a class="block aspect-square overflow-hidden" href="#/site/shop/ec779de4-5402-46d8-9e7d-e
+  CARE NONAME <a class="block aspect-square overflow-hidden" href="#/site/shop/1b758d6b-1e73-478d-85b4-e
+  CARE NONAME <a class="block aspect-square overflow-hidden" href="#/site/shop/a17eaef8-1c45-4c14-9920-6
+  CARE NONAME <a class="block aspect-square overflow-hidden" href="#/site/shop/d36e81a1-279e-4e87-9733-8
+  CARE NONAME <a class="block aspect-square overflow-hidden" href="#/site/shop/a74b585e-2dbe-4eab-ac51-4
+  CARE NONAME <a class="block aspect-square overflow-hidden" href="#/site/shop/14ddaf35-bad7-4849-a6ef-d
+  CARE NONAME <a class="block aspect-square overflow-hidden" href="#/site/shop/6a009a5b-d187-4537-b2fb-e
+  CARE CONTRAST 3: 2.6 "D" | 2.7 "P" | 2.6 "T"
+  CARE SMALL 28: 137x20 Banana chips | 137x20 Basmati rice | 137x20 Clear phone case | 137x20 Cotton shirt blue | 137x20 Desk lamp
+  CARE LONG 6.1
+  CARE OTHER MODE CONTRAST 3: 2.4 "Back office" | 2.7 "Add to cart" | 2.7 "P"
+  NOTHING "Everything28"
+
+## /products> (1059 ms)
+  CARE CONTRAST 1: 2.3 "T"
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 2.4
+  CARE OTHER MODE CONTRAST 2: 2.7 "Edit" | 1.4 "T"
+
+## /reports/gst (279 ms)
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 1.6
+  NOTHING "By rate"

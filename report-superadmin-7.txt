@@ -1,0 +1,79 @@
+
+## /products/new (483 ms)
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 3.7
+  CARE OTHER MODE CONTRAST 1: 2.7 "Save product"
+  CONSOLE after "Save product": error: Enter a product name.
+    at de$1.Oe$1 (http://localhost:4173/assets/worker-6tTX7YCH.js:1:22097)
+    at de$1.et$1 (http://localhost:4173/assets/worker-6tTX7YCH.js:1:19221)
+    at de$1.parse (http://localhost:4173/assets/worker-6tTX7YCH.js:1:17607)
+    at e.Ie (http://localhost:4173/assets/wor
+  ALERT after "Save product": Enter a product name.
+
+## /warehouses (277 ms)
+  CARE SMALL 11: 16x16 Choose every row | 79x16 Warehouse ↑ | 45x16 Contact | 36x16 Phone | 23x16 City
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 1.3
+  CARE OTHER MODE CONTRAST 1: 2.7 "Add warehouse"
+  . "Add warehouse" says: Please fill in: Name.
+
+## /purchase-orders (277 ms)
+  CARE SMALL 9: 46x16 Number | 47x16 Supplier | 47x16 Ordered | 53x16 Expected | 32x16 Items
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 1.4
+  CARE OTHER MODE CONTRAST 1: 2.7 "New purchase"
+  NOTHING "All"
+
+## /people/suppliers (277 ms)
+  CARE SMALL 15: 16x16 Choose every row | 61x16 Supplier ↑ | 45x16 Contact | 36x16 Phone | 23x16 City
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 1.7
+  CARE OTHER MODE CONTRAST 1: 2.7 "Add supplier"
+  . "Add supplier" says: Please fill in: Name.
+  NOTHING "All"
+
+## /apps/notes (274 ms)
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 1.0
+  CARE OTHER MODE CONTRAST 1: 2.7 "Add note"
+  . "Add note" says: Please fill in: Title.
+  NOTHING "All"
+
+## /website/faq (275 ms)
+  CARE SMALL 6: 16x16 Choose every row | 51x16 Question | 35x16 Group | 47x16 Order ↑ | 37x16 Status
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 1.0
+  CARE OTHER MODE CONTRAST 1: 2.7 "Add question"
+  . "Add question" says: Please fill in: Question.
+
+## /messages (276 ms)
+  CARE SMALL 13: 16x16 Choose every row | 48x16 Name ↑ | 43x16 Sent by | 47x16 Used on | 37x16 Words
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 2.7
+  CARE OTHER MODE CONTRAST 1: 2.7 "Add text"
+  . "Add text" says: Please fill in: Name.
+  NOTHING "All"
+
+## /reports/customer_due (290 ms)
+  CARE SMALL 22: 41x16 Invoice | 57x16 Customer | 36x16 Phone | 27x16 Date | 40x16 Due by
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 4.9
+
+## /settings/counter (275 ms)
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 1.4
+  CARE OTHER MODE CONTRAST 1: 2.7 "Save"
+
+## /people/customers?tab=due (275 ms)
+  CARE SMALL 20: 16x16 Choose every row | 71x16 Customer ↑ | 36x16 Phone | 31x16 Email | 23x16 City
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 2.4
+  CARE OTHER MODE CONTRAST 1: 2.7 "Add customer"
+  . "Add customer" says: Please fill in: Name.
+  NOTHING "With dues"
+
+## /cash/history (277 ms)
+  CARE SMALL 8: 46x16 Number | 54x16 Closed ↓ | 43x16 Drawer | 15x16 By | 56x16 Should be
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 1.0
+  CARE OTHER MODE CONTRAST 1: 2.7 "Cash drawer"

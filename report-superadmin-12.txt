@@ -1,0 +1,79 @@
+
+## /barcodes (493 ms)
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 1.0
+
+## /refunds/requests (280 ms)
+  CARE SMALL 9: 47x16 Request | 51x16 Asked ↓ | 25x16 Sale | 57x16 Customer | 43x16 Reason
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 1.1
+  CARE OTHER MODE CONTRAST 1: 2.4 "INV-00302"
+  NOTHING "Asked for"
+  NOTHING "All"
+
+## /finance/expense-categories (279 ms)
+  CARE SMALL 10: 16x16 Choose every row | 54x16 Category | 44x16 Code ↑ | 37x16 Status | 16x16 Choose Rent
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 1.7
+  CARE OTHER MODE CONTRAST 1: 2.7 "Add category"
+  . "Add category" says: Please fill in: Name.
+
+## /hr/departments (280 ms)
+  CARE SMALL 9: 16x16 Choose every row | 82x16 Department ↑ | 30x16 Head | 39x16 People | 66x16 Description
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 1.2
+  CARE OTHER MODE CONTRAST 1: 2.7 "Add department"
+  . "Add department" says: Please fill in: Name.
+
+## /apps/mail (281 ms)
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 1.0
+  CARE OTHER MODE CONTRAST 1: 2.7 "Write"
+  . "New mail" says: Choose who gets this.
+  CONSOLE in "New mail": error: Choose who gets this.
+    at de$1.Oe$1 (http://localhost:4173/assets/worker-6tTX7YCH.js:1:22097)
+    at de$1.et$1 (http://localhost:4173/assets/worker-6tTX7YCH.js:1:19221)
+    at de$1.parse (http://localhost:4173/assets/worker-6tTX7YCH.js:1:17607)
+    at e.Ie (http://localhost:4173/assets/wor
+
+## /users (278 ms)
+  CARE SMALL 7: 34x16 Name | 31x16 Email | 36x16 Phone | 25x16 Role | 31x16 Store
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 3.3
+  CARE OTHER MODE CONTRAST 2: 2.7 "Add user" | 2.7 "Approve"
+  . "Add user" says: Please fill in: Name.
+  NOTHING "All"
+  . "Neel New" says: Choose a role first.
+  CONSOLE in "Neel New": error: Choose a role first.
+    at de$1.Oe$1 (http://localhost:4173/assets/worker-6tTX7YCH.js:1:22097)
+    at de$1.et$1 (http://localhost:4173/assets/worker-6tTX7YCH.js:1:19221)
+    at de$1.parse (http://localhost:4173/assets/worker-6tTX7YCH.js:1:17607)
+    at e.Ie (http://localhost:4173/assets/work
+
+## /clients/subscriptions (278 ms)
+  CARE SMALL 10: 16x16 Choose every row | 55x16 Company | 51x16 Package | 25x16 Paid | 30x16 From
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 1.5
+  CARE OTHER MODE CONTRAST 1: 2.7 "Add subscription"
+  . "Add subscription" says: Please fill in: Company.
+  NOTHING "All"
+
+## /reports/expiry (278 ms)
+  CARE SMALL 8: 45x16 Product | 25x16 SKU | 43x16 Expires | 33x16 Stock | 32x16 Value
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 1.2
+
+## /settings/site (276 ms)
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 1.0
+  CARE OTHER MODE CONTRAST 1: 2.7 "Save"
+
+## /apps/chat?with=all (382 ms)
+  CARE TINY 2: 10px 8 | 11px 29 Dec 2026, 10:57 A
+  CARE LONG 1.0
+  NOTHING "EEveryone10:57 AMThe stock count starts at 6 PM on Friday."
+
+## /sales/offline (277 ms)
+  CARE TINY 1: 10px 8
+  CARE LONG 1.0
+  NOTHING "To check"

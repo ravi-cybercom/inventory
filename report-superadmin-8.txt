@@ -1,0 +1,62 @@
+
+## /products/import (483 ms)
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 1.0
+
+## /sales (382 ms)
+  CARE SMALL 23: 46x16 Number | 27x16 Date | 57x16 Customer | 42x16 Sold by | 28x16 Total
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 6.0
+  CARE OTHER MODE CONTRAST 1: 2.7 "New invoice"
+  NOTHING "All"
+
+## /purchases/new (276 ms)
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 1.7
+
+## /people/billers (276 ms)
+  CARE SMALL 5: 43x16 Biller ↑ | 31x16 Email | 36x16 Phone | 31x16 Store | 37x16 Status
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 2.4
+
+## /apps/files (276 ms)
+  CARE SMALL 1: 46x20 All files
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 1.4
+  CARE OTHER MODE CONTRAST 2: 2.7 "Upload" | 2.4 "All files"
+  . "New folder" says: Please fill in: Name.
+  NOTHING "All files"
+  NOTHING "All"
+
+## /website/locations (282 ms)
+  CARE SMALL 9: 16x16 Choose every row | 48x16 Name ↑ | 30x16 Code | 67x16 Phone code | 54x16 Currency
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 1.0
+  CARE OTHER MODE CONTRAST 1: 2.7 "Add country"
+  . "Add country" says: Please fill in: Name.
+
+## /clients (281 ms)
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 1.7
+  CARE OTHER MODE CONTRAST 1: 2.7 "Companies"
+
+## /reports/suppliers (276 ms)
+  CARE SMALL 7: 47x16 Supplier | 36x16 Phone | 62x16 Purchases | 28x16 Total | 25x16 Paid
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 1.0
+
+## /settings/invoices (277 ms)
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 1.1
+  CARE OTHER MODE CONTRAST 1: 2.7 "Save"
+
+## /products/expired?tab=soon (277 ms)
+  CARE SMALL 9: 45x16 Product | 33x16 Batch | 57x16 Expires ↑ | 65x16 Warehouse | 48x16 Quantity
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 1.1
+  NOTHING "Within 30 days"
+
+## /stock/batches (278 ms)
+  CARE SMALL 12: 45x16 Product | 33x16 Batch | 57x16 Expires ↑ | 65x16 Warehouse | 48x16 Quantity
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 2.3

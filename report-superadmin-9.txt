@@ -1,0 +1,91 @@
+
+## /products/low-stock (588 ms)
+  CARE SMALL 4: 45x16 Product | 54x16 Category | 59x16 In stock ↑ | 42x16 Alert at
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 1.3
+  CARE OTHER MODE CONTRAST 1: 2.7 "Order all of these"
+
+## /sales/new (278 ms)
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 1.4
+  . "Add customer" says: Please fill in: Name.
+
+## /purchase-returns (277 ms)
+  CARE SMALL 9: 46x16 Number | 27x16 Date | 55x16 Purchase | 47x16 Supplier | 32x16 Value
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 1.3
+  CARE OTHER MODE CONTRAST 3: 2.7 "New return" | 2.1 "PO-00007" | 2.4 "PO-00007"
+
+## /stores (276 ms)
+  CARE SMALL 9: 16x16 Choose every row | 45x16 Store ↑ | 52x16 Manager | 59x16 Sells from | 36x16 Phone
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 1.1
+  CARE OTHER MODE CONTRAST 1: 2.7 "Add store"
+  . "Add store" says: Please fill in: Name.
+
+## /apps/projects (280 ms)
+  CARE SMALL 4: 157x20 Count the back shelves | 130x20 Repaint the counter | 22x16 1 comments on Repaint  | 114x20 New price labels
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 1.3
+  CARE OTHER MODE CONTRAST 1: 2.7 "Add task"
+  . "New project" says: Please fill in: Name.
+  . "Add task" says: Please fill in: Task.
+
+## /website/states (277 ms)
+  CARE SMALL 8: 16x16 Choose every row | 48x16 Name ↑ | 30x16 Code | 46x16 Country | 33x16 Cities
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 1.2
+  CARE OTHER MODE CONTRAST 1: 2.7 "Add state"
+  . "Add state" says: Please fill in: Country.
+
+## /clients/companies (280 ms)
+  CARE SMALL 11: 16x16 Choose every row | 69x16 Company ↑ | 45x16 Contact | 31x16 Email | 36x16 Phone
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 1.3
+  CARE OTHER MODE CONTRAST 1: 2.7 "Add company"
+  . "Add company" says: Please fill in: Company.
+  NOTHING "All"
+
+## /reports/supplier_due (279 ms)
+  CARE SMALL 8: 55x16 Purchase | 47x16 Supplier | 53x16 Received | 28x16 Total | 25x16 Paid
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 1.2
+
+## /settings/receipts (276 ms)
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 1.0
+  CARE OTHER MODE CONTRAST 1: 2.7 "Save"
+
+## /users?add=1 (279 ms)
+  CARE SMALL 7: 34x16 Name | 31x16 Email | 36x16 Phone | 25x16 Role | 31x16 Store
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 3.3
+  CARE OTHER MODE CONTRAST 3: 2.7 "Add user" | 2.7 "Approve" | 2.7 "Save"
+  COVERED "Copy sign-up link" [2m      - <div class="no-print fixed inset-0 z-50 bg-black/45 flex items-end sm:items-center justify-center sm:p-4">…</div> intercepts pointer events[22m
+  COVERED "Add user" [2m      - <div class="no-print fixed inset-0 z-50 bg-black/45 flex items-end sm:items-center justify-center sm:p-4">…</div> intercepts pointer events[22m
+  COVERED "Export" [2m      - <div class="no-print fixed inset-0 z-50 bg-black/45 flex items-end sm:items-center justify-center sm:p-4">…</div> intercepts pointer events[22m
+  COVERED "Print this list" [2m      - <div class="no-print fixed inset-0 z-50 bg-black/45 flex items-end sm:items-center justify-center sm:p-4">…</div> intercepts pointer events[22m
+  COVERED "All" [2m      - <div class="no-print fixed inset-0 z-50 bg-black/45 flex items-end sm:items-center justify-center sm:p-4">…</div> intercepts pointer events[22m
+  COVERED "Waiting" [2m      - <div class="no-print fixed inset-0 z-50 bg-black/45 flex items-end sm:items-center justify-center sm:p-4">…</div> intercepts pointer events[22m
+  COVERED "Active" [2m      - <input value="" id="_r_no_" type="text" class="field"/> from <div class="no-print fixed inset-0 z-50 bg-black/45 flex items-end sm:items-center justify-center sm:p-4">…</div> subtree intercepts pointer events[22m
+  COVERED "Blocked" [2m      - <input value="" id="_r_o5_" type="text" class="field"/> from <div class="no-print fixed inset-0 z-50 bg-black/45 flex items-end sm:items-center justify-center sm:p-4">…</div> subtree intercepts pointer events[22m
+  COVERED "All roles" [2m      - <input value="" id="_r_oj_" type="email" class="field"/> from <div class="no-print fixed inset-0 z-50 bg-black/45 flex items-end sm:items-center justify-center sm:p-4">…</div> subtree intercepts pointer events[22m
+  COVERED "All stores" [2m      - <div class="no-print fixed inset-0 z-50 bg-black/45 flex items-end sm:items-center justify-center sm:p-4">…</div> intercepts pointer events[22m
+  COVERED "Name" [2m      - <div class="no-print fixed inset-0 z-50 bg-black/45 flex items-end sm:items-center justify-center sm:p-4">…</div> intercepts pointer events[22m
+  COVERED "Email" [2m      - <div class="no-print fixed inset-0 z-50 bg-black/45 flex items-end sm:items-center justify-center sm:p-4">…</div> intercepts pointer events[22m
+  COVERED "Phone" [2m      - <label for="_r_q8_" class="block mb-1 font-medium">…</label> from <div class="no-print fixed inset-0 z-50 bg-black/45 flex items-end sm:items-center justify-center sm:p-4">…</div> subtree intercepts pointer events[22m
+  COVERED "Role" [2m      - <label for="_r_qn_" class="block mb-1 font-medium">Store</label> from <div class="no-print fixed inset-0 z-50 bg-black/45 flex items-end sm:items-center justify-center sm:p-4">…</div> subtree intercepts pointer events[22m
+  COVERED "Store" [2m      - <label for="_r_r4_" class="block mb-1 font-medium">Store</label> from <div class="no-print fixed inset-0 z-50 bg-black/45 flex items-end sm:items-center justify-center sm:p-4">…</div> subtree intercepts pointer events[22m
+  COVERED "Joined ↓" [2m      - <div class="no-print fixed inset-0 z-50 bg-black/45 flex items-end sm:items-center justify-center sm:p-4">…</div> intercepts pointer events[22m
+  COVERED "Status" [2m      - <div class="no-print fixed inset-0 z-50 bg-black/45 flex items-end sm:items-center justify-center sm:p-4">…</div> intercepts pointer events[22m
+  COVERED "Change" [2m      - <div class="no-print fixed inset-0 z-50 bg-black/45 flex items-end sm:items-center justify-center sm:p-4">…</div> intercepts pointer events[22m
+  COVERED "Approve" [2m      - <div class="no-print fixed inset-0 z-50 bg-black/45 flex items-end sm:items-center justify-center sm:p-4">…</div> intercepts pointer events[22m
+  . "Add user" says: Please fill in: Name.
+  . "Add user" says: Please fill in: Name.
+  ALERT after "Save": Please fill in: Name.
+  NOTHING in "Add user" for "Save"
+  . "Add user" says: Please fill in: Name.
+
+## /stock/count (283 ms)
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 1.1

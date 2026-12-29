@@ -1,0 +1,95 @@
+
+## /pos/orders (601 ms)
+  CARE SMALL 23: 46x16 Number | 27x16 Date | 57x16 Customer | 42x16 Sold by | 28x16 Total
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 5.3
+  CARE OTHER MODE CONTRAST 1: 2.7 "Open sales screen"
+
+## /stock/transfers/new (280 ms)
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 1.1
+
+## /gift-cards (280 ms)
+  CARE SMALL 7: 75x16 Card number | 57x16 Customer | 38x16 Issued | 43x16 Expires | 45x16 Amount
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 1.0
+  CARE OTHER MODE CONTRAST 1: 2.7 "Sell gift card"
+  . "Sell a gift card" says: Please fill in: Amount.
+  NOTHING "All"
+
+## /finance/annual (380 ms)
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 2.4
+
+## /apps/calendar (279 ms)
+  CARE NONAME <button tabindex="-1" aria-hidden="true" class="sm:hidden absolute inset-0 pt-9"><span cla
+  CARE NONAME <button tabindex="-1" aria-hidden="true" class="sm:hidden absolute inset-0 pt-9"><span cla
+  CARE NONAME <button tabindex="-1" aria-hidden="true" class="sm:hidden absolute inset-0 pt-9"><span cla
+  CARE NONAME <button tabindex="-1" aria-hidden="true" class="sm:hidden absolute inset-0 pt-9"><span cla
+  CARE NONAME <button tabindex="-1" aria-hidden="true" class="sm:hidden absolute inset-0 pt-9"><span cla
+  CARE NONAME <button tabindex="-1" aria-hidden="true" class="sm:hidden absolute inset-0 pt-9"><span cla
+  CARE NONAME <button tabindex="-1" aria-hidden="true" class="sm:hidden absolute inset-0 pt-9"><span cla
+  CARE NONAME <button tabindex="-1" aria-hidden="true" class="sm:hidden absolute inset-0 pt-9"><span cla
+  CARE NONAME <button tabindex="-1" aria-hidden="true" class="sm:hidden absolute inset-0 pt-9"><span cla
+  CARE NONAME <button tabindex="-1" aria-hidden="true" class="sm:hidden absolute inset-0 pt-9"><span cla
+  CARE NONAME <button tabindex="-1" aria-hidden="true" class="sm:hidden absolute inset-0 pt-9"><span cla
+  CARE NONAME <button tabindex="-1" aria-hidden="true" class="sm:hidden absolute inset-0 pt-9"><span cla
+  CARE NONAME <button tabindex="-1" aria-hidden="true" class="sm:hidden absolute inset-0 pt-9"><span cla
+  CARE NONAME <button tabindex="-1" aria-hidden="true" class="sm:hidden absolute inset-0 pt-9"><span cla
+  CARE NONAME <button tabindex="-1" aria-hidden="true" class="sm:hidden absolute inset-0 pt-9"><span cla
+  CARE NONAME <button tabindex="-1" aria-hidden="true" class="sm:hidden absolute inset-0 pt-9"><span cla
+  CARE NONAME <button tabindex="-1" aria-hidden="true" class="sm:hidden absolute inset-0 pt-9"><span cla
+  CARE NONAME <button tabindex="-1" aria-hidden="true" class="sm:hidden absolute inset-0 pt-9"><span cla
+  CARE NONAME <button tabindex="-1" aria-hidden="true" class="sm:hidden absolute inset-0 pt-9"><span cla
+  CARE NONAME <button tabindex="-1" aria-hidden="true" class="sm:hidden absolute inset-0 pt-9"><span cla
+  CARE NONAME <button tabindex="-1" aria-hidden="true" class="sm:hidden absolute inset-0 pt-9"><span cla
+  CARE NONAME <button tabindex="-1" aria-hidden="true" class="sm:hidden absolute inset-0 pt-9"><span cla
+  CARE NONAME <button tabindex="-1" aria-hidden="true" class="sm:hidden absolute inset-0 pt-9"><span cla
+  CARE NONAME <button tabindex="-1" aria-hidden="true" class="sm:hidden absolute inset-0 pt-9"><span cla
+  CARE NONAME <button tabindex="-1" aria-hidden="true" class="sm:hidden absolute inset-0 pt-9"><span cla
+  CARE NONAME <button tabindex="-1" aria-hidden="true" class="sm:hidden absolute inset-0 pt-9"><span cla
+  CARE NONAME <button tabindex="-1" aria-hidden="true" class="sm:hidden absolute inset-0 pt-9"><span cla
+  CARE NONAME <button tabindex="-1" aria-hidden="true" class="sm:hidden absolute inset-0 pt-9"><span cla
+  CARE NONAME <button tabindex="-1" aria-hidden="true" class="sm:hidden absolute inset-0 pt-9"><span cla
+  CARE NONAME <button tabindex="-1" aria-hidden="true" class="sm:hidden absolute inset-0 pt-9"><span cla
+  CARE NONAME <button tabindex="-1" aria-hidden="true" class="sm:hidden absolute inset-0 pt-9"><span cla
+  CARE NONAME <button tabindex="-1" aria-hidden="true" class="sm:hidden absolute inset-0 pt-9"><span cla
+  CARE NONAME <button tabindex="-1" aria-hidden="true" class="sm:hidden absolute inset-0 pt-9"><span cla
+  CARE NONAME <button tabindex="-1" aria-hidden="true" class="sm:hidden absolute inset-0 pt-9"><span cla
+  CARE NONAME <button tabindex="-1" aria-hidden="true" class="sm:hidden absolute inset-0 pt-9"><span cla
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 1.0
+  CARE OTHER MODE CONTRAST 2: 2.7 "Add event" | 2.7 "29"
+  NOTHING "Month"
+  . "Add event" says: Please fill in: Title.
+  NOTHING "Today"
+
+## /website/reviews (278 ms)
+  CARE SMALL 12: 16x16 Choose every row | 45x16 Product | 37x16 Rating | 42x16 Review | 15x16 By
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 2.0
+  NOTHING "All"
+
+## /custom-fields (278 ms)
+  CARE SMALL 9: 16x16 Choose every row | 27x16 Field | 70x16 Shows on ↑ | 28x16 Type | 51x16 Required
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 1.1
+  CARE OTHER MODE CONTRAST 1: 2.7 "Add field"
+  . "Add field" says: Please fill in: Field name.
+  NOTHING "All"
+
+## /reports/sold_stock (280 ms)
+  CARE SMALL 25: 45x16 Product | 25x16 SKU | 25x16 Sold | 52x16 Returned | 32x16 Sales
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 5.3
+
+## /settings/numbers (279 ms)
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 2.4
+  CARE OTHER MODE CONTRAST 1: 2.7 "Save"
+
+## /site/cart (383 ms)
+  CARE SMALL 1: 131x20 Back to the shop
+  CARE H1 0
+  CARE LONG 1.0
+  CARE OTHER MODE CONTRAST 3: 2.4 "Back office" | 2.6 "Back to the shop" | 2.4 "See what we have"

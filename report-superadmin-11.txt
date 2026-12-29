@@ -1,0 +1,82 @@
+
+## /products/tags (589 ms)
+  CARE SMALL 2: 59x16 Product ↑ | 33x16 Stock
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 2.8
+
+## /refunds (277 ms)
+  CARE SMALL 10: 46x16 Number | 27x16 Date | 25x16 Sale | 57x16 Customer | 32x16 Value
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 1.5
+  CARE OTHER MODE CONTRAST 3: 2.4 "INV-00240" | 2.4 "INV-00062" | 2.4 "INV-00142"
+  NOTHING "Money given back"
+
+## /finance/income (280 ms)
+  CARE SMALL 11: 16x16 Choose every row | 46x16 Number | 41x16 Date ↓ | 54x16 Category | 30x16 From
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 1.5
+  CARE OTHER MODE CONTRAST 1: 2.7 "Add income"
+  . "Add income" says: Please fill in: Category.
+  NOTHING "All"
+
+## /hr/employees (280 ms)
+  CARE SMALL 15: 16x16 Choose every row | 48x16 Name ↑ | 30x16 Code | 69x16 Designation | 68x16 Department
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 2.2
+  CARE OTHER MODE CONTRAST 1: 2.7 "Add employee"
+  . "Add employee" says: Please fill in: Full name.
+  NOTHING "Active"
+
+## /apps/contacts (282 ms)
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 3.7
+  CARE OTHER MODE CONTRAST 1: 2.7 "Add contact"
+  . "Add contact" says: Please fill in: Name.
+  NOTHING "Everyone18"
+
+## /delivery-choices (279 ms)
+  CARE SMALL 10: 16x16 Choose every row | 40x16 Choice | 66x16 Description | 30x16 Price | 57x16 Free from
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 1.1
+  CARE OTHER MODE CONTRAST 1: 2.7 "Add choice"
+
+## /clients/domains (282 ms)
+  CARE SMALL 6: 16x16 Choose every row | 58x16 Domain ↑ | 55x16 Company | 43x16 Expires | 37x16 Status
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 1.0
+  CARE OTHER MODE CONTRAST 1: 2.7 "Add domain"
+  NOTHING "All"
+
+## /reports/attendance (276 ms)
+  CARE SMALL 8: 30x16 Code | 56x16 Employee | 45x16 Present | 25x16 Late | 55x16 Half days
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 2.3
+
+## /settings/payments (276 ms)
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 1.0
+  CARE OTHER MODE CONTRAST 1: 2.7 "Save"
+
+## /sales/returns?add=1 (278 ms)
+  CARE SMALL 10: 46x16 Number | 27x16 Date | 25x16 Sale | 57x16 Customer | 32x16 Value
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 1.5
+  CARE OTHER MODE CONTRAST 4: 2.7 "New return" | 2.4 "INV-00240" | 2.4 "INV-00062" | 2.4 "INV-00142"
+  COVERED "New return" [2m      - <div class="no-print fixed inset-0 z-50 bg-black/45 flex items-end sm:items-center justify-center sm:p-4">…</div> intercepts pointer events[22m
+  COVERED "Export" [2m      - <div class="no-print fixed inset-0 z-50 bg-black/45 flex items-end sm:items-center justify-center sm:p-4">…</div> intercepts pointer events[22m
+  COVERED "Print this list" [2m      - <div class="no-print fixed inset-0 z-50 bg-black/45 flex items-end sm:items-center justify-center sm:p-4">…</div> intercepts pointer events[22m
+  COVERED "From date" [2m      - <button class="flex w-full items-center gap-3 py-2.5 text-start hover:bg-soft rounded-lg px-2">…</button> from <div class="no-print fixed inset-0 z-50 bg-black/45 flex items-end sm:items-center justify-center sm:p-4">…</div> subtree intercepts pointer events[22m
+  COVERED "To date" [2m      - <div class="no-print fixed inset-0 z-50 bg-black/45 flex items-end sm:items-center justify-center sm:p-4">…</div> intercepts pointer events[22m
+  COVERED "Number" [2m      - <div class="no-print fixed inset-0 z-50 bg-black/45 flex items-end sm:items-center justify-center sm:p-4">…</div> intercepts pointer events[22m
+  COVERED "Date" [2m      - <div class="px-5 pb-4 overflow-y-auto">…</div> from <div class="no-print fixed inset-0 z-50 bg-black/45 flex items-end sm:items-center justify-center sm:p-4">…</div> subtree intercepts pointer events[22m
+  COVERED "Sale" [2m      - <span class="block text-xs text-dim truncate">Walk-in customer, 29 Dec 2026</span> from <div class="no-print fixed inset-0 z-50 bg-black/45 flex items-end sm:items-center justify-center sm:p-4">…</div> subtree intercepts pointer events[22m
+  COVERED "Customer" [2m      - <button class="flex w-full items-center gap-3 py-2.5 text-start hover:bg-soft rounded-lg px-2">…</button> from <div class="no-print fixed inset-0 z-50 bg-black/45 flex items-end sm:items-center justify-center sm:p-4">…</div> subtree intercepts pointer events[22m
+  COVERED "Value" [2m      - <div class="no-print fixed inset-0 z-50 bg-black/45 flex items-end sm:items-center justify-center sm:p-4">…</div> intercepts pointer events[22m
+  COVERED "Refunded" [2m      - <div class="no-print fixed inset-0 z-50 bg-black/45 flex items-end sm:items-center justify-center sm:p-4">…</div> intercepts pointer events[22m
+  COVERED "By" [2m      - <div class="no-print fixed inset-0 z-50 bg-black/45 flex items-end sm:items-center justify-center sm:p-4">…</div> intercepts pointer events[22m
+  COVERED "SR-00001" [2m      - <div class="no-print fixed inset-0 z-50 bg-black/45 flex items-end sm:items-center justify-center sm:p-4">…</div> intercepts pointer events[22m
+  . "Return from INV-00311" says: Enter how many are coming back.
+
+## /stock/slow (278 ms)
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 1.6

@@ -1,0 +1,79 @@
+
+## /products (585 ms)
+  CARE SMALL 20: 16x16 Choose every row | 45x16 Product | 25x16 SKU | 54x16 Category | 34x16 Brand
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 4.8
+  CARE OTHER MODE CONTRAST 1: 2.7 "Add product"
+  NOTHING "All"
+
+## /stock/history (277 ms)
+  CARE SMALL 7: 47x16 When ↓ | 45x16 Product | 65x16 Warehouse | 43x16 Reason | 60x16 Reference
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 4.1
+
+## /purchases (277 ms)
+  CARE SMALL 16: 46x16 Number | 47x16 Supplier | 47x16 Ordered | 67x16 Received ↓ | 32x16 Items
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 3.4
+  CARE OTHER MODE CONTRAST 1: 2.7 "New purchase"
+  NOTHING "All"
+
+## /people/customers (277 ms)
+  CARE SMALL 22: 16x16 Choose every row | 71x16 Customer ↑ | 36x16 Phone | 31x16 Email | 23x16 City
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 2.7
+  CARE OTHER MODE CONTRAST 1: 2.7 "Add customer"
+  . "Add customer" says: Please fill in: Name.
+  NOTHING "All"
+
+## /apps/todo (276 ms)
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 1.0
+  CARE OTHER MODE CONTRAST 1: 2.7 "Add"
+  ALERT after "Add": Write what needs doing first.
+  NOTHING "Open"
+  ALERT after "Open": Write what needs doing first.
+  ALERT after "Due now": Write what needs doing first.
+  ALERT after "Important": Write what needs doing first.
+  ALERT after "Done": Write what needs doing first.
+  ALERT after "All": Write what needs doing first.
+  ALERT after "Bin": Write what needs doing first.
+  ALERT after "Show tag": Write what needs doing first.
+
+## /website/testimonials (277 ms)
+  ALERT on open: Write what needs doing first.
+  CARE SMALL 9: 16x16 Choose every row | 34x16 Name | 25x16 Role | 37x16 Rating | 85x16 What they said
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 1.1
+  CARE OTHER MODE CONTRAST 1: 2.7 "Add testimonial"
+  ALERT after "Export": Write what needs doing first.
+  . "Add testimonial" says: Please fill in: Name.
+
+## /blocked-addresses (278 ms)
+  CARE SMALL 5: 16x16 Choose every row | 49x16 Address | 43x16 Reason | 51x16 Added ↓ | 16x16 Choose address
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 1.0
+  CARE OTHER MODE CONTRAST 1: 2.7 "Add address"
+  . "Add address" says: Please fill in: Internet (IP) address.
+
+## /reports/customers (278 ms)
+  CARE SMALL 12: 57x16 Customer | 36x16 Phone | 40x16 Orders | 28x16 Total | 25x16 Paid
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 2.2
+
+## /settings/features (277 ms)
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 1.5
+  CARE OTHER MODE CONTRAST 1: 2.7 "Save"
+
+## /sales?tab=late (281 ms)
+  CARE SMALL 18: 46x16 Number | 27x16 Date | 57x16 Customer | 42x16 Sold by | 28x16 Total
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 4.4
+  CARE OTHER MODE CONTRAST 1: 2.7 "New invoice"
+  NOTHING "Overdue"
+
+## /cash (275 ms)
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 1.0
+  CARE OTHER MODE CONTRAST 1: 2.7 "Open the drawer"

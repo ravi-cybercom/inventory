@@ -1,0 +1,76 @@
+
+## / (279 ms)
+  CARE SMALL 19: 66x20 View all | 81x21 INV-00304 | 80x21 INV-00302 | 80x21 INV-00303 | 77x21 INV-00301
+  CARE TINY 3: 10px 8 | 10px 1 | 11px 1
+  CARE LONG 4.7
+  CARE OTHER MODE CONTRAST 6: 2.7 "New sale" | 2.4 "View all" | 2.4 "Accounts" | 2.7 "Total balance" | 2.7 "₹9,16,535.27"
+  NOTHING "All"
+
+## /units (277 ms)
+  CARE SMALL 12: 16x16 Choose every row | 37x16 Unit ↑ | 66x16 Short name | 93x16 Sold in fractions | 16x16 Choose Box
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 1.5
+  CARE OTHER MODE CONTRAST 1: 2.7 "Add unit"
+  . "Add unit" says: Please fill in: Name.
+
+## /deliveries (278 ms)
+  CARE SMALL 23: 33x16 Order | 27x16 Date | 57x16 Customer | 36x16 Phone | 49x16 Address
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 4.7
+  NOTHING "All"
+
+## /finance/balance-sheet (277 ms)
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 1.3
+
+## /hr/leaves (277 ms)
+  CARE SMALL 10: 16x16 Choose every row | 56x16 Employee | 28x16 Type | 44x16 From ↓ | 14x16 To
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 1.4
+  CARE OTHER MODE CONTRAST 2: 2.7 "Add request" | 2.7 "Approve"
+  . "Add request" says: Please fill in: Employee.
+  NOTHING "All"
+
+## /website/pages (279 ms)
+  CARE SMALL 6: 16x16 Choose every row | 39x16 Title ↑ | 49x16 Address | 48x16 Updated | 37x16 Status
+  CARE TINY 2: 10px 7 | 10px 1
+  CARE LONG 1.0
+  CARE OTHER MODE CONTRAST 2: 2.7 "Add page" | 2.4 "/about-us"
+  . "Add page" says: Please fill in: Title.
+  NOTHING "All"
+
+## /warranties (280 ms)
+  CARE SMALL 7: 16x16 Choose every row | 67x16 Warranty ↑ | 83x16 What it covers | 40x16 Length | 37x16 Status
+  CARE TINY 2: 10px 7 | 10px 1
+  CARE LONG 1.0
+  CARE OTHER MODE CONTRAST 1: 2.7 "Add warranty"
+  . "Add warranty" says: Please fill in: Name.
+
+## /reports/categories (279 ms)
+  CARE SMALL 4: 54x16 Category | 59x16 Items sold | 32x16 Sales | 32x16 Profit
+  CARE TINY 2: 10px 7 | 10px 1
+  CARE LONG 2.2
+
+## /reports/tax (277 ms)
+  CARE SMALL 4: 28x16 Type | 26x16 Rate | 91x16 Taxable amount | 21x16 Tax
+  CARE TINY 2: 10px 7 | 10px 1
+  CARE LONG 1.9
+
+## /site (282 ms)
+  CARE NONAME <a class="block aspect-square overflow-hidden" href="#/site/shop/86683262-dc5f-423d-9abd-3
+  CARE NONAME <a class="block aspect-square overflow-hidden" href="#/site/shop/7a73b7cf-966f-4c75-9527-d
+  CARE NONAME <a class="block aspect-square overflow-hidden" href="#/site/shop/02da13fa-d456-4807-a57c-e
+  CARE NONAME <a class="block aspect-square overflow-hidden" href="#/site/shop/40909626-73b4-4ed0-a4bd-6
+  CARE SMALL 5: 99x20 See everything | 137x20 Banana chips | 137x20 Basmati rice | 137x20 Clear phone case | 137x20 Cotton shirt blue
+  CARE LONG 2.5
+  CARE OTHER MODE CONTRAST 3: 2.4 "Back office" | 2.6 "See everything" | 2.7 "Add to cart"
+
+## /purchase-orders> (1059 ms)
+  CARE TINY 2: 10px 7 | 10px 1
+  CARE LONG 1.8
+  CARE OTHER MODE CONTRAST 1: 2.7 "Receive goods"
+
+## /summary (277 ms)
+  CARE TINY 2: 10px 7 | 10px 1
+  CARE LONG 1.8
+  CARE OTHER MODE CONTRAST 1: 2.7 "Share on WhatsApp"

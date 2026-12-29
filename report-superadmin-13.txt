@@ -1,0 +1,67 @@
+
+## /categories (589 ms)
+  CARE SMALL 13: 16x16 Choose every row | 68x16 Category ↑ | 30x16 Code | 66x16 Description | 52x16 Products
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 1.7
+  CARE OTHER MODE CONTRAST 1: 2.7 "Add category"
+  . "Add category" says: Please fill in: Name.
+
+## /quotations (280 ms)
+  CARE SMALL 9: 16x16 Choose every row | 46x16 Number | 27x16 Date | 55x16 Valid until | 57x16 Customer
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 1.0
+  CARE OTHER MODE CONTRAST 1: 2.7 "New quotation"
+  NOTHING "All"
+
+## /finance/income-categories (278 ms)
+  CARE SMALL 6: 16x16 Choose every row | 54x16 Category | 44x16 Code ↑ | 37x16 Status | 16x16 Choose Other income
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 1.0
+  CARE OTHER MODE CONTRAST 1: 2.7 "Add category"
+  . "Add category" says: Please fill in: Name.
+
+## /hr/designations (279 ms)
+  CARE SMALL 6: 16x16 Choose every row | 83x16 Designation ↑ | 68x16 Department | 37x16 Status | 16x16 Choose Sales executive
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 1.0
+  CARE OTHER MODE CONTRAST 1: 2.7 "Add designation"
+  . "Add designation" says: Please fill in: Name.
+
+## /apps/calls (280 ms)
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 1.0
+
+## /roles (278 ms)
+  CARE SMALL 8: 16x16 Choose every row | 25x16 Role | 81x16 What it can do | 39x16 People | 37x16 Status
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 3.2
+  CARE OTHER MODE CONTRAST 1: 2.7 "Add role"
+
+## /clients/payments (279 ms)
+  CARE SMALL 12: 106x20 Take a payment | 16x16 Choose every row | 46x16 Number | 55x16 Company | 51x16 Package
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 1.3
+  CARE OTHER MODE CONTRAST 1: 2.6 "Take a payment"
+
+## /reports/low_stock (282 ms)
+  CARE SMALL 10: 45x16 Product | 25x16 SKU | 54x16 Category | 33x16 Stock | 42x16 Alert at
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 1.5
+
+## /settings/access (282 ms)
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 1.0
+  CARE OTHER MODE CONTRAST 1: 2.7 "Save"
+
+## /sales?tab=unpaid (383 ms)
+  CARE SMALL 23: 46x16 Number | 27x16 Date | 57x16 Customer | 42x16 Sold by | 28x16 Total
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 6.0
+  CARE OTHER MODE CONTRAST 1: 2.7 "New invoice"
+  NOTHING "Unpaid"
+
+## /stock-alerts (278 ms)
+  CARE SMALL 7: 16x16 Choose every row | 45x16 Product | 34x16 Name | 36x16 Phone | 51x16 Asked ↑
+  CARE TINY 2: 10px 8 | 10px 1
+  CARE LONG 1.0
+  NOTHING "Back in stock"
