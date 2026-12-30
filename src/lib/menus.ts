@@ -31,6 +31,6 @@ export function missing(perms: string[], l: MenuLeaf): string[] | null {
 }
 /** What a role can be allowed to do: the area, the permission to look, the permission to change */
 export const PERMS: [string, string, string?, string?][] = [['Dashboard', 'dashboard.view'], ['Sales screen', '', 'pos.use'], ['Products', 'products.view', 'products.manage'], ['Stock', 'stock.view', 'stock.manage'], ['Sales and quotations', 'sales.view', 'sales.manage'], ['Purchases', 'purchases.view', 'purchases.manage'], ['Offers', 'promo.view', 'promo.manage'], ['Customers and suppliers', 'people.view', 'people.manage'], ['Finance', 'finance.view', 'finance.manage'], ['Staff, leave and payroll', 'hr.view', 'hr.manage'], ['Reports', 'reports.view'], ['Activity', 'activity.view'], ['Website', '', 'website.manage'], ['Users', '', 'users.manage'], ['Settings, taxes, warehouses', '', 'settings.manage'], ['Own deliveries', 'delivery.view']]
-export const EXTRA: [string, string][] = [['sales.discount', 'Give discounts and change prices'], ['sales.refund', 'Take returns, refund and void sales']]
+export const EXTRA: [string, string][] = [['products.add', 'Add a missing product while making a bill'], ['sales.discount', 'Give discounts and change prices'], ['sales.refund', 'Take returns, refund and void sales']]
 /** The words for a permission, as the role page shows them */
 export const permName = (p: string) => { const r = PERMS.find(x => x[1] === p || x[2] === p); return r ? r[0] : EXTRA.find(x => x[0] === p)?.[1] ?? p }

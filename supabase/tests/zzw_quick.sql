@@ -1,0 +1,27 @@
+-- A missing product is added from the bill, by whoever has the right, and the manager hears about it
+reset role; update public.settings set tax_number = '24AAAAA0000A1Z8', state_code = '24', round_to = 0, allow_negative_stock = false where id = 1; update public.products set to_check = false;
+create function t.quick(x jsonb) returns uuid language sql as $$ select public.quick_product(jsonb_build_object('name', 'Quick soap', 'sell_price', 118, 'tax_inclusive', true, 'tax_id', (select id from public.taxes where rate = 18 limit 1), 'unit_id', (select id from public.units where name = 'Piece'), 'opening_stock', 5, 'warehouse_id', t.g('wh')) || x) $$;
+create function t.p(x text) returns public.products language sql security definer as $$ select * from public.products where id = t.g(x) $$;
+create function t.may(yes boolean) returns void language sql security definer as $$ update public.roles set permissions = case when yes then permissions || '{products.add}' else array_remove(permissions, 'products.add') end where id = (select role_id from public.profiles where id = t.g('cashier')) $$;
+create function t.told() returns text language sql as $$ select x->>'text' from jsonb_array_elements(public.notifications()) x where x->>'kind' = 'new_product' $$;
+grant execute on all functions in schema t to authenticated; set role authenticated;
+select t.login(t.g('cashier')); select t.fails('select t.quick(''{}'')', 'permission', 'a cashier cannot add a product by default');
+select t.may(true); select t.s('q1', t.quick('{"barcode":"8901234500011","cost_price":70,"status":"draft","discount_pct":50,"sku":"MINE"}'));
+select t.ok((select sell_price = 118 and tax_inclusive and barcode = '8901234500011' and status = 'active' and cost_price = 0 and discount_pct = 0 and sku <> 'MINE' and to_check from t.p('q1')), 'with the right they can, and only with the few details of the short form');
+select t.ok((select (x->>'stock')::numeric = 5 and (x->>'sell_price')::numeric = 118 from jsonb_array_elements(public.counter_products(t.g('wh'))) x where x->>'id' = t.g('q1')::text), 'it is at the counter at once, with its stock');
+select t.fails('select t.quick(''{"name":"Other","barcode":"8901234500011"}'')', 'Quick soap already has this barcode', 'a barcode belongs to one product');
+select t.fails('select t.quick(''{"name":" quick SOAP "}'')', 'already a product called "Quick soap"', 'and so does a name');
+select t.fails('select t.quick(''{"name":"  "}'')', 'Enter a product name', 'it needs a name'); select t.fails('select t.quick(''{"name":"Q","sell_price":0}'')', 'Enter the selling price', 'a price'); select t.fails('select t.quick(''{"name":"Q","sell_price":-1}'')', 'cannot be negative', 'a real one');
+select t.fails('select t.quick(''{"name":"Q","opening_stock":-2}'')', 'cannot be negative', 'no negative stock'); select t.fails('select t.quick(''{"name":"Q","opening_stock":1.5}'')', 'whole numbers', 'half a piece is not stock'); select t.fails('select t.quick(''{"name":"Q","hsn_code":"12"}'')', '4 to 8 digits', 'an HSN code is checked'); select t.fails('select t.quick(jsonb_build_object(''name'', ''Q'', ''warehouse_id'', gen_random_uuid()))', 'warehouse', 'stock needs a place');
+select t.fails('select public.save_product(''{"name":"Z"}'')', 'permission', 'the right opens nothing else'); select t.ok(t.told() is null, 'the cashier hears nothing about it');
+select t.s('qs', (public.create_sale(jsonb_build_object('warehouse_id', t.g('wh'), 'items', jsonb_build_array(jsonb_build_object('product_id', t.g('q1'), 'qty', 2, 'unit_price', 118, 'discount_pct', 0)), 'payments', jsonb_build_array(jsonb_build_object('account_id', t.g('cash'), 'settle', true))))->>'id')::uuid);
+select t.login(t.g('admin')); select t.ok((select total = 236 and tax = 36 from public.v_sales where id = t.g('qs')) and (select stock = 3 and to_check from public.v_products where id = t.g('q1')), 'and it is sold');
+select t.ok(t.told() like '1 product was added%', 'who looks after the products is told');
+select public.save_product((select to_jsonb(p) from public.products p where id = t.g('q1')) || '{"cost_price":70}'); select t.ok(t.told() is null and (t.p('q1')).cost_price = 70, 'until they have saved it once');
+-- somebody who manages products gives the cost at once, and stock is worth that
+select t.s('q2', t.quick('{"name":"Quick brush","cost_price":20,"opening_stock":10}')); select t.ok(not (t.p('q2')).to_check and (t.p('q2')).cost_price = 20 and t.told() is null, 'a full one needs no check');
+-- for an order to a supplier: a cost, no stock yet, and it can be sold once it has a price
+select t.s('q3', t.quick('{"name":"Quick bucket","buying":true,"cost_price":60,"sell_price":"","opening_stock":9}')); select t.ok((select cost_price = 60 and sell_price = 0 and to_check and stock = 0 from public.v_products where id = t.g('q3')), 'on an order the goods still have to come');
+select t.s('qo', public.save_purchase(jsonb_build_object('supplier_id', (select id from public.suppliers limit 1), 'warehouse_id', t.g('wh'), 'order_date', app.today(), 'status', 'received', 'items', jsonb_build_array(jsonb_build_object('product_id', t.g('q3'), 'name', 'Quick bucket', 'qty', 4, 'unit_cost', 60, 'tax_rate', 18)))));
+select t.ok((select stock = 4 from public.v_products where id = t.g('q3')), 'and are there once they are received'); select t.books();
+select t.may(false); select t.login(t.g('cashier')); select t.fails('select t.quick(''{"name":"Q9"}'')', 'permission', 'the right can be taken away again'); reset role;

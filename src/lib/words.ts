@@ -624,4 +624,10 @@ Correct this first|पहले इसे ठीक करें|صحّح هذا
 Look at this before you file|फ़ाइल करने से पहले इसे देखें|راجع هذا قبل التقديم|Revise esto antes de presentar|À vérifier avant de déclarer|Vor der Abgabe prüfen
 How to upload it|इसे अपलोड कैसे करें|كيفية رفعه|Cómo subirlo|Comment l'envoyer|So laden Sie sie hoch
 On the GST portal|GST पोर्टल पर|على بوابة GST|En el portal GST|Sur le portail GST|Im GST-Portal
+New product|नया उत्पाद|منتج جديد|Producto nuevo|Nouveau produit|Neues Produkt
+Add to the bill|बिल में जोड़ें|أضف إلى الفاتورة|Añadir a la factura|Ajouter à la facture|Zur Rechnung hinzufügen
+Add to the order|ऑर्डर में जोड़ें|أضف إلى الطلب|Añadir al pedido|Ajouter à la commande|Zur Bestellung hinzufügen
+In stock now|अभी स्टॉक में|المتوفر الآن|En stock ahora|En stock maintenant|Jetzt auf Lager
+More details|और जानकारी|مزيد من التفاصيل|Más detalles|Plus de détails|Weitere Angaben
+To check|जाँचना है|للمراجعة|Por revisar|À vérifier|Zu prüfen
 `

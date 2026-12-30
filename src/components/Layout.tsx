@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate, useNavigationType } from 'react-router'
-import { Bell, ChevronDown, Lock, LogOut, Maximize, Menu, MessageCircle, Moon, Palette, Package, Plus, Search, Settings, ShoppingBag, CalendarClock, CalendarOff, HandCoins, Mail, PackageCheck, CloudOff, Users, Sun, Undo2, UserRound, X } from 'lucide-react'
+import { Bell, ChevronDown, Lock, LogOut, Maximize, Menu, MessageCircle, Moon, Palette, Package, Plus, Search, Settings, ShoppingBag, CalendarClock, CalendarOff, HandCoins, Mail, PackageCheck, PackagePlus, CloudOff, Users, Sun, Undo2, UserRound, X } from 'lucide-react'
 import { useList, useRpc, type Row } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import { ACCENTS, isDark, setLook, useLook, type Look } from '../lib/look'
@@ -20,7 +20,7 @@ function Menu$({ label, icon, badge, children, wide }: { label: string; icon: Re
   return <div ref={box} className="relative"><button aria-label={badge ? `${label}, ${badge} new` : label} title={label} aria-expanded={open} onClick={() => set(!open)} className="relative size-10 rounded-lg grid place-items-center text-dim hover:bg-soft hover:text-ink">{icon}{!!badge && <span className="absolute -top-0.5 -end-0.5 min-w-4.5 h-4.5 px-1 rounded-full bg-pop text-pop-ink text-[10px] font-bold grid place-items-center">{badge > 99 ? '99+' : badge}</span>}</button>
     {open && <div className={cx('absolute end-0 mt-2 card shadow-xl z-50 py-1.5 max-h-[75vh] overflow-y-auto', wide ? 'w-80 max-sm:fixed max-sm:inset-x-3 max-sm:w-auto' : 'w-56')}>{children(() => set(false))}</div>}</div>
 }
-const NOTE: Record<string, any> = { low_stock: Package, expiry: CalendarClock, due: HandCoins, users: Users, online: ShoppingBag, leave: CalendarOff, refund: Undo2, mail: Mail, back: PackageCheck, offline: CloudOff }
+const NOTE: Record<string, any> = { low_stock: Package, expiry: CalendarClock, due: HandCoins, users: Users, online: ShoppingBag, leave: CalendarOff, refund: Undo2, mail: Mail, back: PackageCheck, offline: CloudOff, new_product: PackagePlus }
 const mi = 'flex w-full items-center gap-2.5 px-4 py-2 hover:bg-soft text-start'
 const QUICK: [string, string, string][] = [['Sale', '/pos', 'pos.use'], ['Invoice', '/sales/new', 'sales.manage'], ['Quotation', '/quotations/new', 'sales.manage'], ['Purchase', '/purchases/new', 'purchases.manage'], ['Product', '/products/new', 'products.manage'], ['Category', '/categories?add=1', 'products.manage'], ['Customer', '/people/customers?add=1', 'people.manage'], ['Supplier', '/people/suppliers?add=1', 'people.manage'], ['Expense', '/finance/expenses?add=1', 'finance.manage'], ['Stock transfer', '/stock/transfers/new', 'stock.manage'], ['Return', '/sales/returns?add=1', 'sales.refund'], ['User', '/users?add=1', 'users.manage']]
 
