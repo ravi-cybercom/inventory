@@ -70,7 +70,7 @@ jobs:
         if: always()
         with: { name: screens, path: screens, retention-days: 7, if-no-files-found: ignore }
       - name: Keep the latest pictures on the screens branch
-        if: always() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        if: always() && github.event_name != 'pull_request' && contains(fromJSON('["refs/heads/main", "refs/heads/audit-run"]'), github.ref)
         run: |
           test -d screens || exit 0
           cd screens

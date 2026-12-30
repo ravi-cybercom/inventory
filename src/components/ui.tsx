@@ -158,7 +158,7 @@ const HUES = ['bg-brand-soft text-brand', 'bg-good-soft text-good', 'bg-warn-sof
 export interface Col { key: string; label: string; num?: boolean; render?: (r: Row) => ReactNode; sort?: string | false; total?: (rows: Row[]) => ReactNode; head?: ReactNode; csv?: (r: Row) => any; phone?: 'title' | 'end' | 'sub' | 'act' | 'more'; /** Rows whose buttons show without a tap */ act?: (r: Row) => boolean }
 /** Numbers and dates that should never break over two lines */
 const WHOLE = /^[A-Z]{2,4}-\d+$|^\d{1,2}[ /.-]\w{2,3}[ /.-]\d{2,4}$/
-const STATE = /(^|_)(status|state|active)$/, CLEAR = /^(Total|Price|Amount|Value|Date|When|Placed)$/
+const STATE = /(^|_)(status|state|active)$/, CLEAR = /^(Total|Price|Amount|Value|Date|When|Placed|Ordered|Received|Joined)$/
 const PHONE = 'screen and (max-width: 639px)', isPhone = () => !!globalThis.matchMedia?.(PHONE).matches
 /** True on a narrow screen */
 export function usePhone() { const [on, set] = useState(isPhone); useEffect(() => { const m = globalThis.matchMedia?.(PHONE), f = () => set(m.matches); m?.addEventListener?.('change', f); return () => m?.removeEventListener?.('change', f) }, []); return on }
@@ -168,10 +168,10 @@ function places(cols: Col[], shows: ReactNode[], r: Row, order?: string): Map<Co
   const at = new Map<Col, string>(), real = cols.filter(c => c.key[0] !== '_'), is = (p: string) => real.find(c => c.phone === p)
   const title = is('title') ?? real[0], badge = real.find(c => c !== title && !c.phone && STATE.test(c.key)), end = is('end') ?? real.find(c => c.num && c !== title && !c.phone)
   for (const c of cols) at.set(c, c.key === '_s' ? 'k-s' : c.key === '_a' ? c.phone === 'act' || c.act?.(r) ? 'k-a k-x' : 'k-a' : c === title ? 'k-t' : c === end ? 'k-e' : c === badge ? 'k-g' : c.phone === 'act' ? 'k-x' : 'k-h')
-  const full = (c: Col) => !isEmpty(shows[cols.indexOf(c)]), rest = real.filter(c => at.get(c) === 'k-h' && full(c)), long = (c: Col) => { const x = shows[cols.indexOf(c)]; return typeof x === 'string' ? x.length : 12 }
+  const full = (c: Col) => !isEmpty(shows[cols.indexOf(c)]), rest = real.filter(c => at.get(c) === 'k-h' && full(c)), long = (c: Col) => { const x = shows[cols.indexOf(c)]; return (typeof x === 'string' ? x.length : 12) + (c.num && !CLEAR.test(c.label) ? c.label.length + 1 : 0) }, room = badge ? 30 : 36
   let n = 0, len = 0; const take = (c: Col) => { at.set(c, 'k-b'); n++; len += long(c) }
   for (const c of rest) if (c.phone === 'sub' || (order && (c.sort || c.key) === order)) take(c)
-  for (const num of [false, true]) for (const c of rest) if (n < 2 && len < 26 && at.get(c) === 'k-h' && !c.phone && !!c.num === num) take(c)
+  for (const num of [false, true]) for (const c of rest) if (n < 2 && (!n || len + long(c) <= room) && at.get(c) === 'k-h' && !c.phone && !!c.num === num) take(c)
   return at
 }
 /** On a phone a table with many columns turns into one short entry for each row. A tap opens the rest of it. */
