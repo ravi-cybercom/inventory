@@ -45,6 +45,7 @@
   .tbl th { @apply text-start px-3 py-2.5 text-xs font-semibold text-dim whitespace-nowrap border-b border-line; }
   .tbl td { @apply px-3 py-2.5 border-b border-line align-middle; }
   .tbl tbody tr:last-child td { border-bottom: 0; }
+  .tbl .k-m { display: none; }
 .tbl .num, .num { @apply text-end tabular-nums whitespace-nowrap; }
   @media screen and (max-width: 639px) {
     .tbl.cards { display: block; }
@@ -63,6 +64,46 @@
     .tbl.cards td.k-a .inline-flex { flex-wrap: wrap; justify-content: flex-end; }
     .tbl.cards td.k-t::before, .tbl.cards td.k-s::before, .tbl.cards td.k-a::before { content: none; }
     .tbl.cards td.k-0, .tbl.cards td.k-a:empty { display: none; }
+    /* the lines of a bill: three boxes beside each other */
+    .tbl.cards:not(.short) tbody td:not(.k-t, .k-a, .k-s) { flex-basis: calc(33.333% - .5rem); }
+    /* One short entry for each row: the name and its figure, one line of facts, and the rest after a tap */
+    .tbl.short tbody tr { position: relative; align-items: center; gap: .125rem .5rem; padding: .625rem 1rem; }
+    .tbl.short tbody tr.rest { padding-inline-end: 2.75rem; }
+    .tbl.short tbody tr::after { order: 4; margin-top: -.125rem; }
+    .tbl.short tbody td { order: 8; }
+    .tbl.short tbody td.k-t { order: 1; flex: 1 1 0; min-width: 45%; line-height: 1.25rem; }
+    .tbl.short tbody td.k-t > *, .tbl.short tbody td.k-t > button > * { min-width: 0 !important; }
+    .tbl.short tbody td.k-s { display: none; order: 0; }
+    .tbl.short.picking tbody td.k-s { display: block; }
+    .tbl.short tbody td.k-e { order: 3; flex: none; max-width: 50%; margin-inline-start: auto; font-weight: 600; text-align: end; }
+    .tbl.short tbody td.k-b { order: 5; margin-inline-end: .25rem; flex: 0 1 auto; max-width: 68%; font-size: .8125rem; line-height: 1.125rem; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .tbl.short tbody td.k-b * { display: inline !important; max-width: none; }
+    .tbl.short tbody td.k-g { order: 6; flex: none; margin-inline-start: auto; }
+    .tbl.short tbody tr.one td.k-g { order: 2; }
+    .tbl.short tbody td:is(.k-b, .k-e, .k-g, .k-x)::before { content: none; }
+    .tbl.short tbody td.k-l::before { content: attr(data-l) ' '; display: inline; margin: 0; font-size: .75rem; }
+    .tbl.short tbody td.k-x { order: 7; display: block; flex: none; margin-inline-start: auto; }
+    .tbl.short tbody td:is(.k-h, .k-a:not(.k-x)) { display: none; }
+    .tbl.short tbody tr.open td.k-h { display: block; margin-top: .5rem; }
+    .tbl.short tbody tr.open td.k-a:not(.k-x) { display: block; order: 9; flex: 0 0 100%; margin-top: .5rem; text-align: start; }
+    .tbl.short tbody td.k-0, .tbl.short tbody tr.open td.k-0 { display: none; }
+    .tbl.short .k-m { position: absolute; top: 0; inset-inline-end: 0; display: grid; place-items: center; width: 2.75rem; height: 100%; max-height: 3.75rem; color: var(--dim); }
+    .tbl.short tr.open .k-m svg { transform: rotate(180deg); }
+    /* the picture stands beside both lines */
+    .tbl.short tbody tr:has(td.k-t [data-pic]) { min-height: 3.75rem; padding-inline-start: 4rem; }
+    .tbl.short.picking tbody tr:has(td.k-t [data-pic]) { padding-inline-start: 6rem; }
+    .tbl.short.picking tbody tr:has(td.k-t [data-pic]) td.k-s { position: absolute; inset-inline-start: 1rem; top: 1.25rem; }
+    .tbl.short tbody tr:has([data-pic]) td.k-t [data-pic] { position: absolute; inset-inline-start: 1rem; top: .75rem; }
+    .tbl.short.picking tbody tr:has([data-pic]) td.k-t [data-pic] { inset-inline-start: 3rem; }
+    /* the figures above a list in one line that slides */
+    .strip { display: flex !important; gap: .5rem !important; overflow-x: auto; margin-inline: -1rem; padding-inline: 1rem; scrollbar-width: none; }
+    .strip::-webkit-scrollbar { display: none; }
+    .strip > .card { flex: 1 0 auto; padding: .5rem .75rem !important; }
+    .strip > .card > span, .strip > .card p + p + p { display: none !important; }
+    .strip > .card p { white-space: nowrap; }
+    /* short fields of a long form stand in pairs */
+    .pairs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .pairs > :is(label, p, fieldset, .wide) { grid-column: 1 / -1; }
   }
 }
 @media print {

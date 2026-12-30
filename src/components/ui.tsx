@@ -45,9 +45,9 @@ export const Spinner = () => <div role="status" className="flex justify-center p
 export const Empty = ({ children }: { children: ReactNode }) => <div className="p-10 text-center text-dim">{tr(children)}</div>
 export const ErrorBox = ({ error }: { error: unknown }) => error ? <div role="alert" className="flex gap-2 rounded-lg bg-bad-soft text-bad px-3 py-2.5"><AlertTriangle size={18} className="shrink-0" /><span>{error instanceof Error ? error.message : String(error)}</span></div> : null
 
-export function Field({ label, hint, required, children, wide }: { label: string; hint?: string; required?: boolean; children: (id: string) => ReactNode; wide?: boolean }) {
+export function Field({ label, hint, required, children, wide, full }: { label: string; hint?: string; required?: boolean; children: (id: string) => ReactNode; wide?: boolean; /** The whole width on a phone, in a form with pairs */ full?: boolean }) {
   const id = useId()
-  return <div className={wide ? 'sm:col-span-2' : ''}><label htmlFor={id} className="block mb-1 font-medium">{t(label)}{required && <span className="text-bad"> *</span>}</label>{children(id)}{hint && <p className="mt-1 text-xs text-dim">{t(hint)}</p>}</div>
+  return <div className={wide ? 'wide sm:col-span-2' : full ? 'wide' : ''}><label htmlFor={id} className="block mb-1 font-medium">{t(label)}{required && <span className="text-bad"> *</span>}</label>{children(id)}{hint && <p className="mt-1 text-xs text-dim">{t(hint)}</p>}</div>
 }
 type Opt = { value: string; label: string }
 const MOST = 200
@@ -93,10 +93,10 @@ export function Pick({ from, text = r => r.name, args, empty = 'Choose', ...p }:
   const q = useAll(from, args ?? { order: 'name' })
   return <Select {...p} empty={q.isPending ? 'Loading...' : empty} options={(q.data ?? []).map(r => ({ value: r.id, label: text(r) })).sort((a, b) => args?.order && args.order !== 'name' ? 0 : a.label.localeCompare(b.label, undefined, { numeric: true }))} />
 }
-export const SearchBox = ({ value, onChange, placeholder = 'Search', autoFocus }: { value: string; onChange: (v: string) => void; placeholder?: string; autoFocus?: boolean }) =>
-  <div className="relative w-full sm:w-64"><Search size={16} className="absolute start-3 top-3 text-dim" /><input type="search" aria-label={placeholder} autoFocus={autoFocus} className="field ps-9" placeholder={t(placeholder)} value={value} onChange={e => onChange(e.target.value)} /></div>
-export const Tabs = ({ value, onChange, tabs }: { value: string; onChange: (v: string) => void; tabs: [string, string][] }) =>
-  <div role="tablist" className="flex gap-1 overflow-x-auto">{tabs.map(([v, l]) => <button key={v} role="tab" aria-selected={v === value} onClick={() => onChange(v)} className={cx('h-9 px-3 rounded-lg whitespace-nowrap font-medium', v === value ? 'bg-brand-soft text-brand' : 'text-dim hover:bg-soft')}>{t(l)}</button>)}</div>
+export const SearchBox = ({ value, onChange, placeholder = 'Search', autoFocus, className = 'w-full sm:w-64' }: { value: string; onChange: (v: string) => void; placeholder?: string; autoFocus?: boolean; className?: string }) =>
+  <div className={cx('relative', className)}><Search size={16} className="absolute start-3 top-3 text-dim" /><input type="search" aria-label={placeholder} autoFocus={autoFocus} className="field ps-9" placeholder={t(placeholder)} value={value} onChange={e => onChange(e.target.value)} /></div>
+export const Tabs = ({ value, onChange, tabs, className }: { value: string; onChange: (v: string) => void; tabs: [string, string][]; className?: string }) =>
+  <div role="tablist" className={cx('flex gap-1 overflow-x-auto', className)}>{tabs.map(([v, l]) => <button key={v} role="tab" aria-selected={v === value} onClick={() => onChange(v)} className={cx('h-9 px-3 rounded-lg whitespace-nowrap font-medium', v === value ? 'bg-brand-soft text-brand' : 'text-dim hover:bg-soft')}>{t(l)}</button>)}</div>
 
 export function useDebounced<T>(v: T, ms = 250) { const [d, set] = useState(v); useEffect(() => { const t = setTimeout(() => set(v), ms); return () => clearTimeout(t) }, [v, ms]); return d }
 
@@ -149,21 +149,45 @@ export const Pager = ({ page, size, count, onPage, onSize }: { page: number; siz
     <span className="flex gap-1"><Button small aria-label="Previous page" disabled={page === 0} onClick={() => onPage(page - 1)}><ChevronLeft size={16} /></Button><Button small aria-label="Next page" disabled={(page + 1) * size >= count} onClick={() => onPage(page + 1)}><ChevronRight size={16} /></Button></span></div> : null
 
 export const Thumb = ({ src, name, size = 36, round }: { src?: string | null; name: string; size?: number; round?: boolean }) => src
-  ? <img src={src} alt="" loading="lazy" style={{ width: size, height: size }} className={cx('object-cover bg-soft shrink-0', round ? 'rounded-full' : 'rounded-lg')} />
-  : <span aria-hidden style={{ width: size, height: size, fontSize: Math.max(12, size * 0.4) }} className={cx('grid place-items-center font-semibold shrink-0 uppercase', round ? 'rounded-full' : 'rounded-lg', HUES[[...name].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7) % HUES.length])}>{name.trim().slice(0, 1)}</span>
+  ? <img data-pic src={src} alt="" loading="lazy" style={{ width: size, height: size }} className={cx('object-cover bg-soft shrink-0', round ? 'rounded-full' : 'rounded-lg')} />
+  : <span data-pic aria-hidden style={{ width: size, height: size, fontSize: Math.max(12, size * 0.4) }} className={cx('grid place-items-center font-semibold shrink-0 uppercase', round ? 'rounded-full' : 'rounded-lg', HUES[[...name].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7) % HUES.length])}>{name.trim().slice(0, 1)}</span>
 const HUES = ['bg-brand-soft text-brand', 'bg-good-soft text-good', 'bg-warn-soft text-warn', 'bg-bad-soft text-bad']
 
-export interface Col { key: string; label: string; num?: boolean; render?: (r: Row) => ReactNode; sort?: string | false; total?: (rows: Row[]) => ReactNode; head?: ReactNode; csv?: (r: Row) => any }
+/** On a phone each row is one short entry. `phone` says where a column goes there; without it the table decides by itself:
+ *  title: the name of the row, end: the figure at the right, sub: the line under the name, act: buttons that always show, more: only after a tap */
+export interface Col { key: string; label: string; num?: boolean; render?: (r: Row) => ReactNode; sort?: string | false; total?: (rows: Row[]) => ReactNode; head?: ReactNode; csv?: (r: Row) => any; phone?: 'title' | 'end' | 'sub' | 'act' | 'more'; /** Rows whose buttons show without a tap */ act?: (r: Row) => boolean }
 /** Numbers and dates that should never break over two lines */
 const WHOLE = /^[A-Z]{2,4}-\d+$|^\d{1,2}[ /.-]\w{2,3}[ /.-]\d{2,4}$/
-/** On a phone a table with many columns turns into one card for each row, so nothing is cut off at the side */
-export function Table({ cols, rows, onRow, order, asc, onSort, foot }: { cols: Col[]; rows: Row[]; onRow?: (r: Row) => void; order?: string; asc?: boolean; onSort?: (k: string) => void; foot?: boolean }) {
+const STATE = /(^|_)(status|state|active)$/, CLEAR = /^(Total|Price|Amount|Value|Date|When|Placed)$/
+const PHONE = 'screen and (max-width: 639px)', isPhone = () => !!globalThis.matchMedia?.(PHONE).matches
+/** True on a narrow screen */
+export function usePhone() { const [on, set] = useState(isPhone); useEffect(() => { const m = globalThis.matchMedia?.(PHONE), f = () => set(m.matches); m?.addEventListener?.('change', f); return () => m?.removeEventListener?.('change', f) }, []); return on }
+const isEmpty = (x: ReactNode) => x === '-' || x === null || x === undefined || x === '' || x === false
+/** Where every column of a row goes on a phone. The line under the name takes two facts that are filled in, and the column the list is sorted by. */
+function places(cols: Col[], shows: ReactNode[], r: Row, order?: string): Map<Col, string> {
+  const at = new Map<Col, string>(), real = cols.filter(c => c.key[0] !== '_'), is = (p: string) => real.find(c => c.phone === p)
+  const title = is('title') ?? real[0], badge = real.find(c => c !== title && !c.phone && STATE.test(c.key)), end = is('end') ?? real.find(c => c.num && c !== title && !c.phone)
+  for (const c of cols) at.set(c, c.key === '_s' ? 'k-s' : c.key === '_a' ? c.phone === 'act' || c.act?.(r) ? 'k-a k-x' : 'k-a' : c === title ? 'k-t' : c === end ? 'k-e' : c === badge ? 'k-g' : c.phone === 'act' ? 'k-x' : 'k-h')
+  const full = (c: Col) => !isEmpty(shows[cols.indexOf(c)]), rest = real.filter(c => at.get(c) === 'k-h' && full(c)), long = (c: Col) => { const x = shows[cols.indexOf(c)]; return typeof x === 'string' ? x.length : 12 }
+  let n = 0, len = 0; const take = (c: Col) => { at.set(c, 'k-b'); n++; len += long(c) }
+  for (const c of rest) if (c.phone === 'sub' || (order && (c.sort || c.key) === order)) take(c)
+  for (const num of [false, true]) for (const c of rest) if (n < 2 && len < 26 && at.get(c) === 'k-h' && !c.phone && !!c.num === num) take(c)
+  return at
+}
+/** On a phone a table with many columns turns into one short entry for each row. A tap opens the rest of it. */
+export function Table({ cols, rows, onRow, order, asc, onSort, foot, tools = true, picking }: { cols: Col[]; rows: Row[]; onRow?: (r: Row) => void; order?: string; asc?: boolean; onSort?: (k: string) => void; foot?: boolean; /** Shows how the list is sorted, on a phone */ tools?: boolean; /** Shows the boxes to choose rows with, on a phone */ picking?: boolean }) {
+  const [open, setOpen] = useState<Set<unknown>>(new Set()), flip = (k: unknown) => setOpen(o => { const n = new Set(o); n.has(k) ? n.delete(k) : n.add(k); return n })
   const real = cols.filter(c => c.key[0] !== '_'), cards = real.length > 2 || (cols.length > 3 && real.length > 1), first = real[0]?.key, by = real.filter(c => c.sort !== false && c.label), cls = (c: Col) => c.key === first ? 'k-t' : c.key === '_s' ? 'k-s' : c.key === '_a' ? 'k-a' : ''
-  return <div className="relative overflow-x-auto">{cards && onSort && by.length > 1 && rows.length > 1 && <div className="sm:hidden no-print flex items-center gap-2 px-4 py-2.5 border-b border-line"><span className="text-dim shrink-0">{t('Sort by')}</span><Select label="Sort by" className="h-9!" value={by.find(c => (c.sort || c.key) === order)?.key ?? ''} empty={by.some(c => (c.sort || c.key) === order) ? undefined : order ? 'Newest first' : 'As listed'} onChange={k => { const c = by.find(x => x.key === k); if (c) onSort(c.sort || c.key) }} options={by.map(c => ({ value: c.key, label: c.label }))} /><Button small className="h-9 px-3!" aria-label={asc ? 'Lowest first. Turn around' : 'Highest first. Turn around'} disabled={!order || !by.some(c => (c.sort || c.key) === order)} onClick={() => order && onSort(order)}>{asc ? '↑' : '↓'}</Button></div>}<table className={cx('tbl', cards && 'cards')}><thead><tr>{cols.map(c => {
+  return <div className="relative overflow-x-auto">{cards && tools && onSort && by.length > 1 && rows.length > 1 && <div className="sm:hidden no-print flex items-center gap-2 px-4 py-2.5 border-b border-line"><span className="text-dim shrink-0">{t('Sort by')}</span><Select label="Sort by" className="h-9!" value={by.find(c => (c.sort || c.key) === order)?.key ?? ''} empty={by.some(c => (c.sort || c.key) === order) ? undefined : order ? 'Newest first' : 'As listed'} onChange={k => { const c = by.find(x => x.key === k); if (c) onSort(c.sort || c.key) }} options={by.map(c => ({ value: c.key, label: c.label }))} /><Button small className="h-9 px-3!" aria-label={asc ? 'Lowest first. Turn around' : 'Highest first. Turn around'} disabled={!order || !by.some(c => (c.sort || c.key) === order)} onClick={() => order && onSort(order)}>{asc ? '↑' : '↓'}</Button></div>}<table className={cx('tbl', cards && 'cards short', picking && 'picking')}><thead><tr>{cols.map(c => {
     const k = c.sort === false ? '' : c.sort ?? c.key
     return <th key={c.key} scope="col" className={cx(c.num && 'num', c.key === '_s' && 'w-8', (c.key === '_s' || c.key === '_a') && 'no-print')} aria-sort={order === k && k ? (asc ? 'ascending' : 'descending') : undefined}>{onSort && k && c.label ? <button className="hover:text-ink" onClick={() => onSort(k)}>{t(c.label)}{order === k ? (asc ? ' ↑' : ' ↓') : ''}</button> : c.head ?? t(c.label)}</th>
   })}</tr></thead>
-    <tbody>{rows.map((r, i) => <tr key={r.id ?? i} className={onRow ? 'hover:bg-soft cursor-pointer' : ''} onClick={onRow ? e => { if (!(e.target as HTMLElement).closest('button,a,input,select')) onRow(r) } : undefined}>{cols.map((c, j) => { const show = c.render ? c.render(r) : r[c.key] ?? '-'; return <td key={c.key} data-l={t(c.label)} className={cx(c.num && 'num', cards && cls(c), cards && c.key !== first && (show === '-' || show === null || show === '') && 'k-0', (c.key === '_s' || c.key === '_a') && 'no-print', typeof show === 'string' && (WHOLE.test(show) ? 'whitespace-nowrap' : show.length < 17 && 'max-sm:whitespace-nowrap'))}>{j === (cols[0].key === '_s' ? 1 : 0) && onRow ? <button className="text-start font-medium hover:underline" onClick={() => onRow(r)}>{show}</button> : show}</td> })}</tr>)}</tbody>
+    <tbody>{rows.map((r, i) => {
+      const id = r.id ?? i, shows = cols.map(c => c.render ? c.render(r) : r[c.key] ?? '-'), at = cards ? places(cols, shows, r, order) : null, on = open.has(id), subs = !!at && [...at.values()].includes('k-b')
+      const rest = !!at && cols.some((c, j) => at.get(c) === 'k-h' ? !isEmpty(shows[j]) : at.get(c) === 'k-a' && !isEmpty(shows[j]))
+      const press = onRow || rest ? (e: React.MouseEvent) => { if ((e.target as HTMLElement).closest('button,a,input,select')) return; if (onRow) onRow(r); else if (isPhone()) flip(id) } : undefined
+      return <tr key={id} className={cx(onRow && 'hover:bg-soft cursor-pointer', at && !subs && 'one', on && 'open', rest && 'rest')} onClick={press}>{cols.map((c, j) => { const show = shows[j], p = at?.get(c), none = isEmpty(show); return <td key={c.key} data-l={t(c.label)} className={cx(c.num && 'num', p, p && p !== 'k-t' && none && 'k-0', p && (p === 'k-b' || p === 'k-e') && !CLEAR.test(c.label) && (c.num || (typeof show === 'string' && (WHOLE.test(show) || /^(Yes|No)$/.test(show)))) && 'k-l', c.key[0] === '_' && c.key !== '_m' && 'no-print', typeof show === 'string' && (WHOLE.test(show) ? 'whitespace-nowrap' : show.length < 17 && 'max-sm:whitespace-nowrap'))}>{j === (cols[0].key === '_s' ? 1 : 0) && onRow ? <button className="text-start font-medium hover:underline" onClick={() => onRow(r)}>{show}</button> : show}{p === 'k-t' && rest && <button type="button" className="k-m no-print" aria-expanded={on} aria-label={t(on ? 'Show less' : 'Show more')} onClick={() => flip(id)}><ChevronDown size={18} /></button>}</td> })}</tr>
+    })}</tbody>
     {foot && <tfoot><tr className="font-semibold">{cols.map((c, i) => <td key={c.key} data-l={t(c.label)} className={cx(c.num && 'num', 'border-t border-line', cards && cls(c), cards && i > 0 && !c.total && 'k-0')}>{i === 0 ? t('Total') : c.total?.(rows)}</td>)}</tr></tfoot>}
   </table></div>
 }

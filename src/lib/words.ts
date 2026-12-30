@@ -630,4 +630,8 @@ Add to the order|ऑर्डर में जोड़ें|أضف إلى ال
 In stock now|अभी स्टॉक में|المتوفر الآن|En stock ahora|En stock maintenant|Jetzt auf Lager
 More details|और जानकारी|مزيد من التفاصيل|Más detalles|Plus de détails|Weitere Angaben
 To check|जाँचना है|للمراجعة|Por revisar|À vérifier|Zu prüfen
+Filter and sort|फ़िल्टर और क्रम|تصفية وترتيب|Filtrar y ordenar|Filtrer et trier|Filtern und sortieren
+Choose several|कई चुनें|اختيار عدة عناصر|Elegir varios|En choisir plusieurs|Mehrere auswählen
+Show more|और दिखाएँ|عرض المزيد|Mostrar más|Afficher plus|Mehr anzeigen
+Show less|कम दिखाएँ|عرض أقل|Mostrar menos|Afficher moins|Weniger anzeigen
 `

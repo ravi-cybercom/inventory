@@ -44,7 +44,7 @@ export function SaleForm({ kind }: { kind: 'invoice' | 'quotation' }) {
   const canPrice = can('sales.discount')
   return <Page title={isQ ? (id ? `Edit ${src.data?.number ?? 'quotation'}` : 'New quotation') : 'New invoice'} back={isQ ? '/quotations' : '/sales'} sub={!isQ && fromQuote ? `From quotation ${src.data?.number ?? ''}` : undefined}>
     <div className="grid gap-4 xl:grid-cols-[1fr_340px] items-start"><div className="space-y-4">
-      <Card><div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
+      <Card><div className="pairs grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
         <Field wide label="Customer" required={isQ ? false : undefined}>{x => <CustomerPick id={x} empty={isQ ? 'No customer' : 'Walk-in customer'} value={h.customer_id} onChange={v => set({ customer_id: v })} />}</Field>
         <Field label="Warehouse" required>{x => <Pick id={x} from="warehouses" args={{ filters: [['active', 'eq', true]], order: 'name' }} value={h.warehouse_id} onChange={v => set({ warehouse_id: v })} />}</Field>
         {isQ ? <><Field label="Date">{x => <DateInput id={x} value={h.quote_date} onChange={d$ => set({ quote_date: d$ })} />}</Field><Field label="Valid until">{x => <DateInput id={x} value={h.valid_until} onChange={d$ => set({ valid_until: d$ })} />}</Field></>
