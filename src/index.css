@@ -85,8 +85,9 @@
     .tbl.short tbody td.k-l::before { content: attr(data-l) ' '; display: inline; margin: 0; font-size: .75rem; }
     .tbl.short tbody td.k-x { order: 7; display: block; flex: none; margin-inline-start: auto; }
     .tbl.short tbody td:is(.k-h, .k-a:not(.k-x)) { display: none; }
-    .tbl.short tbody tr.open td.k-h { display: block; margin-top: .5rem; }
-    .tbl.short tbody tr.open td.k-a:not(.k-x) { display: block; order: 9; flex: 0 0 100%; margin-top: .5rem; text-align: start; }
+    .tbl.short tbody tr.open::before { content: ''; order: 8; flex: 0 0 100%; margin-top: -.125rem; }
+    .tbl.short tbody tr.open td.k-h { order: 9; display: block; margin-top: .5rem; }
+    .tbl.short tbody tr.open td.k-a:not(.k-x) { display: block; order: 10; flex: 0 0 100%; margin-top: .5rem; text-align: start; }
     .tbl.short tbody td.k-0, .tbl.short tbody tr.open td.k-0 { display: none; }
     .tbl.short .k-m { position: absolute; top: 0; inset-inline-end: 0; display: grid; place-items: center; width: 2.75rem; height: 100%; max-height: 3.75rem; color: var(--dim); }
     .tbl.short tr.open .k-m svg { transform: rotate(180deg); }

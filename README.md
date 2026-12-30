@@ -58,6 +58,10 @@ Put your GSTIN under Settings, Company, and HSN codes on your products. Bills th
 
 GSTR-1 file, next to it, makes the JSON file that the GST portal takes under GSTR-1, Prepare Offline, for one month or three. It is laid out like the file of the portal's own offline tool 3.2.4 and holds tables 4, 5, 7, 8, 9B, 12 and 13. Before you download it, the page names what the portal would refuse, like a GSTIN with a typing mistake, and what you have to look at, like products without an HSN code or an older bill that was corrected since. Advances, exports, debit notes and amendments are not in it. Give each of your own units its GST name under Products, Units.
 
+## Lists on a phone
+
+Each row of a list is one short entry: its name, its figure, one line of facts and its status. The arrow at the end opens the rest and the buttons. Filters, sorting, export, print and choosing several rows are behind the button beside the search box. A table decides by itself what comes first; `phone` on a column in the code changes that.
+
 ## A product that is missing
 
 Search or scan at the counter, on a new invoice, a quotation, a correction or an order to a supplier. When it is not there, "Add ... as a new product" opens a short form, and the product goes straight on the bill. Whoever may change products can use it. For others, like cashiers, tick "Add a missing product while making a bill" under Roles and permissions. Products added this way without a cost, or by somebody who may not change products, wait under Products, To check, and the bell says so.
