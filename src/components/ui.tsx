@@ -170,7 +170,7 @@ function places(cols: Col[], shows: ReactNode[], r: Row, order?: string): Map<Co
   for (const c of cols) at.set(c, c.key === '_s' ? 'k-s' : c.key === '_a' ? c.phone === 'act' || c.act?.(r) ? 'k-a k-x' : 'k-a' : c === title ? 'k-t' : c === end ? 'k-e' : c === badge ? 'k-g' : c.phone === 'act' ? 'k-x' : 'k-h')
   const full = (c: Col) => !isEmpty(shows[cols.indexOf(c)]), rest = real.filter(c => at.get(c) === 'k-h' && full(c)), long = (c: Col) => { const x = shows[cols.indexOf(c)]; return (typeof x === 'string' ? x.length : 12) + ((c.num || DAY.test(String(x))) && !CLEAR.test(c.label) ? c.label.length + 1 : 0) }, room = badge ? 29 : 36
   let n = 0, len = 0; const take = (c: Col) => { at.set(c, 'k-b'); n++; len += long(c) }
-  for (const c of rest) if (c.phone === 'sub' || (order && (c.sort || c.key) === order)) take(c)
+  for (const c of rest) if (c.phone === 'sub' || (order && c.phone !== 'more' && (c.sort || c.key) === order)) take(c)
   for (const num of [false, true]) for (const c of rest) if (n < 2 && (!n || len + long(c) <= room) && at.get(c) === 'k-h' && !c.phone && !!c.num === num) take(c)
   return at
 }
