@@ -78,6 +78,7 @@
     .tbl.short tbody td.k-e { order: 3; flex: none; max-width: 50%; margin-inline-start: auto; font-weight: 600; text-align: end; }
     .tbl.short tbody td.k-b { order: 5; margin-inline-end: .25rem; flex: 0 1 auto; max-width: 68%; font-size: .8125rem; line-height: 1.125rem; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .tbl.short tbody td.k-b * { display: inline !important; max-width: none; }
+    .tbl.short tbody tr.open td.k-b { white-space: normal; max-width: 100%; }
     .tbl.short tbody td.k-g { order: 6; flex: none; margin-inline-start: auto; }
     .tbl.short tbody tr.one td.k-g { order: 2; }
     .tbl.short tbody td:is(.k-b, .k-e, .k-g, .k-x)::before { content: none; }
